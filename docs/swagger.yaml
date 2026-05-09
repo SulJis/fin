@@ -1,0 +1,157 @@
+basePath: /v1
+definitions:
+  api.Problem:
+    properties:
+      code:
+        type: string
+      detail:
+        type: string
+      request_id:
+        type: string
+      status:
+        type: integer
+      title:
+        type: string
+      type:
+        type: string
+    type: object
+  handlers.CreateAccountRequest:
+    properties:
+      currency_uuid:
+        type: string
+      name:
+        type: string
+    type: object
+  handlers.CreateAccountResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  readmodel.AccountList:
+    properties:
+      accounts:
+        items:
+          $ref: '#/definitions/readmodel.AccountView'
+        type: array
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
+  readmodel.AccountView:
+    properties:
+      currency:
+        $ref: '#/definitions/readmodel.CurrencyView'
+      name:
+        type: string
+      uuid:
+        type: string
+    type: object
+  readmodel.CurrencyView:
+    properties:
+      code:
+        type: string
+      name:
+        type: string
+      symbol:
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: Personal finance HTTP API.
+  title: Fin API
+  version: "1.0"
+paths:
+  /accounts:
+    get:
+      description: Returns a paginated list of accounts.
+      parameters:
+      - description: Page number
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page
+        in: query
+        minimum: 1
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Accounts retrieved successfully
+          schema:
+            $ref: '#/definitions/readmodel.AccountList'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: List accounts
+      tags:
+      - accounts
+    post:
+      consumes:
+      - application/json
+      description: Creates a new account with a display name and currency UUID.
+      parameters:
+      - description: Create account payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.CreateAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Account created successfully
+          schema:
+            $ref: '#/definitions/handlers.CreateAccountResponse'
+        "400":
+          description: Invalid request payload
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: Create account
+      tags:
+      - accounts
+  /accounts/{uuid}:
+    get:
+      description: Returns a single account by UUID.
+      parameters:
+      - description: Account UUID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Account retrieved successfully
+          schema:
+            $ref: '#/definitions/readmodel.AccountView'
+        "400":
+          description: Invalid UUID
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "404":
+          description: Account not found
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: Get account by UUID
+      tags:
+      - accounts
+swagger: "2.0"

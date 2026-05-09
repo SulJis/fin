@@ -1,0 +1,70 @@
+
+
+
+@ACCOUNT_NAME = {{$dotenv ACCOUNT_NAME}}
+@CURRENCY_UUID = {{$dotenv CURRENCY_UUID}}
+@ACCOUNT_UUID = {{$dotenv ACCOUNT_UUID}}
+
+### Create account
+POST {{baseUrl}}/v1/accounts
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "{{ACCOUNT_NAME}}",
+  "currency_uuid": "{{CURRENCY_UUID}}"
+}
+
+###
+
+### Create account – missing name (expect 400)
+POST {{baseUrl}}/v1/accounts
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "",
+  "currency_uuid": "{{CURRENCY_UUID}}"
+}
+
+###
+
+### Create account – invalid UUID (expect 400)
+POST {{baseUrl}}/v1/accounts
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "{{ACCOUNT_NAME}}",
+  "currency_uuid": "not-a-uuid"
+}
+
+###
+
+### List accounts
+GET {{baseUrl}}/v1/accounts?page=1&page_size=20
+Accept: application/json
+
+###
+
+### Get account by UUID
+GET {{baseUrl}}/v1/accounts/{{ACCOUNT_UUID}}
+Accept: application/json
+
+###
+
+### Get account by UUID - invalid UUID (expect 400)
+GET {{baseUrl}}/v1/accounts/not-a-uuid
+Accept: application/json
+
+###
+
+### Create account – malformed body (expect 400)
+POST {{baseUrl}}/v1/accounts
+Content-Type: application/json
+Accept: application/json
+
+{ bad json
+
+###
+

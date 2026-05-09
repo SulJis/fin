@@ -1,0 +1,21 @@
+{
+  "editor.formatOnSave": true,
+  "go.formatTool": "custom",
+  "go.formatFlags": [
+    "-m",
+    "100",
+    "-w"
+  ],
+  "go.alternateTools": {
+    "customFormatter": "${workspaceFolder}/tools/golines"
+  },
+  "rest-client.environmentVariables": {
+    "local": {
+      "baseUrl": "http://localhost:56743"
+    }
+  },
+  "rest-client.defaultEnvironment": "local",
+  "editor.rulers": [
+    100
+  ]
+}

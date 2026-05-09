@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Format Go (golines)",
+      "type": "shell",
+      "command": "go",
+      "args": ["tool", "golines", "-m", "100", "-w", "."],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Run Linter (golangci-lint)",
+      "type": "shell",
+      "command": "go",
+      "args": ["tool", "golangci-lint", "run", "./..."],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    }
+  ]
+}

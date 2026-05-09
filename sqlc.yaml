@@ -1,0 +1,13 @@
+version: "2"
+
+sql:
+    - engine: "postgresql"
+      schema: "db/migrations" # DDL files: CREATE TABLE, etc.
+      queries: "db/queries" # .sql with SELECT/INSERT/UPDATE/DELETE
+      gen:
+          go:
+              package: "sqlc" # Go package name for generated code
+              out: "internal/adapters/pg/sqlc"
+              sql_package: "pgx/v5" # or "database/sql" if you prefer
+              emit_interface: true
+              emit_empty_slices: true
