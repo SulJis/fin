@@ -5,6 +5,9 @@
 @CURRENCY_UUID = {{$dotenv CURRENCY_UUID}}
 @ACCOUNT_UUID = {{$dotenv ACCOUNT_UUID}}
 
+@page_size = 20
+@page = 1
+
 ### Create account
 POST {{baseUrl}}/v1/accounts
 Content-Type: application/json
@@ -42,7 +45,7 @@ Accept: application/json
 ###
 
 ### List accounts
-GET {{baseUrl}}/v1/accounts?page=1&page_size=20
+GET {{baseUrl}}/v1/accounts?page={{page}}&page_size={{page_size}}
 Accept: application/json
 
 ###
