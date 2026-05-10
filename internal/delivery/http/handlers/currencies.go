@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/suljis/fin/internal/delivery/http/api"
+	httpview "github.com/suljis/fin/internal/delivery/http/view"
 	currencyQuery "github.com/suljis/fin/internal/query/currency"
 )
 
@@ -24,21 +25,8 @@ func NewCurrenciesHandler(deps CurrenciesDependencies) *CurrenciesHandler {
 }
 
 type ListCurrenciesRequest struct {
-	Page     int `json:"page"`
-	PageSize int `json:"page_size"`
-}
-
-type CurrencyView struct {
-	Name   string `json:"name"`
-	Symbol string `json:"symbol"`
-	Code   string `json:"code"`
-}
-
-type ListCurrenciesResponse struct {
-	Currencies []CurrencyView `json:"currencies"`
-	Total      int            `json:"total"`
-	Page       int            `json:"page"`
-	PageSize   int            `json:"page_size"`
+	Page     int `json:"page" example:"1"`
+	PageSize int `json:"page_size" example:"20"`
 }
 
 // ListCurrencies returns a paginated list of currencies.
@@ -49,7 +37,7 @@ type ListCurrenciesResponse struct {
 // @Produce      json
 // @Param        page query int false "Page number" minimum(1)
 // @Param        page_size query int false "Items per page" minimum(1)
-// @Success      200  {object}  ListCurrenciesResponse  "Currencies retrieved successfully"
+// @Success      200  {object}  view.CurrencyList  "Currencies retrieved successfully"
 // @Failure      500  {object}  api.Problem             "Error message"
 // @Router       /currencies [get]
 func (h *CurrenciesHandler) HandleList() http.HandlerFunc {
@@ -69,20 +57,7 @@ func (h *CurrenciesHandler) HandleList() http.HandlerFunc {
 			return
 		}
 
-		currenciesList := make([]CurrencyView, len(result.Currencies))
-		for i, c := range result.Currencies {
-			currenciesList[i] = CurrencyView{
-				Name:   c.Name,
-				Symbol: c.Symbol,
-				Code:   c.Code,
-			}
-		}
-		response := ListCurrenciesResponse{
-			Currencies: currenciesList,
-			Total:      result.Total,
-			Page:       result.Page,
-			PageSize:   result.PageSize,
-		}
+		response := httpview.CurrencyListFromReadModel(result)
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(response); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

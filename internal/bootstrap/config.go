@@ -17,6 +17,7 @@ type Config struct {
 	Env      string         `env:"ENV" envDefault:"development"`
 	Logging  LoggingConfig  `                                   envPrefix:"LOGGING_"`
 	HTTP     HTTPConfig     `                                   envPrefix:"HTTP_"`
+	Swagger  SwaggerConfig  `                                   envPrefix:"SWAGGER_"`
 	Postgres PostgresConfig `                                   envPrefix:"POSTGRES_"`
 }
 
@@ -29,6 +30,12 @@ type HTTPConfig struct {
 	ReadTimeout    time.Duration `env:"READ_TIMEOUT"     envDefault:"10s"`
 	WriteTimeout   time.Duration `env:"WRITE_TIMEOUT"    envDefault:"10s"`
 	MaxHeaderBytes int           `env:"MAX_HEADER_BYTES" envDefault:"1048576"`
+}
+
+type SwaggerConfig struct {
+	Host     string `env:"HOST"`
+	BasePath string `env:"BASE_PATH" envDefault:"/v1"`
+	Schemes  string `env:"SCHEMES" envDefault:"http"`
 }
 
 type PostgresConfig struct {
@@ -60,6 +67,9 @@ func loadConfig(options env.Options) (Config, error) {
 	cfg.Env = strings.ToLower(strings.TrimSpace(cfg.Env))
 	cfg.Logging.Level = strings.ToLower(strings.TrimSpace(cfg.Logging.Level))
 	cfg.Postgres.SSLMode = strings.ToLower(strings.TrimSpace(cfg.Postgres.SSLMode))
+	cfg.Swagger.Host = strings.TrimSpace(cfg.Swagger.Host)
+	cfg.Swagger.BasePath = strings.TrimSpace(cfg.Swagger.BasePath)
+	cfg.Swagger.Schemes = strings.ToLower(strings.TrimSpace(cfg.Swagger.Schemes))
 
 	if err := cfg.Validate(); err != nil {
 		return Config{}, fmt.Errorf("validate config: %w", err)
@@ -93,6 +103,19 @@ func (c Config) Validate() error {
 	}
 	if c.HTTP.MaxHeaderBytes <= 0 {
 		errs = append(errs, fmt.Errorf("HTTP_MAX_HEADER_BYTES must be greater than 0"))
+	}
+
+	if c.Swagger.BasePath == "" || !strings.HasPrefix(c.Swagger.BasePath, "/") {
+		errs = append(errs, fmt.Errorf("SWAGGER_BASE_PATH must start with /"))
+	}
+
+	for _, scheme := range strings.Split(c.Swagger.Schemes, ",") {
+		normalizedScheme := strings.TrimSpace(strings.ToLower(scheme))
+		switch normalizedScheme {
+		case "http", "https":
+		default:
+			errs = append(errs, fmt.Errorf("SWAGGER_SCHEMES must contain only http or https"))
+		}
 	}
 
 	if strings.TrimSpace(c.Postgres.Host) == "" {

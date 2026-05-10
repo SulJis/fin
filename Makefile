@@ -1,4 +1,4 @@
-.PHONY: run api tui
+.PHONY: run api tui swag
 
 run: api
 
@@ -7,3 +7,6 @@ api:
 
 tui:
 	go run ./cmd/tui
+
+swag:
+	swag init -g cmd/api/main.go -o docs

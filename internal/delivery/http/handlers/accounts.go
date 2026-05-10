@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	app_account "github.com/suljis/fin/internal/application/account"
 	"github.com/suljis/fin/internal/delivery/http/api"
+	httpview "github.com/suljis/fin/internal/delivery/http/view"
 	domainaccount "github.com/suljis/fin/internal/domain/account"
 	domaincurrency "github.com/suljis/fin/internal/domain/currency"
 	query_account "github.com/suljis/fin/internal/query/account"
@@ -21,8 +22,8 @@ type AccountsHandler struct {
 }
 
 type CreateAccountRequest struct {
-	Name         string `json:"name"`
-	CurrencyCode string `json:"currency_code"`
+	Name         string `json:"name"          example:"Cash wallet"`
+	CurrencyCode string `json:"currency_code" example:"USD"`
 }
 
 const (
@@ -134,7 +135,7 @@ func NewAccountsHandler(dependencies AccountDependencies) *AccountsHandler {
 // @Accept       json
 // @Produce      json
 // @Param        request body CreateAccountRequest true "Create account payload"
-// @Success      201  {object}  readmodel.AccountView  "Account created successfully"
+// @Success      201  {object}  view.Account  "Account created successfully"
 // @Failure      400  {object}  api.Problem            "Invalid request payload"
 // @Failure      500  {object}  api.Problem            "Error message"
 // @Router       /accounts [post]
@@ -192,7 +193,7 @@ func (h *AccountsHandler) HandleCreateAccount() http.HandlerFunc {
 		}
 
 		w.Header().Set("Location", "/v1/accounts/"+result.AccountUUID.String())
-		api.Created(r.Context(), w, account)
+		api.Created(r.Context(), w, httpview.AccountFromReadModel(account))
 	}
 }
 
@@ -204,7 +205,7 @@ func (h *AccountsHandler) HandleCreateAccount() http.HandlerFunc {
 // @Produce      json
 // @Param        page query int false "Page number" minimum(1)
 // @Param        page_size query int false "Items per page" minimum(1)
-// @Success      200  {object}  readmodel.AccountList  "Accounts retrieved successfully"
+// @Success      200  {object}  view.AccountList  "Accounts retrieved successfully"
 // @Failure      500  {object}  api.Problem            "Error message"
 // @Router       /accounts [get]
 func (h *AccountsHandler) HandleList() http.HandlerFunc {
@@ -220,7 +221,8 @@ func (h *AccountsHandler) HandleList() http.HandlerFunc {
 			api.WriteErr(r.Context(), w, p)
 			return
 		}
-		if err := json.NewEncoder(w).Encode(accountList); err != nil {
+		response := httpview.AccountListFromReadModel(accountList)
+		if err := json.NewEncoder(w).Encode(response); err != nil {
 			api.WriteErr(r.Context(), w, problemAccountGetFailed)
 		}
 	}
@@ -233,7 +235,7 @@ func (h *AccountsHandler) HandleList() http.HandlerFunc {
 // @Tags         accounts
 // @Produce      json
 // @Param        uuid path string true "Account UUID" format(uuid)
-// @Success      200  {object}  readmodel.AccountView  "Account retrieved successfully"
+// @Success      200  {object}  view.Account  "Account retrieved successfully"
 // @Failure      400  {object}  api.Problem            "Invalid UUID"
 // @Failure      404  {object}  api.Problem            "Account not found"
 // @Failure      500  {object}  api.Problem            "Error message"
@@ -262,14 +264,15 @@ func (h *AccountsHandler) HandleGetByUUID() http.HandlerFunc {
 			api.WriteErr(r.Context(), w, p)
 			return
 		}
-		if err := json.NewEncoder(w).Encode(account); err != nil {
+		response := httpview.AccountFromReadModel(account)
+		if err := json.NewEncoder(w).Encode(response); err != nil {
 			api.WriteErr(r.Context(), w, problemAccountGetFailed)
 		}
 	}
 }
 
 type UpdateAccountRequest struct {
-	Name string `json:"name"`
+	Name string `json:"name" example:"Emergency fund"`
 }
 
 // HandleUpdate updates an account by UUID.

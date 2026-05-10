@@ -25,6 +25,12 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if cfg.HTTP.Port != 8080 {
 		t.Fatalf("unexpected http port: %d", cfg.HTTP.Port)
 	}
+	if cfg.Swagger.BasePath != "/v1" {
+		t.Fatalf("unexpected swagger base path: %q", cfg.Swagger.BasePath)
+	}
+	if cfg.Swagger.Schemes != "http" {
+		t.Fatalf("unexpected swagger schemes: %q", cfg.Swagger.Schemes)
+	}
 	if cfg.HTTP.ReadTimeout != 10*time.Second {
 		t.Fatalf("unexpected read timeout: %s", cfg.HTTP.ReadTimeout)
 	}
@@ -48,6 +54,8 @@ func TestLoadConfigValidation(t *testing.T) {
 	_, err := loadConfig(env.Options{Environment: map[string]string{
 		"LOGGING_LEVEL":           "verbose",
 		"HTTP_PORT":               "70000",
+		"SWAGGER_BASE_PATH":       "v1",
+		"SWAGGER_SCHEMES":         "ftp",
 		"POSTGRES_SSL_MODE":       "broken",
 		"POSTGRES_MAX_OPEN_CONNS": "0",
 	}})
@@ -59,6 +67,8 @@ func TestLoadConfigValidation(t *testing.T) {
 	for _, fragment := range []string{
 		"LOGGING_LEVEL",
 		"HTTP_PORT",
+		"SWAGGER_BASE_PATH",
+		"SWAGGER_SCHEMES",
 		"POSTGRES_SSL_MODE",
 		"POSTGRES_MAX_OPEN_CONNS",
 	} {

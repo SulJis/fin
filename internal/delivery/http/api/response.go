@@ -13,12 +13,12 @@ const (
 
 // Problem is an RFC 9457 problem details response.
 type Problem struct {
-	Code      string `json:"code,omitempty"`
-	Type      string `json:"type"`
-	Title     string `json:"title"`
-	Status    int    `json:"status"`
-	Detail    string `json:"detail,omitempty"`
-	RequestID string `json:"request_id,omitempty"`
+	Code      string `json:"code,omitempty" example:"INVALID_REQUEST_BODY"`
+	Type      string `json:"type" example:"https://api.fin/errors/invalid-request-body"`
+	Title     string `json:"title" example:"Invalid request body"`
+	Status    int    `json:"status" example:"400"`
+	Detail    string `json:"detail,omitempty" example:"Request body must be valid JSON."`
+	RequestID string `json:"request_id,omitempty" example:"9f7b8c0e-1234-4f9b-8fd1-7e6d3c2b1a90"`
 }
 
 // Response is the standard success envelope wrapping a typed data payload.
@@ -28,7 +28,7 @@ type Response[T any] struct {
 
 // Ack is the standard body for operations that return no resource.
 type Ack struct {
-	Message string `json:"message"`
+	Message string `json:"message" example:"ok"`
 }
 
 // OK writes a 200 JSON response with data wrapped in Response[T].

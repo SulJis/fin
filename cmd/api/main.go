@@ -9,8 +9,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
-	_ "github.com/suljis/fin/docs" // generated Swagger/OpenAPI doc (swag init)
+	"github.com/suljis/fin/docs"
 	"github.com/suljis/fin/internal/bootstrap"
 	finhttp "github.com/suljis/fin/internal/delivery/http"
 )
@@ -35,6 +36,8 @@ func main() {
 	}()
 
 	logger := loggers.App
+	configureSwagger(cfg)
+
 	settings := finhttp.Settings{
 		Port:           cfg.HTTP.Port,
 		ReadTimeout:    cfg.HTTP.ReadTimeout,
@@ -51,4 +54,24 @@ func main() {
 		logger.Error("Failed to run server", "error", err)
 		os.Exit(1)
 	}
+}
+
+func configureSwagger(cfg bootstrap.Config) {
+	host := cfg.Swagger.Host
+	if host == "" {
+		host = fmt.Sprintf("localhost:%d", cfg.HTTP.Port)
+	}
+
+	schemes := make([]string, 0, 2)
+	for _, scheme := range strings.Split(cfg.Swagger.Schemes, ",") {
+		normalizedScheme := strings.TrimSpace(strings.ToLower(scheme))
+		if normalizedScheme == "" {
+			continue
+		}
+		schemes = append(schemes, normalizedScheme)
+	}
+
+	docs.SwaggerInfo.Host = host
+	docs.SwaggerInfo.BasePath = cfg.Swagger.BasePath
+	docs.SwaggerInfo.Schemes = schemes
 }

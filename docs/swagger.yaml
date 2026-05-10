@@ -3,55 +3,93 @@ definitions:
   api.Problem:
     properties:
       code:
+        example: INVALID_REQUEST_BODY
         type: string
       detail:
+        example: Request body must be valid JSON.
         type: string
       request_id:
+        example: 9f7b8c0e-1234-4f9b-8fd1-7e6d3c2b1a90
         type: string
       status:
+        example: 400
         type: integer
       title:
+        example: Invalid request body
         type: string
       type:
+        example: https://api.fin/errors/invalid-request-body
         type: string
     type: object
   handlers.CreateAccountRequest:
     properties:
       currency_code:
+        example: USD
         type: string
       name:
+        example: Cash wallet
         type: string
     type: object
-  readmodel.AccountList:
+  handlers.UpdateAccountRequest:
+    properties:
+      name:
+        example: Emergency fund
+        type: string
+    type: object
+  view.Account:
+    properties:
+      currency:
+        $ref: '#/definitions/view.Currency'
+      name:
+        example: Cash wallet
+        type: string
+      uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  view.AccountList:
     properties:
       accounts:
         items:
-          $ref: '#/definitions/readmodel.AccountView'
+          $ref: '#/definitions/view.Account'
         type: array
       page:
+        example: 1
         type: integer
       page_size:
+        example: 20
         type: integer
       total:
+        example: 1
         type: integer
     type: object
-  readmodel.AccountView:
-    properties:
-      currency:
-        $ref: '#/definitions/readmodel.CurrencyView'
-      name:
-        type: string
-      uuid:
-        type: string
-    type: object
-  readmodel.CurrencyView:
+  view.Currency:
     properties:
       code:
+        example: USD
         type: string
       name:
+        example: US Dollar
         type: string
       symbol:
+        example: $
         type: string
+    type: object
+  view.CurrencyList:
+    properties:
+      currencies:
+        items:
+          $ref: '#/definitions/view.Currency'
+        type: array
+      page:
+        example: 1
+        type: integer
+      page_size:
+        example: 20
+        type: integer
+      total:
+        example: 3
+        type: integer
     type: object
 host: localhost:8080
 info:
@@ -80,7 +118,7 @@ paths:
         "200":
           description: Accounts retrieved successfully
           schema:
-            $ref: '#/definitions/readmodel.AccountList'
+            $ref: '#/definitions/view.AccountList'
         "500":
           description: Error message
           schema:
@@ -105,7 +143,7 @@ paths:
         "201":
           description: Account created successfully
           schema:
-            $ref: '#/definitions/readmodel.AccountView'
+            $ref: '#/definitions/view.Account'
         "400":
           description: Invalid request payload
           schema:
@@ -118,6 +156,35 @@ paths:
       tags:
       - accounts
   /accounts/{uuid}:
+    delete:
+      description: Deletes an account.
+      parameters:
+      - description: Account UUID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Account deleted successfully
+        "400":
+          description: Invalid UUID
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "404":
+          description: Account not found
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: Delete account
+      tags:
+      - accounts
     get:
       description: Returns a single account by UUID.
       parameters:
@@ -133,7 +200,7 @@ paths:
         "200":
           description: Account retrieved successfully
           schema:
-            $ref: '#/definitions/readmodel.AccountView'
+            $ref: '#/definitions/view.Account'
         "400":
           description: Invalid UUID
           schema:
@@ -149,4 +216,129 @@ paths:
       summary: Get account by UUID
       tags:
       - accounts
+    patch:
+      consumes:
+      - application/json
+      description: Updates an account display name.
+      parameters:
+      - description: Account UUID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: Update account payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.UpdateAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Account updated successfully
+        "400":
+          description: Invalid UUID or request payload
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "404":
+          description: Account not found
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: Update account
+      tags:
+      - accounts
+  /accounts/{uuid}/archive:
+    post:
+      description: Archives an account.
+      parameters:
+      - description: Account UUID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Account archived successfully
+        "400":
+          description: Invalid UUID
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "404":
+          description: Account not found
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: Archive account
+      tags:
+      - accounts
+  /accounts/{uuid}/unarchive:
+    post:
+      description: Restores an archived account.
+      parameters:
+      - description: Account UUID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Account unarchived successfully
+        "400":
+          description: Invalid UUID
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "404":
+          description: Account not found
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: Unarchive account
+      tags:
+      - accounts
+  /currencies:
+    get:
+      description: Returns a paginated list of supported currencies.
+      parameters:
+      - description: Page number
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page
+        in: query
+        minimum: 1
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Currencies retrieved successfully
+          schema:
+            $ref: '#/definitions/view.CurrencyList'
+        "500":
+          description: Error message
+          schema:
+            $ref: '#/definitions/api.Problem'
+      summary: List currencies
+      tags:
+      - currencies
 swagger: "2.0"

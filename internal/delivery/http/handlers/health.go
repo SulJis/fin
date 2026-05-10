@@ -7,7 +7,7 @@ import (
 )
 
 type HealthResponse struct {
-	Status string `json:"status"`
+	Status string `json:"status" example:"ok"`
 }
 
 func HealthHandler() http.HandlerFunc {
