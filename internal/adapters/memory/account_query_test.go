@@ -11,7 +11,10 @@ import (
 )
 
 func TestAccountQueryRepoListReturnsFirstPageItems(t *testing.T) {
-	store := NewStore()
+	store, err := NewStore()
+	if err != nil {
+		t.Fatalf("create store: %v", err)
+	}
 	currencyUUID := uuid.New()
 	store.currencies[currencyUUID] = currency.Currency{
 		UUID:   currencyUUID,

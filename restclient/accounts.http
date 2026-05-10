@@ -2,7 +2,7 @@
 
 
 @ACCOUNT_NAME = {{$dotenv ACCOUNT_NAME}}
-@CURRENCY_UUID = {{$dotenv CURRENCY_UUID}}
+@CURRENCY_CODE = {{$dotenv CURRENCY_CODE}}
 @ACCOUNT_UUID = {{$dotenv ACCOUNT_UUID}}
 
 @page_size = 20
@@ -15,7 +15,7 @@ Accept: application/json
 
 {
   "name": "{{ACCOUNT_NAME}}",
-  "currency_uuid": "{{CURRENCY_UUID}}"
+  "currency_code": "{{CURRENCY_CODE}}"
 }
 
 ###
@@ -27,19 +27,19 @@ Accept: application/json
 
 {
   "name": "",
-  "currency_uuid": "{{CURRENCY_UUID}}"
+  "currency_code": "{{CURRENCY_CODE}}"
 }
 
 ###
 
-### Create account – invalid UUID (expect 400)
+### Create account – invalid currency code (expect 400)
 POST {{baseUrl}}/v1/accounts
 Content-Type: application/json
 Accept: application/json
 
 {
   "name": "{{ACCOUNT_NAME}}",
-  "currency_uuid": "not-a-uuid"
+  "currency_code": ""
 }
 
 ###
@@ -70,4 +70,3 @@ Accept: application/json
 { bad json
 
 ###
-

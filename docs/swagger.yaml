@@ -17,14 +17,9 @@ definitions:
     type: object
   handlers.CreateAccountRequest:
     properties:
-      currency_uuid:
+      currency_code:
         type: string
       name:
-        type: string
-    type: object
-  handlers.CreateAccountResponse:
-    properties:
-      message:
         type: string
     type: object
   readmodel.AccountList:
@@ -96,7 +91,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new account with a display name and currency UUID.
+      description: Creates a new account with a display name and currency code.
       parameters:
       - description: Create account payload
         in: body
@@ -110,7 +105,7 @@ paths:
         "201":
           description: Account created successfully
           schema:
-            $ref: '#/definitions/handlers.CreateAccountResponse'
+            $ref: '#/definitions/readmodel.AccountView'
         "400":
           description: Invalid request payload
           schema:

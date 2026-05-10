@@ -20,4 +20,6 @@ func registerRoutes(mux *http.ServeMux, dependencies *Dependencies) {
 	mux.HandleFunc("POST /v1/accounts/{uuid}/archive", accountsHandler.HandleArchive())
 	mux.HandleFunc("POST /v1/accounts/{uuid}/unarchive", accountsHandler.HandleUnarchive())
 	mux.HandleFunc("DELETE /v1/accounts/{uuid}", accountsHandler.HandleDelete())
+
+	mux.HandleFunc("GET /v1/currencies", handlers.NewCurrenciesHandler(dependencies).HandleList())
 }

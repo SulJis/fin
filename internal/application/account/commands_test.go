@@ -11,15 +11,22 @@ import (
 func TestCreateAccountCommand(t *testing.T) {
 	command := CreateAccountCommand{
 		Name:         "Test Account",
-		CurrencyUUID: uuid.New(),
+		CurrencyCode: "USD",
 	}
 
-	store := memory.NewStore()
+	store, err := memory.NewStore()
+	if err != nil {
+		t.Fatalf("create store: %v", err)
+	}
 	repo := memory.NewAccountRepository(store)
-	handler := NewCommandHandler(repo, &memory.TxManager{})
-	err := handler.CreateAccount(context.Background(), command)
+	currencyRepo := memory.NewCurrencyRepository(store)
+	handler := NewCommandHandler(repo, currencyRepo, &memory.TxManager{})
+	result, err := handler.CreateAccount(context.Background(), command)
 	if err != nil {
 		t.Fatalf("failed to handle create account command: %v", err)
+	}
+	if result.AccountUUID == uuid.Nil {
+		t.Fatalf("created account UUID is empty")
 	}
 
 	account, err := repo.FindByName(context.Background(), command.Name)
@@ -31,5 +38,12 @@ func TestCreateAccountCommand(t *testing.T) {
 	}
 	if account.Name() != command.Name {
 		t.Fatalf("account name does not match")
+	}
+
+	if account.CurrencyUUID() == uuid.Nil {
+		t.Fatalf("currency UUID was not resolved")
+	}
+	if account.UUID() != result.AccountUUID {
+		t.Fatalf("account UUID does not match result")
 	}
 }

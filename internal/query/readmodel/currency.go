@@ -5,3 +5,10 @@ type CurrencyView struct {
 	Symbol string `json:"symbol"`
 	Code   string `json:"code"`
 }
+
+type CurrencyList struct {
+	Currencies []CurrencyView `json:"currencies"`
+	Total      int            `json:"total"`
+	Page       int            `json:"page"`
+	PageSize   int            `json:"page_size"`
+}

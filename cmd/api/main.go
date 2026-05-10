@@ -41,7 +41,11 @@ func main() {
 		WriteTimeout:   cfg.HTTP.WriteTimeout,
 		MaxHeaderBytes: cfg.HTTP.MaxHeaderBytes,
 	}
-	dependencies := bootstrap.BuildHTTPDependencies()
+	dependencies, err := bootstrap.BuildHTTPDependencies()
+	if err != nil {
+		logger.Error("Failed to build HTTP dependencies", "error", err)
+		os.Exit(1)
+	}
 	err = finhttp.Run(ctx, settings, dependencies, logger, loggers.Access)
 	if err != nil {
 		logger.Error("Failed to run server", "error", err)

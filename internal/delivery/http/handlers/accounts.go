@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	app_account "github.com/suljis/fin/internal/application/account"
 	"github.com/suljis/fin/internal/delivery/http/api"
 	domainaccount "github.com/suljis/fin/internal/domain/account"
+	domaincurrency "github.com/suljis/fin/internal/domain/currency"
 	query_account "github.com/suljis/fin/internal/query/account"
 	"github.com/suljis/fin/internal/query/readmodel"
 )
@@ -20,25 +22,19 @@ type AccountsHandler struct {
 
 type CreateAccountRequest struct {
 	Name         string `json:"name"`
-	CurrencyUUID string `json:"currency_uuid"`
-}
-
-type CreateAccountResponse struct {
-	Message string `json:"message"`
+	CurrencyCode string `json:"currency_code"`
 }
 
 const (
-	accountCreatedMessage = "Account created successfully."
-
 	accountInvalidRequestBodyCode   = "INVALID_REQUEST_BODY"
 	accountInvalidRequestBodyType   = "https://api.fin/errors/invalid-request-body"
 	accountInvalidRequestBodyTitle  = "Invalid request body"
 	accountInvalidRequestBodyDetail = "Request body must be valid JSON."
 
-	accountInvalidCurrencyUUIDCode   = "INVALID_CURRENCY_UUID"
-	accountInvalidCurrencyUUIDType   = "https://api.fin/errors/invalid-currency-uuid"
-	accountInvalidCurrencyUUIDTitle  = "Invalid currency UUID"
-	accountInvalidCurrencyUUIDDetail = "currency_uuid must be a valid UUID."
+	accountInvalidCurrencyCodeCode   = "INVALID_CURRENCY_CODE"
+	accountInvalidCurrencyCodeType   = "https://api.fin/errors/invalid-currency-code"
+	accountInvalidCurrencyCodeTitle  = "Invalid currency code"
+	accountInvalidCurrencyCodeDetail = "currency_code must be a non-empty string."
 
 	accountInvalidAccountCode  = "INVALID_ACCOUNT"
 	accountInvalidAccountType  = "https://api.fin/errors/invalid-account"
@@ -71,12 +67,12 @@ var (
 		Title:  accountInvalidRequestBodyTitle,
 		Detail: accountInvalidRequestBodyDetail,
 	}
-	problemInvalidCurrencyUUID = api.Problem{
+	problemInvalidCurrencyCode = api.Problem{
 		Status: http.StatusBadRequest,
-		Code:   accountInvalidCurrencyUUIDCode,
-		Type:   accountInvalidCurrencyUUIDType,
-		Title:  accountInvalidCurrencyUUIDTitle,
-		Detail: accountInvalidCurrencyUUIDDetail,
+		Code:   accountInvalidCurrencyCodeCode,
+		Type:   accountInvalidCurrencyCodeType,
+		Title:  accountInvalidCurrencyCodeTitle,
+		Detail: accountInvalidCurrencyCodeDetail,
 	}
 	problemInvalidAccount = api.Problem{
 		Status: http.StatusBadRequest,
@@ -133,12 +129,12 @@ func NewAccountsHandler(dependencies AccountDependencies) *AccountsHandler {
 // HandleCreateAccount creates an account from a JSON request body.
 //
 // @Summary      Create account
-// @Description  Creates a new account with a display name and currency UUID.
+// @Description  Creates a new account with a display name and currency code.
 // @Tags         accounts
 // @Accept       json
 // @Produce      json
 // @Param        request body CreateAccountRequest true "Create account payload"
-// @Success      201  {object}  CreateAccountResponse  "Account created successfully"
+// @Success      201  {object}  readmodel.AccountView  "Account created successfully"
 // @Failure      400  {object}  api.Problem            "Invalid request payload"
 // @Failure      500  {object}  api.Problem            "Error message"
 // @Router       /accounts [post]
@@ -153,20 +149,26 @@ func (h *AccountsHandler) HandleCreateAccount() http.HandlerFunc {
 			return
 		}
 
-		currencyUUID, err := uuid.Parse(request.CurrencyUUID)
-		if err != nil {
-			api.WriteErr(r.Context(), w, problemInvalidCurrencyUUID)
+		request.CurrencyCode = strings.TrimSpace(request.CurrencyCode)
+		if request.CurrencyCode == "" {
+			api.WriteErr(r.Context(), w, problemInvalidCurrencyCode)
 			return
 		}
 
 		cmd := app_account.CreateAccountCommand{
 			Name:         request.Name,
-			CurrencyUUID: currencyUUID,
+			CurrencyCode: request.CurrencyCode,
 		}
-		err = h.commandHandler.CreateAccount(r.Context(), cmd)
+		result, err := h.commandHandler.CreateAccount(r.Context(), cmd)
 		if err != nil {
 			if errors.Is(err, domainaccount.ErrInvalidAccount) {
 				p := problemInvalidAccount
+				p.Detail = err.Error()
+				api.WriteErr(r.Context(), w, p)
+				return
+			}
+			if errors.Is(err, domaincurrency.ErrCurrencyNotFound) {
+				p := problemInvalidCurrencyCode
 				p.Detail = err.Error()
 				api.WriteErr(r.Context(), w, p)
 				return
@@ -178,7 +180,19 @@ func (h *AccountsHandler) HandleCreateAccount() http.HandlerFunc {
 			return
 		}
 
-		api.Created(r.Context(), w, CreateAccountResponse{Message: accountCreatedMessage})
+		account, err := h.queryHandler.GetAccountByUUID(
+			r.Context(),
+			query_account.GetAccountQuery{UUID: result.AccountUUID},
+		)
+		if err != nil {
+			p := problemAccountGetFailed
+			p.Detail = err.Error()
+			api.WriteErr(r.Context(), w, p)
+			return
+		}
+
+		w.Header().Set("Location", "/v1/accounts/"+result.AccountUUID.String())
+		api.Created(r.Context(), w, account)
 	}
 }
 
@@ -229,7 +243,9 @@ func (h *AccountsHandler) HandleGetByUUID() http.HandlerFunc {
 		uuidStr := r.PathValue("uuid")
 		uuid, err := uuid.Parse(uuidStr)
 		if err != nil {
-			api.WriteErr(r.Context(), w, problemInvalidCurrencyUUID)
+			p := problemInvalidAccount
+			p.Detail = "uuid must be a valid UUID."
+			api.WriteErr(r.Context(), w, p)
 			return
 		}
 		account, err := h.queryHandler.GetAccountByUUID(
@@ -275,7 +291,9 @@ func (h *AccountsHandler) HandleUpdate() http.HandlerFunc {
 		uuidStr := r.PathValue("uuid")
 		accountUUID, err := uuid.Parse(uuidStr)
 		if err != nil {
-			api.WriteErr(r.Context(), w, problemInvalidCurrencyUUID)
+			p := problemInvalidAccount
+			p.Detail = "uuid must be a valid UUID."
+			api.WriteErr(r.Context(), w, p)
 			return
 		}
 
@@ -328,7 +346,9 @@ func (h *AccountsHandler) HandleArchive() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		accountUUID, ok := api.ParseUUIDParam(r, "uuid")
 		if !ok {
-			api.WriteErr(r.Context(), w, problemInvalidCurrencyUUID)
+			p := problemInvalidAccount
+			p.Detail = "uuid must be a valid UUID."
+			api.WriteErr(r.Context(), w, p)
 			return
 		}
 
@@ -374,7 +394,9 @@ func (h *AccountsHandler) HandleUnarchive() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		accountUUID, ok := api.ParseUUIDParam(r, "uuid")
 		if !ok {
-			api.WriteErr(r.Context(), w, problemInvalidCurrencyUUID)
+			p := problemInvalidAccount
+			p.Detail = "uuid must be a valid UUID."
+			api.WriteErr(r.Context(), w, p)
 			return
 		}
 
@@ -420,7 +442,9 @@ func (h *AccountsHandler) HandleDelete() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		accountUUID, ok := api.ParseUUIDParam(r, "uuid")
 		if !ok {
-			api.WriteErr(r.Context(), w, problemInvalidCurrencyUUID)
+			p := problemInvalidAccount
+			p.Detail = "uuid must be a valid UUID."
+			api.WriteErr(r.Context(), w, p)
 			return
 		}
 

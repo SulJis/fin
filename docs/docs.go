@@ -57,7 +57,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Creates a new account with a display name and currency UUID.",
+                "description": "Creates a new account with a display name and currency code.",
                 "consumes": [
                     "application/json"
                 ],
@@ -83,7 +83,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Account created successfully",
                         "schema": {
-                            "$ref": "#/definitions/handlers.CreateAccountResponse"
+                            "$ref": "#/definitions/readmodel.AccountView"
                         }
                     },
                     "400": {
@@ -177,18 +177,10 @@ const docTemplate = `{
         "handlers.CreateAccountRequest": {
             "type": "object",
             "properties": {
-                "currency_uuid": {
+                "currency_code": {
                     "type": "string"
                 },
                 "name": {
-                    "type": "string"
-                }
-            }
-        },
-        "handlers.CreateAccountResponse": {
-            "type": "object",
-            "properties": {
-                "message": {
                     "type": "string"
                 }
             }

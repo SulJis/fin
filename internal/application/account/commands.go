@@ -7,23 +7,34 @@ import (
 	"github.com/google/uuid"
 	"github.com/suljis/fin/internal/application/ports"
 	"github.com/suljis/fin/internal/domain/account"
+	"github.com/suljis/fin/internal/domain/currency"
 )
 
 type CommandHandler struct {
-	accountRepository account.Repository
-	txManager         ports.TxManager
+	accountRepository  account.Repository
+	currencyRepository currency.Repository
+	txManager          ports.TxManager
 }
 
 func NewCommandHandler(
 	accountRepository account.Repository,
+	currencyRepository currency.Repository,
 	txManager ports.TxManager,
 ) *CommandHandler {
-	return &CommandHandler{accountRepository: accountRepository, txManager: txManager}
+	return &CommandHandler{
+		accountRepository:  accountRepository,
+		currencyRepository: currencyRepository,
+		txManager:          txManager,
+	}
 }
 
 type CreateAccountCommand struct {
 	Name         string
-	CurrencyUUID uuid.UUID
+	CurrencyCode string
+}
+
+type CreateAccountResult struct {
+	AccountUUID uuid.UUID
 }
 
 type UpdateAccountCommand struct {
@@ -43,19 +54,27 @@ type DeleteAccountCommand struct {
 	AccountUUID uuid.UUID
 }
 
-func (h *CommandHandler) CreateAccount(ctx context.Context, cmd CreateAccountCommand) error {
-	account, err := account.NewAccount(cmd.Name, cmd.CurrencyUUID)
+func (h *CommandHandler) CreateAccount(
+	ctx context.Context,
+	cmd CreateAccountCommand,
+) (CreateAccountResult, error) {
+	accCurrency, err := h.currencyRepository.FindByCode(ctx, cmd.CurrencyCode)
 	if err != nil {
-		return fmt.Errorf("failed to create account: %w", err)
+		return CreateAccountResult{}, fmt.Errorf("failed to resolve currency by code: %w", err)
+	}
+
+	account, err := account.NewAccount(cmd.Name, accCurrency.UUID)
+	if err != nil {
+		return CreateAccountResult{}, fmt.Errorf("failed to create account: %w", err)
 	}
 
 	err = h.txManager.WithTransaction(ctx, func(ctx context.Context) error {
 		return h.accountRepository.Add(ctx, account)
 	})
 	if err != nil {
-		return fmt.Errorf("failed to create account: %w", err)
+		return CreateAccountResult{}, fmt.Errorf("failed to create account: %w", err)
 	}
-	return nil
+	return CreateAccountResult{AccountUUID: account.UUID()}, nil
 }
 
 func (h *CommandHandler) UpdateAccount(

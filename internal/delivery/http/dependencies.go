@@ -1,26 +1,38 @@
 package http
 
 import (
-	app_account "github.com/suljis/fin/internal/application/account"
-	query_account "github.com/suljis/fin/internal/query/account"
+	appAccount "github.com/suljis/fin/internal/application/account"
+	queryAccount "github.com/suljis/fin/internal/query/account"
+	queryCurrency "github.com/suljis/fin/internal/query/currency"
 )
 
 type Dependencies struct {
-	accountCommandHandler *app_account.CommandHandler
-	accountQueryHandler   *query_account.QueryHandler
+	accountCommandHandler *appAccount.CommandHandler
+	accountQueryHandler   *queryAccount.QueryHandler
+
+	currencyQueryHandler *queryCurrency.QueryHandler
 }
 
-func NewDependencies(accountCommandHandler *app_account.CommandHandler, accountQueryHandler *query_account.QueryHandler) *Dependencies {
+func NewDependencies(
+	accountCommandHandler *appAccount.CommandHandler,
+	accountQueryHandler *queryAccount.QueryHandler,
+	currencyQueryHandler *queryCurrency.QueryHandler,
+) *Dependencies {
 	return &Dependencies{
 		accountCommandHandler: accountCommandHandler,
 		accountQueryHandler:   accountQueryHandler,
+		currencyQueryHandler:  currencyQueryHandler,
 	}
 }
 
-func (d *Dependencies) AccountCommandHandler() *app_account.CommandHandler {
+func (d *Dependencies) AccountCommandHandler() *appAccount.CommandHandler {
 	return d.accountCommandHandler
 }
 
-func (d *Dependencies) AccountQueryHandler() *query_account.QueryHandler {
+func (d *Dependencies) AccountQueryHandler() *queryAccount.QueryHandler {
 	return d.accountQueryHandler
+}
+
+func (d *Dependencies) CurrencyQueryHandler() *queryCurrency.QueryHandler {
+	return d.currencyQueryHandler
 }

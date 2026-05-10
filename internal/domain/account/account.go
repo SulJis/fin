@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/suljis/fin/internal/domain/validation"
 )
 
 type Account struct {
@@ -24,25 +25,43 @@ func NewAccount(name string, currencyUUID uuid.UUID) (*Account, error) {
 	archivedAt := time.Time{}
 	deletedAt := time.Time{}
 
-	return buildAccount(accountUUID, name, currencyUUID, createdAt, updatedAt, archivedAt, deletedAt)
+	return buildAccount(
+		accountUUID,
+		name,
+		currencyUUID,
+		createdAt,
+		updatedAt,
+		archivedAt,
+		deletedAt,
+	)
 }
 
-func NewAccountFromStorage(uuid uuid.UUID, name string, currencyUUID uuid.UUID, createdAt, updatedAt, archivedAt, deletedAt time.Time) (*Account, error) {
+func NewAccountFromStorage(
+	uuid uuid.UUID,
+	name string,
+	currencyUUID uuid.UUID,
+	createdAt, updatedAt, archivedAt, deletedAt time.Time,
+) (*Account, error) {
 	return buildAccount(uuid, name, currencyUUID, createdAt, updatedAt, archivedAt, deletedAt)
 }
 
-func buildAccount(uuid uuid.UUID, name string, currencyUUID uuid.UUID, createdAt, updatedAt, archivedAt, deletedAt time.Time) (*Account, error) {
+func buildAccount(
+	uuid uuid.UUID,
+	name string,
+	currencyUUID uuid.UUID,
+	createdAt, updatedAt, archivedAt, deletedAt time.Time,
+) (*Account, error) {
 	err := validateName(name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", ErrInvalidAccount, err)
 	}
-	err = validateUUID(uuid)
+	err = validation.ValidateUUIDNotEmpty(uuid)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", ErrInvalidAccount, err)
 	}
 	err = validateCurrencyUUID(currencyUUID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", ErrInvalidAccount, err)
 	}
 	return &Account{
 		uuid:         uuid,
@@ -117,22 +136,18 @@ func (a *Account) Delete() {
 }
 
 func validateName(name string) error {
-	if name == "" {
-		return fmt.Errorf("name is required: %w", ErrInvalidAccount)
+	err := validation.ValidateStringNotEmpty(name)
+	if err != nil {
+		return fmt.Errorf("invalid name: %w", err)
 	}
 	return nil
 }
 
 func validateCurrencyUUID(currencyUUID uuid.UUID) error {
-	if currencyUUID == (uuid.UUID{}) {
-		return fmt.Errorf("currencyUUID is required: %w", ErrInvalidAccount)
+	err := validation.ValidateUUIDNotEmpty(currencyUUID)
+	if err != nil {
+		return fmt.Errorf("invalid currencyUUID: %w", err)
 	}
-	return nil
-}
 
-func validateUUID(id uuid.UUID) error {
-	if id == (uuid.UUID{}) {
-		return fmt.Errorf("uuid is required: %w", ErrInvalidAccount)
-	}
 	return nil
 }
