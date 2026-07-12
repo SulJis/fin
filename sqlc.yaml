@@ -21,3 +21,21 @@ sql:
               sql_package: "pgx/v5"
               emit_interface: false
               emit_empty_slices: true
+    - engine: "postgresql"
+      schema: "db/migrations"
+      queries: "internal/identity/postgres/queries"
+      gen:
+          go:
+              package: "postgres"
+              out: "internal/identity/postgres"
+              sql_package: "pgx/v5"
+              emit_interface: false
+    - engine: "postgresql"
+      schema: "db/migrations"
+      queries: "internal/profile/postgres/queries"
+      gen:
+          go:
+              package: "postgres"
+              out: "internal/profile/postgres"
+              sql_package: "pgx/v5"
+              emit_interface: false

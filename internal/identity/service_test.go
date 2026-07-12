@@ -1,0 +1,146 @@
+package identity
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type repositoryFake struct {
+	user      *User
+	principal Principal
+	addedUser User
+	session   Session
+	revoked   []byte
+	err       error
+}
+
+func (r *repositoryFake) GetUserByEmail(context.Context, string) (*User, error) {
+	return r.user, r.err
+}
+
+func (r *repositoryFake) AddUser(_ context.Context, user User) error {
+	r.addedUser = user
+	return r.err
+}
+
+func (r *repositoryFake) AddSession(_ context.Context, session Session) error {
+	r.session = session
+	return r.err
+}
+
+func (r *repositoryFake) GetPrincipalBySessionHash(
+	context.Context,
+	[]byte,
+	time.Time,
+) (Principal, error) {
+	return r.principal, r.err
+}
+
+func (r *repositoryFake) RevokeSession(_ context.Context, hash []byte, _ time.Time) error {
+	r.revoked = hash
+	return r.err
+}
+
+type txFake struct {
+	repository Repository
+	called     bool
+}
+
+func (t *txFake) WithinTransaction(ctx context.Context, fn func(Repository) error) error {
+	t.called = true
+	return fn(t.repository)
+}
+
+type passwordFake struct{ compareErr error }
+
+func (passwordFake) Hash(context.Context, string) (string, error)    { return "hash", nil }
+func (p passwordFake) Compare(context.Context, string, string) error { return p.compareErr }
+
+type tokenFake struct{}
+
+func (tokenFake) Generate() (string, []byte, error) { return "token", []byte("hash"), nil }
+
+func TestRegisterCreatesUserAndSessionInOneTransaction(t *testing.T) {
+	repository := &repositoryFake{}
+	txManager := &txFake{repository: repository}
+	service := NewService(repository, txManager, passwordFake{}, tokenFake{}, 24*time.Hour)
+	service.now = func() time.Time { return time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC) }
+	service.newID = func() uuid.UUID { return uuid.MustParse("10000000-0000-0000-0000-000000000001") }
+
+	token, err := service.Register(
+		context.Background(), " USER@example.com ", "long-enough-password", "agent", "127.0.0.1",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if token != "token" || !txManager.called || repository.addedUser.Email != "user@example.com" {
+		t.Fatalf(
+			"unexpected registration: token=%q tx=%t user=%+v",
+			token, txManager.called, repository.addedUser,
+		)
+	}
+	if repository.session.UserID != repository.addedUser.ID ||
+		!repository.session.ExpiresAt.Equal(service.now().Add(24*time.Hour)) {
+		t.Fatalf("unexpected session: %+v", repository.session)
+	}
+}
+
+func TestRegisterRejectsInvalidInputAndDuplicateEmail(t *testing.T) {
+	tests := []struct {
+		name     string
+		email    string
+		password string
+		user     *User
+		want     error
+	}{
+		{name: "email", email: "invalid", password: "long-enough-password", want: ErrInvalidEmail},
+		{name: "password", email: "user@example.com", password: "short", want: ErrInvalidPassword},
+		{
+			name: "duplicate", email: "user@example.com", password: "long-enough-password",
+			user: &User{}, want: ErrEmailExists,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			repository := &repositoryFake{user: test.user}
+			service := NewService(
+				repository, &txFake{repository: repository},
+				passwordFake{}, tokenFake{}, time.Hour,
+			)
+			_, err := service.Register(context.Background(), test.email, test.password, "", "")
+			if !errors.Is(err, test.want) {
+				t.Fatalf("expected %v, got %v", test.want, err)
+			}
+		})
+	}
+}
+
+func TestLoginDoesNotRevealWhetherEmailOrPasswordFailed(t *testing.T) {
+	for _, repository := range []*repositoryFake{
+		{},
+		{user: &User{PasswordHash: "hash"}},
+	} {
+		service := NewService(
+			repository, &txFake{repository: repository},
+			passwordFake{compareErr: errors.New("mismatch")}, tokenFake{}, time.Hour,
+		)
+		_, err := service.Login(context.Background(), "user@example.com", "wrong", "", "")
+		if !errors.Is(err, ErrInvalidCredentials) {
+			t.Fatalf("expected invalid credentials, got %v", err)
+		}
+	}
+}
+
+func TestAuthenticateDelegatesWithTokenHash(t *testing.T) {
+	want := Principal{UserID: uuid.New(), Email: "user@example.com"}
+	repository := &repositoryFake{principal: want}
+	service := NewService(repository, &txFake{}, passwordFake{}, tokenFake{}, time.Hour)
+	got, err := service.Authenticate(context.Background(), "token")
+	if err != nil || got != want {
+		t.Fatalf("unexpected principal: %+v, %v", got, err)
+	}
+}

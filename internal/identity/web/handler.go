@@ -1,0 +1,216 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/a-h/templ"
+
+	"github.com/suljis/fin/internal/identity"
+)
+
+const CookieName = "fin_session"
+
+type Service interface {
+	Register(context.Context, string, string, string, string) (string, error)
+	Login(context.Context, string, string, string, string) (string, error)
+	Authenticate(context.Context, string) (identity.Principal, error)
+	Logout(context.Context, string) error
+}
+
+type Handler struct {
+	service   Service
+	ttl       time.Duration
+	secure    bool
+	cookieNow func() time.Time
+}
+
+type formData struct {
+	Email string
+	Error string
+}
+
+func NewHandler(service Service, ttl time.Duration, secure bool) *Handler {
+	return &Handler{service: service, ttl: ttl, secure: secure, cookieNow: time.Now}
+}
+
+func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /app/login", h.loginPage)
+	mux.HandleFunc("POST /app/login", h.login)
+	mux.HandleFunc("GET /app/register", h.registerPage)
+	mux.HandleFunc("POST /app/register", h.register)
+	mux.HandleFunc("POST /app/logout", h.logout)
+}
+
+func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isCrossSiteMutation(r) {
+			h.render(
+				w, r, http.StatusForbidden,
+				errorPage(), errorContent(),
+			)
+			return
+		}
+		if !requiresAuthentication(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		cookie, err := r.Cookie(CookieName)
+		if err != nil {
+			h.redirectToLogin(w, r)
+			return
+		}
+		principal, err := h.service.Authenticate(r.Context(), cookie.Value)
+		if err != nil {
+			if errors.Is(err, identity.ErrUnauthenticated) {
+				h.clearCookie(w)
+				h.redirectToLogin(w, r)
+				return
+			}
+			h.writeError(w, r)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(identity.WithPrincipal(r.Context(), principal)))
+	})
+}
+
+func isCrossSiteMutation(r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions ||
+		!strings.HasPrefix(r.URL.Path, "/app/") {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")), "cross-site")
+}
+
+func requiresAuthentication(path string) bool {
+	if !strings.HasPrefix(path, "/app/") {
+		return false
+	}
+	return path != "/app/login" && path != "/app/register" &&
+		!strings.HasPrefix(path, "/app/assets/")
+}
+
+func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
+	h.render(w, r, http.StatusOK, loginPage(formData{}), loginForm(formData{}))
+}
+
+func (h *Handler) registerPage(w http.ResponseWriter, r *http.Request) {
+	h.render(w, r, http.StatusOK, registerPage(formData{}), registerForm(formData{}))
+}
+
+func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+	email := r.FormValue("email")
+	token, err := h.service.Login(
+		r.Context(), email, r.FormValue("password"), r.UserAgent(), clientIP(r),
+	)
+	if err != nil {
+		if errors.Is(err, identity.ErrInvalidCredentials) {
+			data := formData{Email: email, Error: "Email or password is incorrect."}
+			h.render(w, r, http.StatusUnprocessableEntity, loginPage(data), loginForm(data))
+			return
+		}
+		h.writeError(w, r)
+		return
+	}
+	h.setCookie(w, token)
+	h.redirect(w, r, "/app/accounts")
+}
+
+func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
+	email := r.FormValue("email")
+	token, err := h.service.Register(
+		r.Context(), email, r.FormValue("password"), r.UserAgent(), clientIP(r),
+	)
+	if err != nil {
+		message := "Enter a valid email and a password of at least 12 characters."
+		if errors.Is(err, identity.ErrEmailExists) {
+			message = "An account with that email already exists."
+		} else if !errors.Is(err, identity.ErrInvalidEmail) &&
+			!errors.Is(err, identity.ErrInvalidPassword) {
+			h.writeError(w, r)
+			return
+		}
+		data := formData{Email: email, Error: message}
+		h.render(w, r, http.StatusUnprocessableEntity, registerPage(data), registerForm(data))
+		return
+	}
+	h.setCookie(w, token)
+	h.redirect(w, r, "/app/profile")
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(CookieName); err == nil {
+		if err = h.service.Logout(r.Context(), cookie.Value); err != nil {
+			h.writeError(w, r)
+			return
+		}
+	}
+	h.clearCookie(w)
+	h.redirect(w, r, "/app/login")
+}
+
+func (h *Handler) setCookie(w http.ResponseWriter, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: CookieName, Value: token, Path: "/", HttpOnly: true, Secure: h.secure,
+		SameSite: http.SameSiteLaxMode, Expires: h.cookieNow().UTC().Add(h.ttl),
+		MaxAge: int(h.ttl.Seconds()),
+	})
+}
+
+func (h *Handler) clearCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name: CookieName, Path: "/", HttpOnly: true, Secure: h.secure,
+		SameSite: http.SameSiteLaxMode, MaxAge: -1,
+	})
+}
+
+func (h *Handler) redirect(w http.ResponseWriter, r *http.Request, target string) {
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Redirect", target)
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func (h *Handler) redirectToLogin(w http.ResponseWriter, r *http.Request) {
+	h.redirect(w, r, "/app/login")
+}
+
+func (h *Handler) render(
+	w http.ResponseWriter,
+	r *http.Request,
+	status int,
+	page templ.Component,
+	fragment templ.Component,
+) {
+	if r.Header.Get("HX-Request") == "true" {
+		page = fragment
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_ = page.Render(r.Context(), w)
+}
+
+func (h *Handler) writeError(w http.ResponseWriter, r *http.Request) {
+	h.render(w, r, http.StatusInternalServerError, errorPage(), errorContent())
+}
+
+func clientIP(r *http.Request) string {
+	forwardedFor := strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]
+	if value := strings.TrimSpace(forwardedFor); value != "" {
+		return value
+	}
+	if value := strings.TrimSpace(r.Header.Get("X-Real-IP")); value != "" {
+		return value
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}

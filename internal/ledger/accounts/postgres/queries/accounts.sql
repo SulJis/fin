@@ -37,12 +37,13 @@ WHERE accounts.id = sqlc.arg(id) AND accounts.version = sqlc.arg(version)
 SELECT version FROM accounts WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: GetAccountView :one
-SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol
+SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol, a.archived_at
 FROM accounts a JOIN currencies c ON c.id = a.currency_id
 WHERE a.id = $1 AND a.deleted_at IS NULL;
 
 -- name: ListAccountViews :many
-SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol, count(*) OVER() AS total
+SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol,
+       a.archived_at, count(*) OVER() AS total
 FROM accounts a JOIN currencies c ON c.id = a.currency_id
 WHERE a.deleted_at IS NULL
 ORDER BY a.created_at, a.id LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);

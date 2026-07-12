@@ -1,0 +1,2 @@
+DROP SCHEMA profile CASCADE;
+DROP SCHEMA identity CASCADE;

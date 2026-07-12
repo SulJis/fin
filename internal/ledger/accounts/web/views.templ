@@ -1,0 +1,140 @@
+package web
+
+import (
+	"fmt"
+)
+
+templ document(title string, content templ.Component) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title }</title>
+			<script src="/app/assets/htmx.min.js" defer></script>
+		</head>
+		<body>
+			@content
+		</body>
+	</html>
+}
+
+templ accountsPage(data accountsPageData) {
+	@document("Accounts — Fin", accountsContent(data))
+}
+
+templ accountsContent(data accountsPageData) {
+	<main id="accounts-content">
+		<h1>Accounts</h1>
+		<form method="post" action="/app/accounts" hx-post="/app/accounts" hx-target="#accounts-content" hx-swap="outerHTML">
+			<fieldset>
+				<legend>Create account</legend>
+				if data.FormError != "" {
+					<p role="alert">{ data.FormError }</p>
+				}
+				<p>
+					<label for="account-name">Name</label>
+					<input id="account-name" name="name" value={ data.Name } required/>
+				</p>
+				<p>
+					<label for="account-currency">Currency</label>
+					<select id="account-currency" name="currency_code" required>
+						<option value="">Select a currency</option>
+						for _, currency := range data.Currencies {
+							<option value={ currency.Code } selected?={ currency.Code == data.CurrencyCode }>{ currency.Code } — { currency.Name } ({ currency.Symbol })</option>
+						}
+					</select>
+				</p>
+				<button type="submit">Create account</button>
+			</fieldset>
+		</form>
+		@accountList(data)
+	</main>
+}
+
+templ accountList(data accountsPageData) {
+	<section id="account-list" aria-labelledby="account-list-heading">
+		<h2 id="account-list-heading">All accounts</h2>
+		if len(data.Accounts) == 0 {
+			<p>No accounts yet.</p>
+		}
+		if len(data.Accounts) > 0 {
+			<table>
+				<thead>
+					<tr><th scope="col">Name</th><th scope="col">Currency</th><th scope="col">Status</th></tr>
+				</thead>
+				<tbody>
+					for _, account := range data.Accounts {
+						<tr>
+							<th scope="row"><a href={ templ.SafeURL("/app/accounts/" + account.UUID.String()) }>{ account.Name }</a></th>
+							<td>{ account.Currency.Code } — { account.Currency.Name }</td>
+							<td>
+								{ status(account.Archived) }
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		}
+		<nav aria-label="Account pages">
+			if data.Page > 1 {
+				<a href={ templ.SafeURL(fmt.Sprintf("/app/accounts?page=%d", data.Page - 1)) } hx-get={ fmt.Sprintf("/app/accounts?page=%d", data.Page - 1) } hx-target="#account-list" hx-swap="outerHTML">Previous</a>
+			}
+			<span>Page { fmt.Sprint(data.Page) }</span>
+			if data.HasNext {
+				<a href={ templ.SafeURL(fmt.Sprintf("/app/accounts?page=%d", data.Page + 1)) } hx-get={ fmt.Sprintf("/app/accounts?page=%d", data.Page + 1) } hx-target="#account-list" hx-swap="outerHTML">Next</a>
+			}
+		</nav>
+	</section>
+}
+
+templ accountPage(data accountPageData) {
+	@document(data.Account.Name + " — Fin", accountContent(data))
+}
+
+templ accountContent(data accountPageData) {
+	<main id="account-content">
+		<p><a href="/app/accounts">Accounts</a></p>
+		<h1>{ data.Account.Name }</h1>
+		<dl>
+			<dt>Currency</dt><dd>{ data.Account.Currency.Code } — { data.Account.Currency.Name } ({ data.Account.Currency.Symbol })</dd>
+			<dt>Status</dt><dd>{ status(data.Account.Archived) }</dd>
+		</dl>
+		<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/rename") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/rename" } hx-target="#account-content" hx-swap="outerHTML">
+			if data.FormError != "" {
+				<p role="alert">{ data.FormError }</p>
+			}
+			<label for="rename-account">Name</label>
+			<input id="rename-account" name="name" value={ data.Name } required/>
+			<button type="submit">Rename</button>
+		</form>
+		if data.Account.Archived {
+			<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/unarchive") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/unarchive" } hx-target="#account-content" hx-swap="outerHTML">
+				<button type="submit">Unarchive</button>
+			</form>
+		} else {
+			<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/archive") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/archive" } hx-target="#account-content" hx-swap="outerHTML">
+				<button type="submit">Archive</button>
+			</form>
+		}
+		<details>
+			<summary>Delete account</summary>
+			<p>This permanently removes the account.</p>
+			<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/delete") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/delete" } hx-confirm="Delete this account?">
+				<button type="submit">Delete account</button>
+			</form>
+		</details>
+	</main>
+}
+
+templ errorPage(statusCode int, message string) {
+	@document(fmt.Sprintf("%d — Fin", statusCode), errorContent(statusCode, message))
+}
+
+templ errorContent(statusCode int, message string) {
+	<main>
+		<h1>{ fmt.Sprint(statusCode) }</h1>
+		<p>{ message }</p>
+		<p><a href="/app/accounts">Accounts</a></p>
+	</main>
+}

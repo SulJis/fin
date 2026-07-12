@@ -28,3 +28,33 @@ type Currency struct {
 	UpdatedAt pgtype.Timestamptz
 	DeletedAt pgtype.Timestamptz
 }
+
+type IdentitySession struct {
+	ID         pgtype.UUID
+	UserID     pgtype.UUID
+	TokenHash  []byte
+	ExpiresAt  pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+	LastUsedAt pgtype.Timestamptz
+	RevokedAt  pgtype.Timestamptz
+	UserAgent  string
+	IpAddress  string
+}
+
+type IdentityUser struct {
+	ID           pgtype.UUID
+	Email        string
+	PasswordHash string
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type ProfileProfile struct {
+	UserID      pgtype.UUID
+	FirstName   pgtype.Text
+	LastName    pgtype.Text
+	DisplayName pgtype.Text
+	AvatarUrl   pgtype.Text
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}

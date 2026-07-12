@@ -108,7 +108,7 @@ func (q *Queries) GetAccountVersion(ctx context.Context, id pgtype.UUID) (int64,
 }
 
 const getAccountView = `-- name: GetAccountView :one
-SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol
+SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol, a.archived_at
 FROM accounts a JOIN currencies c ON c.id = a.currency_id
 WHERE a.id = $1 AND a.deleted_at IS NULL
 `
@@ -119,6 +119,7 @@ type GetAccountViewRow struct {
 	Code         string
 	CurrencyName string
 	Symbol       string
+	ArchivedAt   pgtype.Timestamptz
 }
 
 func (q *Queries) GetAccountView(ctx context.Context, id pgtype.UUID) (GetAccountViewRow, error) {
@@ -130,12 +131,14 @@ func (q *Queries) GetAccountView(ctx context.Context, id pgtype.UUID) (GetAccoun
 		&i.Code,
 		&i.CurrencyName,
 		&i.Symbol,
+		&i.ArchivedAt,
 	)
 	return i, err
 }
 
 const listAccountViews = `-- name: ListAccountViews :many
-SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol, count(*) OVER() AS total
+SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol,
+       a.archived_at, count(*) OVER() AS total
 FROM accounts a JOIN currencies c ON c.id = a.currency_id
 WHERE a.deleted_at IS NULL
 ORDER BY a.created_at, a.id LIMIT $2 OFFSET $1
@@ -152,6 +155,7 @@ type ListAccountViewsRow struct {
 	Code         string
 	CurrencyName string
 	Symbol       string
+	ArchivedAt   pgtype.Timestamptz
 	Total        int64
 }
 
@@ -170,6 +174,7 @@ func (q *Queries) ListAccountViews(ctx context.Context, arg ListAccountViewsPara
 			&i.Code,
 			&i.CurrencyName,
 			&i.Symbol,
+			&i.ArchivedAt,
 			&i.Total,
 		); err != nil {
 			return nil, err

@@ -19,6 +19,11 @@ TUI      -> JSON API    -> feature service
 
 Application services contain orchestration, validation, authorization, and transaction intent. They do not import sqlc, pgx, HTTP, or TUI packages. Infrastructure remains replaceable and integration-testable. This is dependency inversion and separation of concerns; it does not require a rich DDD model.
 
+Identity and profile are separate feature boundaries. The browser uses revocable, opaque session
+credentials in an HTTP-only cookie; only a SHA-256 hash is persisted. Registration creates the user
+and initial session atomically, while profile data is optional and created on first update. HTML
+routes under `/app` require a valid session except for login, registration, and static assets.
+
 Plain CRUD is acceptable. Domain objects and richer patterns are introduced only when they make complicated financial rules safer.
 
 ## Features and bounded contexts
@@ -109,12 +114,12 @@ This is not full CQRS. Do not add buses, separate read databases, asynchronous p
 
 The web application is the primary interface for general users.
 
-- Use `net/http`, `html/template`, semantic HTML, and normal forms.
+- Use `net/http`, `templ`, semantic HTML, and normal forms.
 - Use HTMX for partial updates, filters, pagination, modal forms, and inline editing.
 - Use small JavaScript modules or Alpine.js for local UI state.
 - Use a focused chart library for finance visualizations.
 - Keep HTML routes under `/app/...` and JSON routes under `/api/v1/...`.
-- Use explicit view models so a future switch from `html/template` to `templ` does not affect services.
+- Keep explicit view models so `templ` components do not affect services.
 
 HTMX is not expected to be a cloud bottleneck. Stateless server-rendered handlers can scale horizontally. Use richer client-side components only for features that genuinely need spreadsheet-like editing, offline state, or high-frequency interaction.
 
@@ -151,5 +156,5 @@ SQLite-backed standalone mode, local migrations, offline synchronization, and du
 - Add a materialized view when indexed SQL misses a defined target.
 - Add asynchronous work when it must outlive or be decoupled from a request.
 - Add a local/offline TUI only through an explicit future product decision.
-- Adopt `templ` when standard template composition becomes painful.
+- Keep generated `templ` output reproducible and committed with its source components.
 - Extract a service only for independent deployment, scaling, ownership, or failure isolation.

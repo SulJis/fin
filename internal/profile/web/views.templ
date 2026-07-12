@@ -1,0 +1,34 @@
+package web
+
+import "fmt"
+
+templ document(title string, content templ.Component) {
+	<!doctype html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ title }</title><script src="/app/assets/htmx.min.js" defer></script></head>
+		<body>@content</body>
+	</html>
+}
+
+templ profilePage(data pageData) { @document("Profile — Fin", profileContent(data)) }
+
+templ profileContent(data pageData) {
+	<main id="profile-content">
+		<p><a href="/app/accounts">Accounts</a></p>
+		<h1>Profile</h1>
+		<p>{ data.Profile.Email }</p>
+		<form method="post" action="/app/profile" hx-post="/app/profile" hx-target="#profile-content" hx-swap="outerHTML">
+			if data.Error != "" {
+				<p role="alert">{ data.Error }</p>
+			}
+			<p><label for="first-name">First name</label><input id="first-name" name="first_name" value={ data.Profile.FirstName }/></p>
+			<p><label for="last-name">Last name</label><input id="last-name" name="last_name" value={ data.Profile.LastName }/></p>
+			<p><label for="display-name">Display name</label><input id="display-name" name="display_name" value={ data.Profile.DisplayName }/></p>
+			<p><label for="avatar-url">Avatar URL</label><input id="avatar-url" name="avatar_url" type="url" value={ data.Profile.AvatarURL }/></p>
+			<button type="submit">Save profile</button>
+		</form>
+		<form method="post" action="/app/logout" hx-post="/app/logout"><button type="submit">Sign out</button></form>
+	</main>
+}
+
+templ statusContent(status int, message string) { <main><h1>{ fmt.Sprint(status) }</h1><p>{ message }</p></main> }

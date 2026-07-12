@@ -7,27 +7,34 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	finhttp "github.com/suljis/fin/internal/delivery/http"
+	"github.com/suljis/fin/internal/identity"
+	identitypostgres "github.com/suljis/fin/internal/identity/postgres"
+	identityweb "github.com/suljis/fin/internal/identity/web"
 	"github.com/suljis/fin/internal/ledger/accounts"
 	accountshttp "github.com/suljis/fin/internal/ledger/accounts/http"
 	accountspostgres "github.com/suljis/fin/internal/ledger/accounts/postgres"
+	accountsweb "github.com/suljis/fin/internal/ledger/accounts/web"
 	"github.com/suljis/fin/internal/ledger/currencies"
 	currencieshttp "github.com/suljis/fin/internal/ledger/currencies/http"
 	currenciespostgres "github.com/suljis/fin/internal/ledger/currencies/postgres"
+	"github.com/suljis/fin/internal/profile"
+	profilepostgres "github.com/suljis/fin/internal/profile/postgres"
+	profileweb "github.com/suljis/fin/internal/profile/web"
 )
 
 func BuildHTTPDependencies(
 	ctx context.Context,
-	cfg PostgresConfig,
+	cfg Config,
 ) (*finhttp.Dependencies, func(), error) {
-	poolConfig, err := pgxpool.ParseConfig(cfg.DSN())
+	poolConfig, err := pgxpool.ParseConfig(cfg.Postgres.DSN())
 	if err != nil {
 		return nil, nil, fmt.Errorf("parse postgres config: %w", err)
 	}
-	poolConfig.MaxConns = cfg.MaxConns
-	poolConfig.MinConns = cfg.MinConns
-	poolConfig.MaxConnIdleTime = cfg.MaxConnIdleTime
-	poolConfig.MaxConnLifetime = cfg.MaxConnLifetime
-	connectCtx, cancel := context.WithTimeout(ctx, cfg.ConnectTimeout)
+	poolConfig.MaxConns = cfg.Postgres.MaxConns
+	poolConfig.MinConns = cfg.Postgres.MinConns
+	poolConfig.MaxConnIdleTime = cfg.Postgres.MaxConnIdleTime
+	poolConfig.MaxConnLifetime = cfg.Postgres.MaxConnLifetime
+	connectCtx, cancel := context.WithTimeout(ctx, cfg.Postgres.ConnectTimeout)
 	defer cancel()
 	pool, err := pgxpool.NewWithConfig(connectCtx, poolConfig)
 	if err != nil {
@@ -41,8 +48,27 @@ func BuildHTTPDependencies(
 	accountCommands := accounts.NewCommandService(accountRepository)
 	accountQueries := accounts.NewQueryService(accountRepository)
 	currencyQueries := currencies.NewQueryService(currenciespostgres.NewRepository(pool))
-	return finhttp.NewDependencies(
+	identityRepository := identitypostgres.NewRepository(pool)
+	identityService := identity.NewService(
+		identityRepository,
+		identitypostgres.NewTxManager(pool),
+		identity.BcryptHasher{},
+		identity.RandomTokenGenerator{},
+		cfg.Identity.SessionTTL,
+	)
+	identityHandler := identityweb.NewHandler(
+		identityService,
+		cfg.Identity.SessionTTL,
+		cfg.Env == "production",
+	)
+	profileService := profile.NewService(profilepostgres.NewRepository(pool))
+	dependencies := finhttp.NewDependencies(
+		identityHandler,
+		profileweb.NewHandler(profileService),
 		accountshttp.NewHandler(accountCommands, accountQueries),
+		accountsweb.NewHandler(accountCommands, accountQueries, currencyQueries),
 		currencieshttp.NewHandler(currencyQueries),
-	), pool.Close, nil
+	)
+	dependencies.Use(identityHandler.AuthenticationMiddleware)
+	return dependencies, pool.Close, nil
 }

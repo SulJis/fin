@@ -10,15 +10,17 @@ Fin is an early-stage personal finance and investment tracker written in Go. Its
 - Seeded USD, EUR, and UAH currencies
 - Generated Swagger UI
 - PostgreSQL-backed account storage
+- Password registration, browser sessions, and profile editing
 - Automated application and HTTP tests
 
-The web UI, authentication, ledger transactions, investments, sharing, budgeting, and the future API-client TUI are not complete yet.
+The web UI and authentication are early-stage. Ledger transactions, investments, sharing,
+budgeting, OAuth, and the future API-client TUI are not complete yet.
 
 ## Direction
 
 Fin is moving toward a feature-oriented modular monolith using simple services with ports and infrastructure adapters. CRUD stays simple; richer domain modeling is reserved for financial rules that need it.
 
-The primary browser UI will use Go server-side rendering with `html/template` and HTMX. The TUI will be an optional power-user client of a self-hosted or cloud Fin API; a standalone SQLite/offline mode is not planned.
+The primary browser UI uses Go server-side rendering with `templ` and HTMX. The TUI will be an optional power-user client of a self-hosted or cloud Fin API; a standalone SQLite/offline mode is not planned.
 
 - [Architecture direction](docs/architecture.md)
 - [Migration roadmap](docs/roadmap.md)

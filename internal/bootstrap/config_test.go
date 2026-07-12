@@ -34,6 +34,9 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if cfg.HTTP.ReadTimeout != 10*time.Second {
 		t.Fatalf("unexpected read timeout: %s", cfg.HTTP.ReadTimeout)
 	}
+	if cfg.Identity.SessionTTL != 720*time.Hour {
+		t.Fatalf("unexpected identity session ttl: %s", cfg.Identity.SessionTTL)
+	}
 	if cfg.Postgres.Host != "localhost" {
 		t.Fatalf("unexpected postgres host: %q", cfg.Postgres.Host)
 	}
@@ -52,12 +55,13 @@ func TestLoadConfigValidation(t *testing.T) {
 	t.Parallel()
 
 	_, err := loadConfig(env.Options{Environment: map[string]string{
-		"LOGGING_LEVEL":      "verbose",
-		"HTTP_PORT":          "70000",
-		"SWAGGER_BASE_PATH":  "v1",
-		"SWAGGER_SCHEMES":    "ftp",
-		"POSTGRES_SSL_MODE":  "broken",
-		"POSTGRES_MAX_CONNS": "0",
+		"LOGGING_LEVEL":        "verbose",
+		"HTTP_PORT":            "70000",
+		"SWAGGER_BASE_PATH":    "v1",
+		"SWAGGER_SCHEMES":      "ftp",
+		"POSTGRES_SSL_MODE":    "broken",
+		"POSTGRES_MAX_CONNS":   "0",
+		"IDENTITY_SESSION_TTL": "0s",
 	}})
 	if err == nil {
 		t.Fatal("expected validation error")
@@ -71,6 +75,7 @@ func TestLoadConfigValidation(t *testing.T) {
 		"SWAGGER_SCHEMES",
 		"POSTGRES_SSL_MODE",
 		"POSTGRES_MAX_CONNS",
+		"IDENTITY_SESSION_TTL",
 	} {
 		if !strings.Contains(message, fragment) {
 			t.Fatalf("expected error to contain %q, got %q", fragment, message)

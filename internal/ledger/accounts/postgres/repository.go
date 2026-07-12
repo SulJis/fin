@@ -182,14 +182,14 @@ func fromWriteSave(row SaveAccountRow) accounts.Account {
 
 func viewFromGet(row GetAccountViewRow) accounts.AccountView {
 	return accounts.AccountView{
-		UUID: uuid.UUID(row.ID.Bytes), Name: row.Name,
+		UUID: uuid.UUID(row.ID.Bytes), Name: row.Name, Archived: row.ArchivedAt.Valid,
 		Currency: accounts.CurrencyView{Name: row.CurrencyName, Symbol: row.Symbol, Code: row.Code},
 	}
 }
 
 func viewFromList(row ListAccountViewsRow) accounts.AccountView {
 	return accounts.AccountView{
-		UUID: uuid.UUID(row.ID.Bytes), Name: row.Name,
+		UUID: uuid.UUID(row.ID.Bytes), Name: row.Name, Archived: row.ArchivedAt.Valid,
 		Currency: accounts.CurrencyView{Name: row.CurrencyName, Symbol: row.Symbol, Code: row.Code},
 	}
 }

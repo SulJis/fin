@@ -66,6 +66,9 @@ func NewHandler(dependencies *Dependencies, accessLogger logging.Logger) http.Ha
 	mux := http.NewServeMux()
 	registerRoutes(mux, dependencies)
 	var handler http.Handler = mux
+	for index := len(dependencies.middlewares) - 1; index >= 0; index-- {
+		handler = dependencies.middlewares[index](handler)
+	}
 	handler = LoggingHandler(handler, accessLogger)
 	handler = RequestIDHandler(handler)
 	return handler

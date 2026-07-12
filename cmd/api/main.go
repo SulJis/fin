@@ -44,7 +44,7 @@ func main() {
 		WriteTimeout:   cfg.HTTP.WriteTimeout,
 		MaxHeaderBytes: cfg.HTTP.MaxHeaderBytes,
 	}
-	dependencies, cleanup, err := bootstrap.BuildHTTPDependencies(ctx, cfg.Postgres)
+	dependencies, cleanup, err := bootstrap.BuildHTTPDependencies(ctx, cfg)
 	if err != nil {
 		logger.Error("Failed to build HTTP dependencies", "error", err)
 		os.Exit(1)

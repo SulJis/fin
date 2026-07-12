@@ -13,6 +13,6 @@ services:
       timeout: 5s
       retries: 10
     volumes:
-      - fin-postgres:/var/lib/postgresql/data
+      - fin-postgres:/var/lib/postgresql
 volumes:
   fin-postgres:

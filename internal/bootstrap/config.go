@@ -19,6 +19,7 @@ type Config struct {
 	HTTP     HTTPConfig     `                                   envPrefix:"HTTP_"`
 	Swagger  SwaggerConfig  `                                   envPrefix:"SWAGGER_"`
 	Postgres PostgresConfig `                                   envPrefix:"POSTGRES_"`
+	Identity IdentityConfig `                                   envPrefix:"IDENTITY_"`
 }
 
 type LoggingConfig struct {
@@ -50,6 +51,10 @@ type PostgresConfig struct {
 	MinConns        int32         `env:"MIN_CONNS"          envDefault:"0"`
 	MaxConnIdleTime time.Duration `env:"MAX_CONN_IDLE_TIME" envDefault:"30m"`
 	MaxConnLifetime time.Duration `env:"MAX_CONN_LIFETIME"  envDefault:"1h"`
+}
+
+type IdentityConfig struct {
+	SessionTTL time.Duration `env:"SESSION_TTL" envDefault:"720h"`
 }
 
 func LoadConfig() (Config, error) {
@@ -104,6 +109,9 @@ func (c Config) Validate() error {
 	}
 	if c.HTTP.MaxHeaderBytes <= 0 {
 		errs = append(errs, fmt.Errorf("HTTP_MAX_HEADER_BYTES must be greater than 0"))
+	}
+	if c.Identity.SessionTTL <= 0 {
+		errs = append(errs, fmt.Errorf("IDENTITY_SESSION_TTL must be greater than 0"))
 	}
 
 	if c.Swagger.BasePath == "" || !strings.HasPrefix(c.Swagger.BasePath, "/") {

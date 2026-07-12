@@ -1,0 +1,101 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/postgres"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/jackc/pgx/v5/pgxpool"
+	postgrescontainer "github.com/testcontainers/testcontainers-go/modules/postgres"
+
+	"github.com/suljis/fin/db/migrations"
+	"github.com/suljis/fin/internal/identity"
+	identitypostgres "github.com/suljis/fin/internal/identity/postgres"
+	"github.com/suljis/fin/internal/profile"
+	profilepostgres "github.com/suljis/fin/internal/profile/postgres"
+)
+
+func TestIdentitySessionAndProfileLifecycle(t *testing.T) {
+	ctx := context.Background()
+	container, err := postgrescontainer.Run(
+		ctx,
+		"postgres:18",
+		postgrescontainer.WithDatabase("fin"),
+		postgrescontainer.WithUsername("postgres"),
+		postgrescontainer.WithPassword("postgres"),
+		postgrescontainer.BasicWaitStrategies(),
+	)
+	if err != nil {
+		t.Skipf("Docker unavailable: %v", err)
+	}
+	t.Cleanup(func() { _ = container.Terminate(ctx) })
+	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyMigrations(t, dsn)
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	identityRepository := identitypostgres.NewRepository(pool)
+	identityService := identity.NewService(
+		identityRepository,
+		identitypostgres.NewTxManager(pool),
+		identity.BcryptHasher{},
+		identity.RandomTokenGenerator{},
+		24*time.Hour,
+	)
+	token, err := identityService.Register(
+		ctx, "user@example.com", "correct-horse-battery-staple", "integration-test", "127.0.0.1",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, err := identityService.Authenticate(ctx, token)
+	if err != nil || principal.Email != "user@example.com" {
+		t.Fatalf("unexpected principal: %+v, %v", principal, err)
+	}
+
+	profileService := profile.NewService(profilepostgres.NewRepository(pool))
+	current, err := profileService.Get(ctx, principal.UserID)
+	if err != nil || current.Email != principal.Email || current.DisplayName != "" {
+		t.Fatalf("unexpected empty profile: %+v, %v", current, err)
+	}
+	current, err = profileService.Update(ctx, principal.UserID, profile.Update{DisplayName: "Ada"})
+	if err != nil || current.DisplayName != "Ada" || current.CreatedAt == nil {
+		t.Fatalf("unexpected saved profile: %+v, %v", current, err)
+	}
+
+	if err = identityService.Logout(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	_, err = identityService.Authenticate(ctx, token)
+	if !errors.Is(err, identity.ErrUnauthenticated) {
+		t.Fatalf("expected revoked session to be rejected, got %v", err)
+	}
+}
+
+func applyMigrations(t *testing.T, dsn string) {
+	t.Helper()
+	source, err := iofs.New(migrations.Files, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrator, err := migrate.NewWithSourceInstance("iofs", source, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = migrator.Close() })
+	if err = migrator.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		t.Fatal(err)
+	}
+}

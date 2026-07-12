@@ -44,18 +44,21 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 
 ## 5. Add identity and sharing boundaries
 
+- Password registration, login/logout, revocable browser sessions, and self-service profiles are
+  available for the HTMX web application.
 - Add users, workspaces/households, memberships, and ownership.
 - Pass actor and workspace scope to relevant services and queries.
 - Enforce authorization in services and SQL.
 - Test cross-workspace isolation before invitations and shared accounts.
-- Add TLS-protected email/password login, scoped session credentials, revocation, rate limiting, audit logging, and workspace selection for API clients.
+- Extend TLS-protected email/password login to API clients, then add workspace-scoped credentials,
+  rate limiting, audit logging, and workspace selection.
 - Add browser device authorization for OAuth providers such as Google.
 
 **Exit:** unrelated users cannot read or modify each other's resources, and an authenticated client can use a password over TLS or complete an OAuth browser flow.
 
 ## 6. Build the web product
 
-- Add `/app` pages using `html/template` and accessible forms.
+- Add `/app` pages using `templ` and accessible forms.
 - Implement account and ledger journeys first.
 - Add HTMX incrementally where partial updates improve a workflow.
 - Keep `/api/v1` JSON handlers separate and internally supported.

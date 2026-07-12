@@ -25,6 +25,7 @@ type AccountView struct {
 	UUID     uuid.UUID
 	Name     string
 	Currency CurrencyView
+	Archived bool
 }
 
 type ReadRepository interface {
