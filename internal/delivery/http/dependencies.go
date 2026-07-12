@@ -1,38 +1,13 @@
 package http
 
-import (
-	appAccount "github.com/suljis/fin/internal/application/account"
-	queryAccount "github.com/suljis/fin/internal/query/account"
-	queryCurrency "github.com/suljis/fin/internal/query/currency"
-)
+import "net/http"
 
-type Dependencies struct {
-	accountCommandHandler *appAccount.CommandHandler
-	accountQueryHandler   *queryAccount.QueryHandler
-
-	currencyQueryHandler *queryCurrency.QueryHandler
+type RouteRegistrar interface {
+	RegisterRoutes(*http.ServeMux)
 }
 
-func NewDependencies(
-	accountCommandHandler *appAccount.CommandHandler,
-	accountQueryHandler *queryAccount.QueryHandler,
-	currencyQueryHandler *queryCurrency.QueryHandler,
-) *Dependencies {
-	return &Dependencies{
-		accountCommandHandler: accountCommandHandler,
-		accountQueryHandler:   accountQueryHandler,
-		currencyQueryHandler:  currencyQueryHandler,
-	}
-}
+type Dependencies struct{ features []RouteRegistrar }
 
-func (d *Dependencies) AccountCommandHandler() *appAccount.CommandHandler {
-	return d.accountCommandHandler
-}
-
-func (d *Dependencies) AccountQueryHandler() *queryAccount.QueryHandler {
-	return d.accountQueryHandler
-}
-
-func (d *Dependencies) CurrencyQueryHandler() *queryCurrency.QueryHandler {
-	return d.currencyQueryHandler
+func NewDependencies(features ...RouteRegistrar) *Dependencies {
+	return &Dependencies{features: features}
 }

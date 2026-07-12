@@ -3,11 +3,21 @@ version: "2"
 sql:
     - engine: "postgresql"
       schema: "db/migrations" # DDL files: CREATE TABLE, etc.
-      queries: "db/queries" # .sql with SELECT/INSERT/UPDATE/DELETE
+      queries: "internal/ledger/accounts/postgres/queries"
       gen:
           go:
-              package: "sqlc" # Go package name for generated code
-              out: "internal/adapters/pg/sqlc"
-              sql_package: "pgx/v5" # or "database/sql" if you prefer
-              emit_interface: true
+              package: "postgres"
+              out: "internal/ledger/accounts/postgres"
+              sql_package: "pgx/v5"
+              emit_interface: false
+              emit_empty_slices: true
+    - engine: "postgresql"
+      schema: "db/migrations"
+      queries: "internal/ledger/currencies/postgres/queries"
+      gen:
+          go:
+              package: "postgres"
+              out: "internal/ledger/currencies/postgres"
+              sql_package: "pgx/v5"
+              emit_interface: false
               emit_empty_slices: true

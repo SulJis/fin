@@ -2,7 +2,7 @@
 // @version                     1.0
 // @description                 Personal finance HTTP API.
 // @host                        localhost:8080
-// @BasePath                    /v1
+// @BasePath                    /api/v1
 package main
 
 import (
@@ -44,11 +44,12 @@ func main() {
 		WriteTimeout:   cfg.HTTP.WriteTimeout,
 		MaxHeaderBytes: cfg.HTTP.MaxHeaderBytes,
 	}
-	dependencies, err := bootstrap.BuildHTTPDependencies()
+	dependencies, cleanup, err := bootstrap.BuildHTTPDependencies(ctx, cfg.Postgres)
 	if err != nil {
 		logger.Error("Failed to build HTTP dependencies", "error", err)
 		os.Exit(1)
 	}
+	defer cleanup()
 	err = finhttp.Run(ctx, settings, dependencies, logger, loggers.Access)
 	if err != nil {
 		logger.Error("Failed to run server", "error", err)

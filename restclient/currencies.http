@@ -3,7 +3,7 @@
 @page = 1
 
 ### List currencies
-GET {{baseUrl}}/v1/currencies?page={{page}}&page_size={{page_size}}
+GET {{baseUrl}}/api/v1/currencies?page={{page}}&page_size={{page_size}}
 Accept: application/json
 
 ###

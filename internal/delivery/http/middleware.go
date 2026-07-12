@@ -25,7 +25,14 @@ func LoggingHandler(handler http.Handler, logger logging.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestID := api.RequestIDFromContext(r.Context())
 		requestLogger := logger.With("request_id", requestID)
-		requestLogger.InfoContext(r.Context(), "request received", "method", r.Method, "url", r.URL.Path)
+		requestLogger.InfoContext(
+			r.Context(),
+			"request received",
+			"method",
+			r.Method,
+			"url",
+			r.URL.Path,
+		)
 		handler.ServeHTTP(w, r)
 	})
 }

@@ -17,7 +17,6 @@ const docTemplate = `{
     "paths": {
         "/accounts": {
             "get": {
-                "description": "Returns a paginated list of accounts.",
                 "produces": [
                     "application/json"
                 ],
@@ -25,31 +24,15 @@ const docTemplate = `{
                     "accounts"
                 ],
                 "summary": "List accounts",
-                "parameters": [
-                    {
-                        "minimum": 1,
-                        "type": "integer",
-                        "description": "Page number",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "minimum": 1,
-                        "type": "integer",
-                        "description": "Items per page",
-                        "name": "page_size",
-                        "in": "query"
-                    }
-                ],
                 "responses": {
                     "200": {
-                        "description": "Accounts retrieved successfully",
+                        "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/view.AccountList"
+                            "$ref": "#/definitions/http.AccountListResponse"
                         }
                     },
                     "500": {
-                        "description": "Error message",
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -57,7 +40,6 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Creates a new account with a display name and currency code.",
                 "consumes": [
                     "application/json"
                 ],
@@ -75,25 +57,25 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/handlers.CreateAccountRequest"
+                            "$ref": "#/definitions/http.CreateAccountRequest"
                         }
                     }
                 ],
                 "responses": {
                     "201": {
-                        "description": "Account created successfully",
+                        "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/view.Account"
+                            "$ref": "#/definitions/http.AccountResponse"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload",
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
                     "500": {
-                        "description": "Error message",
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -103,45 +85,22 @@ const docTemplate = `{
         },
         "/accounts/{uuid}": {
             "get": {
-                "description": "Returns a single account by UUID.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "accounts"
                 ],
-                "summary": "Get account by UUID",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "format": "uuid",
-                        "description": "Account UUID",
-                        "name": "uuid",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
+                "summary": "Get account",
                 "responses": {
                     "200": {
-                        "description": "Account retrieved successfully",
+                        "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/view.Account"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid UUID",
-                        "schema": {
-                            "$ref": "#/definitions/api.Problem"
+                            "$ref": "#/definitions/http.AccountResponse"
                         }
                     },
                     "404": {
-                        "description": "Account not found",
-                        "schema": {
-                            "$ref": "#/definitions/api.Problem"
-                        }
-                    },
-                    "500": {
-                        "description": "Error message",
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -149,10 +108,6 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "Deletes an account.",
-                "produces": [
-                    "application/json"
-                ],
                 "tags": [
                     "accounts"
                 ],
@@ -160,7 +115,6 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "format": "uuid",
                         "description": "Account UUID",
                         "name": "uuid",
                         "in": "path",
@@ -169,22 +123,22 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "204": {
-                        "description": "Account deleted successfully"
+                        "description": "No Content"
                     },
-                    "400": {
-                        "description": "Invalid UUID",
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
-                    "404": {
-                        "description": "Account not found",
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
                     "500": {
-                        "description": "Error message",
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -192,54 +146,55 @@ const docTemplate = `{
                 }
             },
             "patch": {
-                "description": "Updates an account display name.",
                 "consumes": [
-                    "application/json"
-                ],
-                "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "accounts"
                 ],
-                "summary": "Update account",
+                "summary": "Rename account",
                 "parameters": [
                     {
                         "type": "string",
-                        "format": "uuid",
                         "description": "Account UUID",
                         "name": "uuid",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "Update account payload",
+                        "description": "Rename account payload",
                         "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/handlers.UpdateAccountRequest"
+                            "$ref": "#/definitions/http.UpdateAccountRequest"
                         }
                     }
                 ],
                 "responses": {
                     "204": {
-                        "description": "Account updated successfully"
+                        "description": "No Content"
                     },
                     "400": {
-                        "description": "Invalid UUID or request payload",
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
                     "404": {
-                        "description": "Account not found",
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
                     "500": {
-                        "description": "Error message",
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -249,10 +204,6 @@ const docTemplate = `{
         },
         "/accounts/{uuid}/archive": {
             "post": {
-                "description": "Archives an account.",
-                "produces": [
-                    "application/json"
-                ],
                 "tags": [
                     "accounts"
                 ],
@@ -260,7 +211,6 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "format": "uuid",
                         "description": "Account UUID",
                         "name": "uuid",
                         "in": "path",
@@ -269,22 +219,22 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "204": {
-                        "description": "Account archived successfully"
+                        "description": "No Content"
                     },
-                    "400": {
-                        "description": "Invalid UUID",
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
-                    "404": {
-                        "description": "Account not found",
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
                     "500": {
-                        "description": "Error message",
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -294,10 +244,6 @@ const docTemplate = `{
         },
         "/accounts/{uuid}/unarchive": {
             "post": {
-                "description": "Restores an archived account.",
-                "produces": [
-                    "application/json"
-                ],
                 "tags": [
                     "accounts"
                 ],
@@ -305,7 +251,6 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "format": "uuid",
                         "description": "Account UUID",
                         "name": "uuid",
                         "in": "path",
@@ -314,22 +259,22 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "204": {
-                        "description": "Account unarchived successfully"
+                        "description": "No Content"
                     },
-                    "400": {
-                        "description": "Invalid UUID",
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
-                    "404": {
-                        "description": "Account not found",
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
                     },
                     "500": {
-                        "description": "Error message",
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -339,7 +284,6 @@ const docTemplate = `{
         },
         "/currencies": {
             "get": {
-                "description": "Returns a paginated list of supported currencies.",
                 "produces": [
                     "application/json"
                 ],
@@ -347,31 +291,15 @@ const docTemplate = `{
                     "currencies"
                 ],
                 "summary": "List currencies",
-                "parameters": [
-                    {
-                        "minimum": 1,
-                        "type": "integer",
-                        "description": "Page number",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "minimum": 1,
-                        "type": "integer",
-                        "description": "Items per page",
-                        "name": "page_size",
-                        "in": "query"
-                    }
-                ],
                 "responses": {
                     "200": {
-                        "description": "Currencies retrieved successfully",
+                        "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/view.CurrencyList"
+                            "$ref": "#/definitions/http.CurrencyListResponse"
                         }
                     },
                     "500": {
-                        "description": "Error message",
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.Problem"
                         }
@@ -381,6 +309,20 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "api.Pagination": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                },
+                "page_size": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
         "api.Problem": {
             "type": "object",
             "properties": {
@@ -406,108 +348,120 @@ const docTemplate = `{
                 },
                 "type": {
                     "type": "string",
-                    "example": "https://api.fin/errors/invalid-request-body"
+                    "example": "https://api.fin/errors/invalid"
                 }
             }
         },
-        "handlers.CreateAccountRequest": {
+        "http.AccountCollectionData": {
             "type": "object",
             "properties": {
-                "currency_code": {
-                    "type": "string",
-                    "example": "USD"
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/http.AccountView"
+                    }
                 },
-                "name": {
-                    "type": "string",
-                    "example": "Cash wallet"
+                "pagination": {
+                    "$ref": "#/definitions/api.Pagination"
                 }
             }
         },
-        "handlers.UpdateAccountRequest": {
+        "http.AccountListResponse": {
             "type": "object",
             "properties": {
-                "name": {
-                    "type": "string",
-                    "example": "Emergency fund"
+                "data": {
+                    "$ref": "#/definitions/http.AccountCollectionData"
                 }
             }
         },
-        "view.Account": {
+        "http.AccountResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/http.AccountView"
+                }
+            }
+        },
+        "http.AccountView": {
             "type": "object",
             "properties": {
                 "currency": {
-                    "$ref": "#/definitions/view.Currency"
+                    "$ref": "#/definitions/internal_ledger_accounts_http.CurrencyView"
                 },
                 "name": {
-                    "type": "string",
-                    "example": "Cash wallet"
+                    "type": "string"
                 },
                 "uuid": {
-                    "type": "string",
-                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                    "type": "string"
                 }
             }
         },
-        "view.AccountList": {
+        "http.CreateAccountRequest": {
             "type": "object",
             "properties": {
-                "accounts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/view.Account"
-                    }
+                "currency_code": {
+                    "type": "string"
                 },
-                "page": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "page_size": {
-                    "type": "integer",
-                    "example": 20
-                },
-                "total": {
-                    "type": "integer",
-                    "example": 1
+                "name": {
+                    "type": "string"
                 }
             }
         },
-        "view.Currency": {
+        "http.CurrencyCollectionData": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_ledger_currencies_http.CurrencyView"
+                    }
+                },
+                "pagination": {
+                    "$ref": "#/definitions/api.Pagination"
+                }
+            }
+        },
+        "http.CurrencyListResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/http.CurrencyCollectionData"
+                }
+            }
+        },
+        "http.UpdateAccountRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_ledger_accounts_http.CurrencyView": {
             "type": "object",
             "properties": {
                 "code": {
-                    "type": "string",
-                    "example": "USD"
+                    "type": "string"
                 },
                 "name": {
-                    "type": "string",
-                    "example": "US Dollar"
+                    "type": "string"
                 },
                 "symbol": {
-                    "type": "string",
-                    "example": "$"
+                    "type": "string"
                 }
             }
         },
-        "view.CurrencyList": {
+        "internal_ledger_currencies_http.CurrencyView": {
             "type": "object",
             "properties": {
-                "currencies": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/view.Currency"
-                    }
+                "code": {
+                    "type": "string"
                 },
-                "page": {
-                    "type": "integer",
-                    "example": 1
+                "name": {
+                    "type": "string"
                 },
-                "page_size": {
-                    "type": "integer",
-                    "example": 20
-                },
-                "total": {
-                    "type": "integer",
-                    "example": 3
+                "symbol": {
+                    "type": "string"
                 }
             }
         }
@@ -518,7 +472,7 @@ const docTemplate = `{
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
 	Host:             "localhost:8080",
-	BasePath:         "/v1",
+	BasePath:         "/api/v1",
 	Schemes:          []string{},
 	Title:            "Fin API",
 	Description:      "Personal finance HTTP API.",

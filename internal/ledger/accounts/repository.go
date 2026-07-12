@@ -1,0 +1,33 @@
+package accounts
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	"github.com/suljis/fin/internal/pagination"
+)
+
+type Repository interface {
+	Add(context.Context, Account) (Account, error)
+	Get(context.Context, uuid.UUID) (Account, error)
+	Save(context.Context, Account) (Account, error)
+	Remove(context.Context, Account) error
+}
+
+type CurrencyView struct {
+	Name   string
+	Symbol string
+	Code   string
+}
+
+type AccountView struct {
+	UUID     uuid.UUID
+	Name     string
+	Currency CurrencyView
+}
+
+type ReadRepository interface {
+	GetView(context.Context, uuid.UUID) (AccountView, error)
+	List(context.Context, pagination.Page) (pagination.Result[AccountView], error)
+}

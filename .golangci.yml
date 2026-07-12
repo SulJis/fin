@@ -4,6 +4,24 @@ run:
   timeout: 5m
   modules-download-mode: readonly
 
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      module-path: github.com/suljis/fin
+    goimports:
+      local-prefixes:
+        - github.com/suljis/fin
+  exclusions:
+    generated: strict
+    paths:
+      - vendor
+      - docs/docs.go
+      - "internal/ledger/.*/postgres/.*\\.sql\\.go$"
+      - "internal/ledger/.*/postgres/(db|models)\\.go$"
+
 linters:
   default: none
   enable:

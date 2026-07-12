@@ -3,3 +3,5 @@ logs/
 *.env
 
 docker-compose.yaml
+
+.tools/

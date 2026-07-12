@@ -14,7 +14,15 @@ func TestWriteProblemIncludesRequestID(t *testing.T) {
 	ctx := WithRequestID(t.Context(), requestID)
 	res := httptest.NewRecorder()
 
-	WriteProblem(ctx, res, http.StatusBadRequest, "BAD_REQUEST", ProblemTypeAboutBlank, ProblemTitleBadRequest, "boom")
+	WriteProblem(
+		ctx,
+		res,
+		http.StatusBadRequest,
+		"BAD_REQUEST",
+		ProblemTypeAboutBlank,
+		ProblemTitleBadRequest,
+		"boom",
+	)
 
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("unexpected status code: %d", res.Code)

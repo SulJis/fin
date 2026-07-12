@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS accounts;
+DROP TABLE IF EXISTS currencies;
+DROP EXTENSION IF EXISTS pgcrypto;

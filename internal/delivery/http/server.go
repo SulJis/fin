@@ -22,6 +22,7 @@ func (s *Server) listenAndServe() {
 		s.logger.Error("Failed to listen and serve", "error", err)
 	}
 }
+
 func (s *Server) shutdown(ctx context.Context, wg *sync.WaitGroup) {
 	defer wg.Done()
 	<-ctx.Done()
@@ -42,11 +43,16 @@ type Settings struct {
 	MaxHeaderBytes int
 }
 
-func NewServer(settings Settings, dependencies *Dependencies, logger logging.Logger, accessLogger logging.Logger) *Server {
-	mux := newHttpHandler(dependencies, accessLogger)
+func NewServer(
+	settings Settings,
+	dependencies *Dependencies,
+	logger logging.Logger,
+	accessLogger logging.Logger,
+) *Server {
+	handler := NewHandler(dependencies, accessLogger)
 	return &Server{
 		server: &http.Server{
-			Handler:        *mux,
+			Handler:        handler,
 			Addr:           fmt.Sprintf(":%d", settings.Port),
 			ReadTimeout:    settings.ReadTimeout,
 			WriteTimeout:   settings.WriteTimeout,
@@ -56,11 +62,11 @@ func NewServer(settings Settings, dependencies *Dependencies, logger logging.Log
 	}
 }
 
-func newHttpHandler(dependencies *Dependencies, accessLogger logging.Logger) *http.Handler {
+func NewHandler(dependencies *Dependencies, accessLogger logging.Logger) http.Handler {
 	mux := http.NewServeMux()
 	registerRoutes(mux, dependencies)
 	var handler http.Handler = mux
 	handler = LoggingHandler(handler, accessLogger)
 	handler = RequestIDHandler(handler)
-	return &handler
+	return handler
 }

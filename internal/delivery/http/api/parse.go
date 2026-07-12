@@ -5,6 +5,8 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
+
+	"github.com/suljis/fin/internal/pagination"
 )
 
 func ParseUUIDParam(r *http.Request, paramName string) (uuid.UUID, bool) {
@@ -16,9 +18,9 @@ func ParseUUIDParam(r *http.Request, paramName string) (uuid.UUID, bool) {
 	return uuidValue, true
 }
 
-func ParsePaginationQueryParams(r *http.Request) (int, int) {
-	page := 1
-	pageSize := 10
+func ParsePaginationQueryParams(r *http.Request) pagination.Page {
+	page := pagination.DefaultPage
+	pageSize := pagination.DefaultPageSize
 
 	pageStr := r.URL.Query().Get("page")
 	if pageStr != "" {
@@ -34,5 +36,5 @@ func ParsePaginationQueryParams(r *http.Request) (int, int) {
 		}
 	}
 
-	return page, pageSize
+	return pagination.New(page, pageSize)
 }

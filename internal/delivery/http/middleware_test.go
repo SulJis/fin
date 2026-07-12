@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
 	"github.com/suljis/fin/internal/delivery/http/api"
 	"github.com/suljis/fin/pkg/logging"
 )

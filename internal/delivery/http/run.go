@@ -9,7 +9,13 @@ import (
 	"github.com/suljis/fin/pkg/logging"
 )
 
-func Run(ctx context.Context, settings Settings, dependencies *Dependencies, logger logging.Logger, accessLogger logging.Logger) error {
+func Run(
+	ctx context.Context,
+	settings Settings,
+	dependencies *Dependencies,
+	logger logging.Logger,
+	accessLogger logging.Logger,
+) error {
 	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 	defer cancel()
 

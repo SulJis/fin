@@ -1,5 +1,14 @@
-basePath: /v1
+basePath: /api/v1
 definitions:
+  api.Pagination:
+    properties:
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
   api.Problem:
     properties:
       code:
@@ -18,78 +27,80 @@ definitions:
         example: Invalid request body
         type: string
       type:
-        example: https://api.fin/errors/invalid-request-body
+        example: https://api.fin/errors/invalid
         type: string
     type: object
-  handlers.CreateAccountRequest:
+  http.AccountCollectionData:
     properties:
-      currency_code:
-        example: USD
-        type: string
-      name:
-        example: Cash wallet
-        type: string
+      items:
+        items:
+          $ref: '#/definitions/http.AccountView'
+        type: array
+      pagination:
+        $ref: '#/definitions/api.Pagination'
     type: object
-  handlers.UpdateAccountRequest:
+  http.AccountListResponse:
     properties:
-      name:
-        example: Emergency fund
-        type: string
+      data:
+        $ref: '#/definitions/http.AccountCollectionData'
     type: object
-  view.Account:
+  http.AccountResponse:
+    properties:
+      data:
+        $ref: '#/definitions/http.AccountView'
+    type: object
+  http.AccountView:
     properties:
       currency:
-        $ref: '#/definitions/view.Currency'
+        $ref: '#/definitions/internal_ledger_accounts_http.CurrencyView'
       name:
-        example: Cash wallet
         type: string
       uuid:
-        example: 550e8400-e29b-41d4-a716-446655440000
         type: string
     type: object
-  view.AccountList:
+  http.CreateAccountRequest:
     properties:
-      accounts:
-        items:
-          $ref: '#/definitions/view.Account'
-        type: array
-      page:
-        example: 1
-        type: integer
-      page_size:
-        example: 20
-        type: integer
-      total:
-        example: 1
-        type: integer
-    type: object
-  view.Currency:
-    properties:
-      code:
-        example: USD
+      currency_code:
         type: string
       name:
-        example: US Dollar
-        type: string
-      symbol:
-        example: $
         type: string
     type: object
-  view.CurrencyList:
+  http.CurrencyCollectionData:
     properties:
-      currencies:
+      items:
         items:
-          $ref: '#/definitions/view.Currency'
+          $ref: '#/definitions/internal_ledger_currencies_http.CurrencyView'
         type: array
-      page:
-        example: 1
-        type: integer
-      page_size:
-        example: 20
-        type: integer
-      total:
-        example: 3
-        type: integer
+      pagination:
+        $ref: '#/definitions/api.Pagination'
+    type: object
+  http.CurrencyListResponse:
+    properties:
+      data:
+        $ref: '#/definitions/http.CurrencyCollectionData'
+    type: object
+  http.UpdateAccountRequest:
+    properties:
+      name:
+        type: string
+    type: object
+  internal_ledger_accounts_http.CurrencyView:
+    properties:
+      code:
+        type: string
+      name:
+        type: string
+      symbol:
+        type: string
+    type: object
+  internal_ledger_currencies_http.CurrencyView:
+    properties:
+      code:
+        type: string
+      name:
+        type: string
+      symbol:
+        type: string
     type: object
 host: localhost:8080
 info:
@@ -100,27 +111,15 @@ info:
 paths:
   /accounts:
     get:
-      description: Returns a paginated list of accounts.
-      parameters:
-      - description: Page number
-        in: query
-        minimum: 1
-        name: page
-        type: integer
-      - description: Items per page
-        in: query
-        minimum: 1
-        name: page_size
-        type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: Accounts retrieved successfully
+          description: OK
           schema:
-            $ref: '#/definitions/view.AccountList'
+            $ref: '#/definitions/http.AccountListResponse'
         "500":
-          description: Error message
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/api.Problem'
       summary: List accounts
@@ -129,27 +128,26 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a new account with a display name and currency code.
       parameters:
       - description: Create account payload
         in: body
         name: request
         required: true
         schema:
-          $ref: '#/definitions/handlers.CreateAccountRequest'
+          $ref: '#/definitions/http.CreateAccountRequest'
       produces:
       - application/json
       responses:
         "201":
-          description: Account created successfully
+          description: Created
           schema:
-            $ref: '#/definitions/view.Account'
+            $ref: '#/definitions/http.AccountResponse'
         "400":
-          description: Invalid request payload
+          description: Bad Request
           schema:
             $ref: '#/definitions/api.Problem'
         "500":
-          description: Error message
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/api.Problem'
       summary: Create account
@@ -157,127 +155,103 @@ paths:
       - accounts
   /accounts/{uuid}:
     delete:
-      description: Deletes an account.
       parameters:
       - description: Account UUID
-        format: uuid
         in: path
         name: uuid
         required: true
         type: string
-      produces:
-      - application/json
       responses:
         "204":
-          description: Account deleted successfully
-        "400":
-          description: Invalid UUID
+          description: No Content
+        "404":
+          description: Not Found
           schema:
             $ref: '#/definitions/api.Problem'
-        "404":
-          description: Account not found
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/api.Problem'
         "500":
-          description: Error message
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/api.Problem'
       summary: Delete account
       tags:
       - accounts
     get:
-      description: Returns a single account by UUID.
-      parameters:
-      - description: Account UUID
-        format: uuid
-        in: path
-        name: uuid
-        required: true
-        type: string
       produces:
       - application/json
       responses:
         "200":
-          description: Account retrieved successfully
+          description: OK
           schema:
-            $ref: '#/definitions/view.Account'
-        "400":
-          description: Invalid UUID
-          schema:
-            $ref: '#/definitions/api.Problem'
+            $ref: '#/definitions/http.AccountResponse'
         "404":
-          description: Account not found
+          description: Not Found
           schema:
             $ref: '#/definitions/api.Problem'
-        "500":
-          description: Error message
-          schema:
-            $ref: '#/definitions/api.Problem'
-      summary: Get account by UUID
+      summary: Get account
       tags:
       - accounts
     patch:
       consumes:
       - application/json
-      description: Updates an account display name.
       parameters:
       - description: Account UUID
-        format: uuid
         in: path
         name: uuid
         required: true
         type: string
-      - description: Update account payload
+      - description: Rename account payload
         in: body
         name: request
         required: true
         schema:
-          $ref: '#/definitions/handlers.UpdateAccountRequest'
-      produces:
-      - application/json
+          $ref: '#/definitions/http.UpdateAccountRequest'
       responses:
         "204":
-          description: Account updated successfully
+          description: No Content
         "400":
-          description: Invalid UUID or request payload
+          description: Bad Request
           schema:
             $ref: '#/definitions/api.Problem'
         "404":
-          description: Account not found
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.Problem'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/api.Problem'
         "500":
-          description: Error message
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/api.Problem'
-      summary: Update account
+      summary: Rename account
       tags:
       - accounts
   /accounts/{uuid}/archive:
     post:
-      description: Archives an account.
       parameters:
       - description: Account UUID
-        format: uuid
         in: path
         name: uuid
         required: true
         type: string
-      produces:
-      - application/json
       responses:
         "204":
-          description: Account archived successfully
-        "400":
-          description: Invalid UUID
+          description: No Content
+        "404":
+          description: Not Found
           schema:
             $ref: '#/definitions/api.Problem'
-        "404":
-          description: Account not found
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/api.Problem'
         "500":
-          description: Error message
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/api.Problem'
       summary: Archive account
@@ -285,29 +259,25 @@ paths:
       - accounts
   /accounts/{uuid}/unarchive:
     post:
-      description: Restores an archived account.
       parameters:
       - description: Account UUID
-        format: uuid
         in: path
         name: uuid
         required: true
         type: string
-      produces:
-      - application/json
       responses:
         "204":
-          description: Account unarchived successfully
-        "400":
-          description: Invalid UUID
+          description: No Content
+        "404":
+          description: Not Found
           schema:
             $ref: '#/definitions/api.Problem'
-        "404":
-          description: Account not found
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/api.Problem'
         "500":
-          description: Error message
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/api.Problem'
       summary: Unarchive account
@@ -315,27 +285,15 @@ paths:
       - accounts
   /currencies:
     get:
-      description: Returns a paginated list of supported currencies.
-      parameters:
-      - description: Page number
-        in: query
-        minimum: 1
-        name: page
-        type: integer
-      - description: Items per page
-        in: query
-        minimum: 1
-        name: page_size
-        type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: Currencies retrieved successfully
+          description: OK
           schema:
-            $ref: '#/definitions/view.CurrencyList'
+            $ref: '#/definitions/http.CurrencyListResponse'
         "500":
-          description: Error message
+          description: Internal Server Error
           schema:
             $ref: '#/definitions/api.Problem'
       summary: List currencies

@@ -6,6 +6,24 @@ import (
 	"net/http"
 )
 
+type Pagination struct {
+	Page     int `json:"page"`
+	PageSize int `json:"page_size"`
+	Total    int `json:"total"`
+}
+
+type Collection[T any] struct {
+	Items      []T        `json:"items"`
+	Pagination Pagination `json:"pagination"`
+}
+
+func NewCollection[T any](items []T, page, pageSize, total int) Collection[T] {
+	return Collection[T]{
+		Items:      items,
+		Pagination: Pagination{Page: page, PageSize: pageSize, Total: total},
+	}
+}
+
 const (
 	ContentTypeJSON        = "application/json"
 	ContentTypeProblemJSON = "application/problem+json"
@@ -13,11 +31,11 @@ const (
 
 // Problem is an RFC 9457 problem details response.
 type Problem struct {
-	Code      string `json:"code,omitempty" example:"INVALID_REQUEST_BODY"`
-	Type      string `json:"type" example:"https://api.fin/errors/invalid-request-body"`
-	Title     string `json:"title" example:"Invalid request body"`
-	Status    int    `json:"status" example:"400"`
-	Detail    string `json:"detail,omitempty" example:"Request body must be valid JSON."`
+	Code      string `json:"code,omitempty"       example:"INVALID_REQUEST_BODY"`
+	Type      string `json:"type"                 example:"https://api.fin/errors/invalid"`
+	Title     string `json:"title"                example:"Invalid request body"`
+	Status    int    `json:"status"               example:"400"`
+	Detail    string `json:"detail,omitempty"     example:"Request body must be valid JSON."`
 	RequestID string `json:"request_id,omitempty" example:"9f7b8c0e-1234-4f9b-8fd1-7e6d3c2b1a90"`
 }
 

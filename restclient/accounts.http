@@ -9,7 +9,7 @@
 @page = 1
 
 ### Create account
-POST {{baseUrl}}/v1/accounts
+POST {{baseUrl}}/api/v1/accounts
 Content-Type: application/json
 Accept: application/json
 
@@ -21,7 +21,7 @@ Accept: application/json
 ###
 
 ### Create account – missing name (expect 400)
-POST {{baseUrl}}/v1/accounts
+POST {{baseUrl}}/api/v1/accounts
 Content-Type: application/json
 Accept: application/json
 
@@ -33,7 +33,7 @@ Accept: application/json
 ###
 
 ### Create account – invalid currency code (expect 400)
-POST {{baseUrl}}/v1/accounts
+POST {{baseUrl}}/api/v1/accounts
 Content-Type: application/json
 Accept: application/json
 
@@ -45,25 +45,25 @@ Accept: application/json
 ###
 
 ### List accounts
-GET {{baseUrl}}/v1/accounts?page={{page}}&page_size={{page_size}}
+GET {{baseUrl}}/api/v1/accounts?page={{page}}&page_size={{page_size}}
 Accept: application/json
 
 ###
 
 ### Get account by UUID
-GET {{baseUrl}}/v1/accounts/{{ACCOUNT_UUID}}
+GET {{baseUrl}}/api/v1/accounts/{{ACCOUNT_UUID}}
 Accept: application/json
 
 ###
 
 ### Get account by UUID - invalid UUID (expect 400)
-GET {{baseUrl}}/v1/accounts/not-a-uuid
+GET {{baseUrl}}/api/v1/accounts/not-a-uuid
 Accept: application/json
 
 ###
 
 ### Create account – malformed body (expect 400)
-POST {{baseUrl}}/v1/accounts
+POST {{baseUrl}}/api/v1/accounts
 Content-Type: application/json
 Accept: application/json
 

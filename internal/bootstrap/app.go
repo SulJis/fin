@@ -1,50 +1,48 @@
 package bootstrap
 
 import (
-	"github.com/suljis/fin/internal/adapters/memory"
-	appaccount "github.com/suljis/fin/internal/application/account"
-	queryaccount "github.com/suljis/fin/internal/query/account"
-	querycurrency "github.com/suljis/fin/internal/query/currency"
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	finhttp "github.com/suljis/fin/internal/delivery/http"
+	"github.com/suljis/fin/internal/ledger/accounts"
+	accountshttp "github.com/suljis/fin/internal/ledger/accounts/http"
+	accountspostgres "github.com/suljis/fin/internal/ledger/accounts/postgres"
+	"github.com/suljis/fin/internal/ledger/currencies"
+	currencieshttp "github.com/suljis/fin/internal/ledger/currencies/http"
+	currenciespostgres "github.com/suljis/fin/internal/ledger/currencies/postgres"
 )
 
-type AppDependencies struct {
-	accountCommandHandler *appaccount.CommandHandler
-	accountQueryHandler   *queryaccount.QueryHandler
-	currencyQueryHandler  *querycurrency.QueryHandler
-}
-
-func BuildAppDependencies() (*AppDependencies, error) {
-	store, err := memory.NewStore()
+func BuildHTTPDependencies(
+	ctx context.Context,
+	cfg PostgresConfig,
+) (*finhttp.Dependencies, func(), error) {
+	poolConfig, err := pgxpool.ParseConfig(cfg.DSN())
 	if err != nil {
-		return nil, err
+		return nil, nil, fmt.Errorf("parse postgres config: %w", err)
 	}
-	txManager := memory.NewTransactionManager(store)
-
-	accountRepo := memory.NewAccountRepository(store)
-	currencyRepo := memory.NewCurrencyRepository(store)
-	accountCommandHandler := appaccount.NewCommandHandler(accountRepo, currencyRepo, txManager)
-
-	accountQueryRepo := memory.NewAccountQueryRepo(store)
-	accountQueryHandler := queryaccount.NewQueryHandler(accountQueryRepo)
-
-	currencyQueryRepo := memory.NewCurrenciesQueryRepo(store)
-	currencyQueryHandler := querycurrency.NewQueryHandler(currencyQueryRepo)
-
-	return &AppDependencies{
-		accountCommandHandler: accountCommandHandler,
-		accountQueryHandler:   accountQueryHandler,
-		currencyQueryHandler:  currencyQueryHandler,
-	}, nil
-}
-
-func (d *AppDependencies) AccountCommandHandler() *appaccount.CommandHandler {
-	return d.accountCommandHandler
-}
-
-func (d *AppDependencies) AccountQueryHandler() *queryaccount.QueryHandler {
-	return d.accountQueryHandler
-}
-
-func (d *AppDependencies) CurrencyQueryHandler() *querycurrency.QueryHandler {
-	return d.currencyQueryHandler
+	poolConfig.MaxConns = cfg.MaxConns
+	poolConfig.MinConns = cfg.MinConns
+	poolConfig.MaxConnIdleTime = cfg.MaxConnIdleTime
+	poolConfig.MaxConnLifetime = cfg.MaxConnLifetime
+	connectCtx, cancel := context.WithTimeout(ctx, cfg.ConnectTimeout)
+	defer cancel()
+	pool, err := pgxpool.NewWithConfig(connectCtx, poolConfig)
+	if err != nil {
+		return nil, nil, fmt.Errorf("connect postgres: %w", err)
+	}
+	if err = pool.Ping(connectCtx); err != nil {
+		pool.Close()
+		return nil, nil, fmt.Errorf("ping postgres: %w", err)
+	}
+	accountRepository := accountspostgres.NewRepository(pool)
+	accountCommands := accounts.NewCommandService(accountRepository)
+	accountQueries := accounts.NewQueryService(accountRepository)
+	currencyQueries := currencies.NewQueryService(currenciespostgres.NewRepository(pool))
+	return finhttp.NewDependencies(
+		accountshttp.NewHandler(accountCommands, accountQueries),
+		currencieshttp.NewHandler(currencyQueries),
+	), pool.Close, nil
 }

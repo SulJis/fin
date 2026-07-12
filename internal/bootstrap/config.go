@@ -34,21 +34,22 @@ type HTTPConfig struct {
 
 type SwaggerConfig struct {
 	Host     string `env:"HOST"`
-	BasePath string `env:"BASE_PATH" envDefault:"/v1"`
-	Schemes  string `env:"SCHEMES" envDefault:"http"`
+	BasePath string `env:"BASE_PATH" envDefault:"/api/v1"`
+	Schemes  string `env:"SCHEMES"   envDefault:"http"`
 }
 
 type PostgresConfig struct {
-	Host            string        `env:"HOST"              envDefault:"localhost"`
-	Port            int           `env:"PORT"              envDefault:"5432"`
-	User            string        `env:"USER"              envDefault:"postgres"`
-	Password        string        `env:"PASSWORD"          envDefault:"postgres"`
-	Database        string        `env:"DATABASE"          envDefault:"fin"`
-	SSLMode         string        `env:"SSL_MODE"          envDefault:"disable"`
-	ConnectTimeout  time.Duration `env:"CONNECT_TIMEOUT"   envDefault:"5s"`
-	MaxOpenConns    int           `env:"MAX_OPEN_CONNS"    envDefault:"25"`
-	MaxIdleConns    int           `env:"MAX_IDLE_CONNS"    envDefault:"25"`
-	ConnMaxLifetime time.Duration `env:"CONN_MAX_LIFETIME" envDefault:"30m"`
+	Host            string        `env:"HOST"               envDefault:"localhost"`
+	Port            int           `env:"PORT"               envDefault:"5432"`
+	User            string        `env:"USER"               envDefault:"postgres"`
+	Password        string        `env:"PASSWORD"           envDefault:"postgres"`
+	Database        string        `env:"DATABASE"           envDefault:"fin"`
+	SSLMode         string        `env:"SSL_MODE"           envDefault:"disable"`
+	ConnectTimeout  time.Duration `env:"CONNECT_TIMEOUT"    envDefault:"5s"`
+	MaxConns        int32         `env:"MAX_CONNS"          envDefault:"25"`
+	MinConns        int32         `env:"MIN_CONNS"          envDefault:"0"`
+	MaxConnIdleTime time.Duration `env:"MAX_CONN_IDLE_TIME" envDefault:"30m"`
+	MaxConnLifetime time.Duration `env:"MAX_CONN_LIFETIME"  envDefault:"1h"`
 }
 
 func LoadConfig() (Config, error) {
@@ -133,20 +134,23 @@ func (c Config) Validate() error {
 	if c.Postgres.ConnectTimeout <= 0 {
 		errs = append(errs, fmt.Errorf("POSTGRES_CONNECT_TIMEOUT must be greater than 0"))
 	}
-	if c.Postgres.MaxOpenConns <= 0 {
-		errs = append(errs, fmt.Errorf("POSTGRES_MAX_OPEN_CONNS must be greater than 0"))
+	if c.Postgres.MaxConns <= 0 {
+		errs = append(errs, fmt.Errorf("POSTGRES_MAX_CONNS must be greater than 0"))
 	}
-	if c.Postgres.MaxIdleConns < 0 {
-		errs = append(errs, fmt.Errorf("POSTGRES_MAX_IDLE_CONNS must be 0 or greater"))
+	if c.Postgres.MinConns < 0 {
+		errs = append(errs, fmt.Errorf("POSTGRES_MIN_CONNS must be 0 or greater"))
 	}
-	if c.Postgres.MaxIdleConns > c.Postgres.MaxOpenConns {
+	if c.Postgres.MinConns > c.Postgres.MaxConns {
 		errs = append(
 			errs,
-			fmt.Errorf("POSTGRES_MAX_IDLE_CONNS cannot exceed POSTGRES_MAX_OPEN_CONNS"),
+			fmt.Errorf("POSTGRES_MIN_CONNS cannot exceed POSTGRES_MAX_CONNS"),
 		)
 	}
-	if c.Postgres.ConnMaxLifetime <= 0 {
-		errs = append(errs, fmt.Errorf("POSTGRES_CONN_MAX_LIFETIME must be greater than 0"))
+	if c.Postgres.MaxConnIdleTime <= 0 {
+		errs = append(errs, fmt.Errorf("POSTGRES_MAX_CONN_IDLE_TIME must be greater than 0"))
+	}
+	if c.Postgres.MaxConnLifetime <= 0 {
+		errs = append(errs, fmt.Errorf("POSTGRES_MAX_CONN_LIFETIME must be greater than 0"))
 	}
 
 	switch c.Postgres.SSLMode {
