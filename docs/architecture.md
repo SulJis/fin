@@ -4,21 +4,21 @@
 
 Fin is a **feature-oriented modular monolith**: one Go application, one PostgreSQL database, and code grouped by product capability.
 
-Accounts, currencies, categories, and transactions live inside the ledger bounded context and own
-their HTTP and PostgreSQL adapters. Categories and income/expense transactions use user-scoped CRUD
-services; currencies remain a global catalog. Transaction amounts are positive integer cents and
-direction comes from the income/expense type. A small Money value type owns exact parsing and
+Accounts, currencies, categories, transactions, identity, and profile are peer feature modules under
+`internal/modules`. The former `ledger` directory was removed because it added nesting without a
+distinct language, API, or dependency boundary. Each module owns its delivery, PostgreSQL, and other
+implementations under `adapters`. Transaction amounts are positive integer cents and direction comes
+from the income/expense type. The reusable `internal/money` value object owns exact parsing and
 formatting. Transfers are not CRUD transactions and remain a separate atomic operation. Migrations
 are embedded in the migration CLI and are never run automatically by the API.
 
 The default feature shape is simple ports and adapters:
 
 ```text
-Web HTTP -> feature service -> narrow persistence port <- sqlc/PostgreSQL adapter
-TUI      -> JSON API    -> feature service
+HTTP/web adapter -> command or query -> narrow port <- PostgreSQL adapter
 ```
 
-Application services contain orchestration, validation, authorization, and transaction intent. They do not import sqlc, pgx, HTTP, or TUI packages. Infrastructure remains replaceable and integration-testable. This is dependency inversion and separation of concerns; it does not require a rich DDD model.
+Application services contain orchestration, validation, authorization, and transaction intent. They do not import sqlc, pgx, or HTTP packages. Infrastructure remains replaceable and integration-testable. This is dependency inversion and separation of concerns; it does not require a rich DDD model.
 
 Identity and profile are separate feature boundaries. The browser uses revocable, opaque session
 credentials in an HTTP-only cookie; only a SHA-256 hash is persisted. Registration creates the user
@@ -30,32 +30,41 @@ unauthorized problem rather than redirecting to the browser login page.
 
 Plain CRUD is acceptable. Domain objects and richer patterns are introduced only when they make complicated financial rules safer.
 
-## Features and bounded contexts
+## Feature modules and bounded contexts
 
 A feature slice and a bounded context are related but different:
 
 - A **feature slice** is a user capability, such as managing accounts or importing transactions.
 - A **bounded context** is a larger boundary with distinct language and rules, such as ledger or investments.
-- A context can contain multiple feature slices.
-- Contexts are module and dependency boundaries inside the monolith, not microservices or mandatory DDD structures.
+- A context can contain multiple feature slices, but only when it enforces shared language,
+  ownership, or dependency rules.
+- Contexts are not mandatory directory wrappers. Add one only when the boundary is real.
 
-Likely modules are ledger, investments, reporting, identity/collaboration, budgeting, and integrations. Create them only as real features arrive; do not scaffold empty contexts.
+Possible future contexts include investments, reporting, collaboration, budgeting, and integrations.
+Create them only as real boundaries arrive; do not scaffold empty contexts.
 
 ## Default feature shape
 
-A feature may look approximately like this:
+A feature has this default shape:
 
 ```text
-internal/ledger/accounts/
-  account.go           # lightweight behavioral model
-  service.go           # application orchestration
-  repository.go        # collection contract
-  postgres/            # feature-owned sqlc/pgx implementation
-  http/                # feature-owned JSON delivery
+internal/modules/accounts/
+  models.go
+  ports.go
+  commands/
+    command_service.go
+  queries/
+    query_service.go
+  adapters/
+    http/               # JSON delivery, when present
+    web/                # HTML/templ delivery, when present
+    postgres/           # sqlc/pgx implementation
 ```
 
-This is not a required template. Small features can use fewer files. Adapter subpackages remain
-dependency-inverted while being physically discoverable inside their owning feature.
+Commands and queries are separate packages for every feature, but a small package may group its
+operations in one service file. Do not create empty adapter packages. Keep modest rich behavior in
+`models.go`; add a module-local `domain` package only when substantial rules make that separation
+useful. Adapter subpackages remain dependency-inverted and physically owned by their feature.
 
 For ordinary CRUD:
 
@@ -65,7 +74,8 @@ For ordinary CRUD:
 - a sqlc adapter implements that port;
 - the service returns a result or DTO.
 
-Do not require an aggregate, command bus, generic repository, or transaction wrapper for every operation. Interfaces should describe what a feature needs, not reproduce every method of a database type.
+Do not require an aggregate, command bus, or generic repository. Interfaces describe what a feature
+needs rather than reproducing every method of a database type.
 
 ## When to add domain modeling
 
@@ -96,29 +106,54 @@ response needs it.
 
 This is not full CQRS. Do not add buses, separate read databases, asynchronous projections, or event sourcing without a measured need.
 
+## Module collaboration
+
+- A module exposes application behavior through its `commands` and `queries` packages.
+- Another module never imports its root models/ports, command/query internals, or adapters.
+- One-way dependencies call the provider's public command or query API. For example, transaction
+  commands use public account and category queries rather than reading their tables directly.
+- A workflow coordinating peer modules belongs to a separate consumer/coordinator module. It owns
+  transaction scope and calls participating commands through the transaction context.
+- A composed read such as an overview page runs independent module queries concurrently and maps
+  their projections into its own view model.
+
 ## Boundaries
 
 - Feature services depend on narrow ports owned near the consuming feature.
-- A feature owns its adapter subpackages physically; Go package imports still point inward from an
-  adapter to the feature model and contract.
+- A feature owns its `adapters` subpackages physically; imports point inward to root contracts and
+  command/query APIs.
 - Collection repositories expose `Add`, `Get`, `Save`, `Remove`, and collection queries instead of
   business-operation methods such as `Rename` or `Archive`.
 - PostgreSQL adapters contain sqlc and pgx types, which never cross the feature boundary.
-- Fixed SQL lives in the owning feature's `postgres/queries` directory and is generated with sqlc.
+- Fixed SQL lives in the owning feature's `adapters/postgres/queries` directory and is generated with sqlc.
   Dynamic feature-local queries use Squirrel; do not add dynamic SQL to a shared persistence layer.
 - Every list query uses `internal/pagination` and every JSON list response uses the shared
   `data.items` plus `data.pagination` envelope.
 - Add an interface for a useful boundary, not for every concrete type.
 - Wire concrete implementations explicitly in bootstrap code.
-- A module must not import another module's infrastructure adapter.
-- Cross-module access uses a small service/query API or stable identifiers and DTOs.
+- Cross-module access uses only public command/query APIs, stable identifiers, and DTOs.
 - Avoid generic repositories and `common`, `shared`, or `utils` dumping grounds.
+
+## Transaction boundaries
+
+`internal/transaction.Manager` is the stable application-wide transaction contract. Its
+`WithinTransaction` callback receives a context carrying the active transaction. The orchestrating
+command or coordinator passes that context to every repository and downstream command. PostgreSQL
+adapters resolve the transaction from context and otherwise use their configured pool.
+
+Use explicit transactions for multi-step and cross-module workflows. A single SQL statement already
+has PostgreSQL statement atomicity. Delivery adapters do not open business transactions.
 
 ## Web application
 
 The web application is the primary interface for general users.
 
 - Use `net/http`, `templ`, semantic HTML, and normal forms.
+- Maintain a small shared, framework-independent web UI layer for the application shell, semantic
+  design tokens, reusable templ components, and local assets. Feature screens compose it through
+  display-ready view models and retain ownership of feature-specific markup.
+- Support themes through semantic CSS tokens and progressively enhance server-owned workflows; do
+  not couple the UI system to a client-side component framework.
 - Use HTMX for partial updates, filters, pagination, modal forms, and inline editing.
 - Use small JavaScript modules or Alpine.js for local UI state.
 - Use a focused chart library for finance visualizations.
@@ -126,21 +161,6 @@ The web application is the primary interface for general users.
 - Keep explicit view models so `templ` components do not affect services.
 
 HTMX is not expected to be a cloud bottleneck. Stateless server-rendered handlers can scale horizontally. Use richer client-side components only for features that genuinely need spreadsheet-like editing, offline state, or high-frequency interaction.
-
-## TUI
-
-The Bubble Tea TUI is a secondary power-user API client. It connects to a self-hosted or cloud Fin server and never embeds application services, PostgreSQL, or an alternative local database.
-
-- The TUI calls `/api/v1/...` JSON endpoints through a narrow TUI-facing HTTP client.
-- The API is the shared persistence and authorization boundary for web and terminal users; both operate on the same PostgreSQL-backed data.
-- The TUI does not need feature parity with the web application.
-- Web pages, API responses, and terminal screens may use purpose-built DTOs.
-- The TUI handles unauthenticated, loading, disconnected, and API-error states explicitly.
-- Its connection configuration includes a server URL and selected workspace or household.
-- Email/password login is supported directly in the TUI over HTTPS. Passwords are never persisted; revocable session or refresh credentials are stored only in the operating-system keychain.
-- OAuth providers such as Google use first-party browser device authorization: the TUI opens or displays the browser verification URL and receives the approved device session without handling the provider redirect itself.
-
-SQLite-backed standalone mode, local migrations, offline synchronization, and dual-dialect persistence are out of scope. Reconsider them only as a separate product decision.
 
 ## Cloud readiness
 
@@ -159,6 +179,5 @@ SQLite-backed standalone mode, local migrations, offline synchronization, and du
 - Add a transaction boundary when an operation needs atomic multi-step behavior.
 - Add a materialized view when indexed SQL misses a defined target.
 - Add asynchronous work when it must outlive or be decoupled from a request.
-- Add a local/offline TUI only through an explicit future product decision.
 - Keep generated `templ` output reproducible and committed with its source components.
 - Extract a service only for independent deployment, scaling, ownership, or failure isolation.

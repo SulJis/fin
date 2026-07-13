@@ -14,13 +14,13 @@ Fin is an early-stage personal finance and investment tracker written in Go. Its
 - Automated application and HTTP tests
 
 The web UI and authentication are early-stage. Ledger transactions, investments, sharing,
-budgeting, OAuth, and the future API-client TUI are not complete yet.
+budgeting, and OAuth are not complete yet.
 
 ## Direction
 
 Fin is moving toward a feature-oriented modular monolith using simple services with ports and infrastructure adapters. CRUD stays simple; richer domain modeling is reserved for financial rules that need it.
 
-The primary browser UI uses Go server-side rendering with `templ` and HTMX. The TUI will be an optional power-user client of a self-hosted or cloud Fin API; a standalone SQLite/offline mode is not planned.
+The primary browser UI uses Go server-side rendering with `templ` and HTMX.
 
 - [Architecture direction](docs/architecture.md)
 - [Migration roadmap](docs/roadmap.md)
@@ -50,7 +50,7 @@ make api
 
 The default address is `http://localhost:8080`; Swagger UI is at `/swagger/`.
 
-The JSON API is rooted at `/api/v1`. A replacement TUI is future work and will consume this API.
+The JSON API is rooted at `/api/v1`.
 
 ## Configuration
 
@@ -84,8 +84,9 @@ changing annotated JSON API contracts.
 ```text
 cmd/api/                 API entrypoint
 cmd/migrate/             Explicit migration CLI
-internal/ledger/accounts/    Account model, service, repository, HTTP and PostgreSQL
-internal/ledger/currencies/  Currency collection, HTTP and PostgreSQL
+internal/modules/            Feature slices with models, ports, commands, queries, and adapters
+internal/money/              Shared exact-money value object
+internal/transaction/        Shared transaction contract and PostgreSQL context adapter
 internal/delivery/http/  HTTP transport
 docs/                    API and architecture documentation
 ```

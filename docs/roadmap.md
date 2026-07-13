@@ -17,27 +17,30 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 - Define narrow persistence ports from application-service needs.
 - Implement those ports in PostgreSQL adapters using pgx/sqlc.
 - Add a transaction abstraction only for atomic multi-step operations.
-- Make the PostgreSQL-backed JSON API the shared data boundary for web and future TUI clients.
+- Make the PostgreSQL-backed JSON API the data boundary for the web application.
 - Integration-test queries, constraints, mappings, and transactions.
 
 **Exit:** accounts survive restart and API operations use persistent data.
 
-## 3. Prove one feature slice
+## 3. Normalize feature modules
 
-- Migrate accounts into a cohesive feature package.
-- Keep service logic separate from its PostgreSQL and HTTP adapters.
-- Use simple CRUD services; do not introduce domain objects without a rule that needs them.
-- Migrate callers, then remove the superseded account path.
-- Apply lessons to currencies only when subsequent work touches it.
+- Keep all feature slices under `internal/modules/<feature>` with root models and ports, separate
+  command/query packages, and feature-owned adapters.
+- Remove grouping directories such as `ledger` when they do not enforce a real bounded context.
+- Expose cross-module behavior only through public command/query APIs.
+- Use the shared context-carried transaction contract for atomic orchestration.
+- Keep focused shared primitives such as Money outside feature modules without creating a generic
+  shared layer.
 
-**Exit:** one complete feature has the new shape with less or equal ceremony.
+**Exit:** all current features use the canonical module anatomy and obsolete paths are removed.
 
 ## 4. Complete the ledger
 
 - Persistent, user-owned income and expense CRUD, typed categories, and exact integer-cent amounts
   are available through JSON and HTML.
 - Add atomic transfer operations separately; do not model transfers as ordinary CRUD rows.
-- Start with transaction-script services behind persistence ports.
+- Keep transaction-script command services behind persistence ports and use public queries for
+  account/category information owned by other modules.
 - Introduce money or transfer domain types only for concrete invariants.
 - Use direct SQL-backed query DTOs for ledgers and lists.
 - Integration-test atomic transfers and concurrency-sensitive changes.
@@ -69,17 +72,7 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 
 **Exit:** core ledger workflows are usable in a browser; HTMX enhances rather than defines correctness.
 
-## 7. Make the TUI an API client
-
-- Replace direct application/bootstrap imports with a narrow TUI-facing HTTP client interface.
-- Connect to self-hosted or cloud Fin through `/api/v1` JSON endpoints.
-- Add login/logout using direct email/password over HTTPS and browser device authorization for OAuth providers; store only revocable session credentials in the OS keychain.
-- Cover API mapping and terminal state transitions with HTTP-client and fake-client tests.
-- Do not add SQLite, local migrations, offline synchronization, or an embedded application mode.
-
-**Exit:** the TUI operates on the same authenticated server data as the web application without requiring PostgreSQL on the user's machine.
-
-## 8. Add reporting and investments
+## 7. Add reporting and investments
 
 - Build net-worth and cash-flow views with reporting ports, SQL adapters, and screen-specific DTOs.
 - Define reporting currency, rate source, valuation time, and missing-data behavior.
@@ -89,7 +82,7 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 
 **Exit:** dashboard totals reconcile with ledger and investment inputs on representative data.
 
-## 9. Harden for hosting
+## 8. Harden for hosting
 
 - Add deployment automation, backups and restore tests, observability, and reliable background jobs.
 - Complete tenant-isolation and security testing.
@@ -105,6 +98,5 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 - Use CRUD where rules are simple and richer modeling where complexity is proven.
 - Do not scaffold empty contexts or reproduce every technical layer per feature.
 - Keep one database and synchronous reads/writes by default.
-- Keep the TUI API-only; do not introduce SQLite or offline synchronization without a new product decision.
 - Delete obsolete paths after callers migrate.
 - Update `docs/architecture.md` when a durable decision changes.

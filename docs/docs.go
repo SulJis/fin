@@ -478,7 +478,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "currency": {
-                    "$ref": "#/definitions/internal_ledger_accounts_http.CurrencyView"
+                    "$ref": "#/definitions/internal_modules_accounts_adapters_http.CurrencyView"
                 },
                 "name": {
                     "type": "string"
@@ -507,7 +507,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_ledger_accounts_http.CurrencyView": {
+        "internal_modules_accounts_adapters_http.CurrencyView": {
             "type": "object",
             "properties": {
                 "code": {

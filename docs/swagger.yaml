@@ -52,7 +52,7 @@ definitions:
   http.AccountView:
     properties:
       currency:
-        $ref: '#/definitions/internal_ledger_accounts_http.CurrencyView'
+        $ref: '#/definitions/internal_modules_accounts_adapters_http.CurrencyView'
       name:
         type: string
       uuid:
@@ -70,7 +70,7 @@ definitions:
       name:
         type: string
     type: object
-  internal_ledger_accounts_http.CurrencyView:
+  internal_modules_accounts_adapters_http.CurrencyView:
     properties:
       code:
         type: string

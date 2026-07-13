@@ -7,28 +7,36 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	finhttp "github.com/suljis/fin/internal/delivery/http"
-	"github.com/suljis/fin/internal/identity"
-	identitypostgres "github.com/suljis/fin/internal/identity/postgres"
-	identityweb "github.com/suljis/fin/internal/identity/web"
-	"github.com/suljis/fin/internal/ledger/accounts"
-	accountshttp "github.com/suljis/fin/internal/ledger/accounts/http"
-	accountspostgres "github.com/suljis/fin/internal/ledger/accounts/postgres"
-	accountsweb "github.com/suljis/fin/internal/ledger/accounts/web"
-	"github.com/suljis/fin/internal/ledger/categories"
-	categorieshttp "github.com/suljis/fin/internal/ledger/categories/http"
-	categoriespostgres "github.com/suljis/fin/internal/ledger/categories/postgres"
-	categoriesweb "github.com/suljis/fin/internal/ledger/categories/web"
-	"github.com/suljis/fin/internal/ledger/currencies"
-	currencieshttp "github.com/suljis/fin/internal/ledger/currencies/http"
-	currenciespostgres "github.com/suljis/fin/internal/ledger/currencies/postgres"
-	currenciesweb "github.com/suljis/fin/internal/ledger/currencies/web"
-	"github.com/suljis/fin/internal/ledger/transactions"
-	transactionshttp "github.com/suljis/fin/internal/ledger/transactions/http"
-	transactionspostgres "github.com/suljis/fin/internal/ledger/transactions/postgres"
-	transactionsweb "github.com/suljis/fin/internal/ledger/transactions/web"
-	"github.com/suljis/fin/internal/profile"
-	profilepostgres "github.com/suljis/fin/internal/profile/postgres"
-	profileweb "github.com/suljis/fin/internal/profile/web"
+	accountshttp "github.com/suljis/fin/internal/modules/accounts/adapters/http"
+	accountspostgres "github.com/suljis/fin/internal/modules/accounts/adapters/postgres"
+	accountsweb "github.com/suljis/fin/internal/modules/accounts/adapters/web"
+	accountcommands "github.com/suljis/fin/internal/modules/accounts/commands"
+	accountqueries "github.com/suljis/fin/internal/modules/accounts/queries"
+	categorieshttp "github.com/suljis/fin/internal/modules/categories/adapters/http"
+	categoriespostgres "github.com/suljis/fin/internal/modules/categories/adapters/postgres"
+	categoriesweb "github.com/suljis/fin/internal/modules/categories/adapters/web"
+	categorycommands "github.com/suljis/fin/internal/modules/categories/commands"
+	categoryqueries "github.com/suljis/fin/internal/modules/categories/queries"
+	currencieshttp "github.com/suljis/fin/internal/modules/currencies/adapters/http"
+	currenciespostgres "github.com/suljis/fin/internal/modules/currencies/adapters/postgres"
+	currenciesweb "github.com/suljis/fin/internal/modules/currencies/adapters/web"
+	currencycommands "github.com/suljis/fin/internal/modules/currencies/commands"
+	currencyqueries "github.com/suljis/fin/internal/modules/currencies/queries"
+	identitypostgres "github.com/suljis/fin/internal/modules/identity/adapters/postgres"
+	identitysecurity "github.com/suljis/fin/internal/modules/identity/adapters/security"
+	identityweb "github.com/suljis/fin/internal/modules/identity/adapters/web"
+	identitycommands "github.com/suljis/fin/internal/modules/identity/commands"
+	identityqueries "github.com/suljis/fin/internal/modules/identity/queries"
+	profilepostgres "github.com/suljis/fin/internal/modules/profile/adapters/postgres"
+	profileweb "github.com/suljis/fin/internal/modules/profile/adapters/web"
+	profilecommands "github.com/suljis/fin/internal/modules/profile/commands"
+	profilequeries "github.com/suljis/fin/internal/modules/profile/queries"
+	transactionshttp "github.com/suljis/fin/internal/modules/transactions/adapters/http"
+	transactionspostgres "github.com/suljis/fin/internal/modules/transactions/adapters/postgres"
+	transactionsweb "github.com/suljis/fin/internal/modules/transactions/adapters/web"
+	transactioncommands "github.com/suljis/fin/internal/modules/transactions/commands"
+	transactionqueries "github.com/suljis/fin/internal/modules/transactions/queries"
+	transactionpostgres "github.com/suljis/fin/internal/transaction/postgres"
 )
 
 func BuildHTTPDependencies(
@@ -53,39 +61,53 @@ func BuildHTTPDependencies(
 		pool.Close()
 		return nil, nil, fmt.Errorf("ping postgres: %w", err)
 	}
+	txManager := transactionpostgres.NewManager(pool)
 	accountRepository := accountspostgres.NewRepository(pool)
-	accountCommands := accounts.NewCommandService(accountRepository)
-	accountQueries := accounts.NewQueryService(accountRepository)
+	accountCommands := accountcommands.NewService(accountRepository, txManager)
+	accountQueries := accountqueries.NewService(accountRepository)
 	currencyRepository := currenciespostgres.NewRepository(pool)
-	currencyCommands := currencies.NewService(currencyRepository)
-	currencyQueries := currencies.NewQueryService(currencyRepository)
-	categoryService := categories.NewService(categoriespostgres.NewRepository(pool))
-	transactionService := transactions.NewService(transactionspostgres.NewRepository(pool))
+	currencyCommands := currencycommands.NewService(currencyRepository, txManager)
+	currencyQueries := currencyqueries.NewService(currencyRepository, currencyRepository)
+	categoryRepository := categoriespostgres.NewRepository(pool)
+	categoryCommands := categorycommands.NewService(categoryRepository, txManager)
+	categoryQueries := categoryqueries.NewService(categoryRepository)
+	transactionRepository := transactionspostgres.NewRepository(pool)
+	transactionCommands := transactioncommands.NewService(
+		transactionRepository,
+		accountQueries,
+		categoryQueries,
+		txManager,
+	)
+	transactionQueries := transactionqueries.NewService(transactionRepository)
 	identityRepository := identitypostgres.NewRepository(pool)
-	identityService := identity.NewService(
+	identityCommands := identitycommands.NewService(
 		identityRepository,
-		identitypostgres.NewTxManager(pool),
-		identity.BcryptHasher{},
-		identity.RandomTokenGenerator{},
+		txManager,
+		identitysecurity.BcryptHasher{},
+		identitysecurity.RandomTokenGenerator{},
 		cfg.Identity.SessionTTL,
 	)
+	identityQueries := identityqueries.NewService(identityRepository)
 	identityHandler := identityweb.NewHandler(
-		identityService,
+		identityCommands,
+		identityQueries,
 		cfg.Identity.SessionTTL,
 		cfg.Env == "production",
 	)
-	profileService := profile.NewService(profilepostgres.NewRepository(pool))
+	profileRepository := profilepostgres.NewRepository(pool)
+	profileCommands := profilecommands.NewService(profileRepository)
+	profileQueries := profilequeries.NewService(profileRepository)
 	dependencies := finhttp.NewDependencies(
 		identityHandler,
-		profileweb.NewHandler(profileService),
+		profileweb.NewHandler(profileCommands, profileQueries),
 		accountshttp.NewHandler(accountCommands, accountQueries),
 		accountsweb.NewHandler(accountCommands, accountQueries, currencyQueries),
 		currencieshttp.NewHandler(currencyCommands, currencyQueries),
 		currenciesweb.NewHandler(currencyCommands, currencyQueries),
-		categorieshttp.NewHandler(categoryService),
-		categoriesweb.NewHandler(categoryService),
-		transactionshttp.NewHandler(transactionService),
-		transactionsweb.NewHandler(transactionService, accountQueries, categoryService),
+		categorieshttp.NewHandler(categoryCommands, categoryQueries),
+		categoriesweb.NewHandler(categoryCommands, categoryQueries),
+		transactionshttp.NewHandler(transactionCommands, transactionQueries),
+		transactionsweb.NewHandler(transactionCommands, transactionQueries, accountQueries, categoryQueries),
 	)
 	dependencies.Use(identityHandler.AuthenticationMiddleware)
 	return dependencies, pool.Close, nil

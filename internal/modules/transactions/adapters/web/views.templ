@@ -1,0 +1,76 @@
+package web
+
+import (
+	"fmt"
+	accounts "github.com/suljis/fin/internal/modules/accounts/queries"
+	categories "github.com/suljis/fin/internal/modules/categories/queries"
+)
+
+templ document(title string, content templ.Component) { <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ title }</title><script src="/assets/htmx.min.js" defer></script></head><body>@content</body></html> }
+templ transactionsPage(data pageData) { @document("Transactions — Fin", transactionsContent(data)) }
+templ accountSelect(accounts []accounts.AccountView, selected string) { <select name="account_id" required><option value="">Select account</option>
+	for _, account := range accounts {
+		<option value={ account.UUID.String() } selected?={ selected == account.UUID.String() }>{ account.Name } — { account.Currency.Code }</option>
+	}
+</select> }
+templ categorySelect(items []categories.Category, selected string) { <select name="category_id" required><option value="">Select category</option>
+	for _, category := range items {
+		<option value={ category.ID.String() } selected?={ selected == category.ID.String() }>{ category.Name } ({ string(category.Type) })</option>
+	}
+</select> }
+templ typeSelect(selected string, allowBlank bool) { <select name="type" required?={ !allowBlank }>
+	if allowBlank {
+		<option value="">All types</option>
+	}
+	<option value="income" selected?={ selected == "income" }>Income</option><option value="expense" selected?={ selected == "expense" }>Expense</option></select> }
+templ transactionForm(data pageData) { <form method="post" action="/transactions" hx-post="/transactions" hx-target="#transactions-content" hx-swap="outerHTML"><fieldset><legend>Create transaction</legend><label>Account
+	@accountSelect(data.Accounts, data.Form.AccountID)
+</label><label>Category
+	@categorySelect(data.Categories, data.Form.CategoryID)
+</label><label>Type
+	@typeSelect(data.Form.Type, false)
+</label><label>Amount <input name="amount" inputmode="decimal" value={ data.Form.Amount } required/></label><label>Occurred at <input type="datetime-local" name="occurred_at" value={ data.Form.OccurredAt } required/></label><label>Description <input name="description" value={ data.Form.Description }/></label><button>Create</button></fieldset></form> }
+templ transactionsContent(data pageData) {
+	<main id="transactions-content"><nav><a href="/accounts">Accounts</a> · <a href="/categories">Categories</a> · <a href="/currencies">Currencies</a></nav><h1>Transactions</h1>
+	if data.Error != "" {
+		<p role="alert">{ data.Error }</p>
+	}
+	@transactionForm(data)
+	<form method="get" action="/transactions" hx-get="/transactions" hx-target="#transactions-content" hx-swap="outerHTML"><fieldset><legend>Filters</legend><label>Account
+	@accountFilter(data.Accounts, data.FilterAccount)
+</label><label>Category
+	@categoryFilter(data.Categories, data.FilterCategory)
+</label><label>Type
+	@typeSelect(data.FilterType, true)
+</label><label>From <input type="date" name="occurred_from" value={ data.FilterFrom }/></label><label>To <input type="date" name="occurred_to" value={ data.FilterTo }/></label><button>Apply</button></fieldset></form>
+	if len(data.Transactions) == 0 {
+		<p>No transactions.</p>
+	} else {
+		<table><thead><tr><th>Transaction</th><th>Actions</th></tr></thead><tbody>
+		for _, item := range data.Transactions {
+			<tr><td><form method="post" action={ templ.SafeURL("/transactions/"+item.ID.String()+"/update") } hx-post={ "/transactions/"+item.ID.String()+"/update" } hx-target="#transactions-content" hx-swap="outerHTML">@accountSelect(data.Accounts,item.AccountID.String()) @categorySelect(data.Categories,item.CategoryID.String()) @typeSelect(string(item.Type),false)<input aria-label="Amount" name="amount" value={ amount(item.AmountCents) }/><input aria-label="Occurred at" type="datetime-local" name="occurred_at" value={ occurred(item.OccurredAt) }/><input aria-label="Description" name="description" value={ item.Description }/><span>{ item.CurrencySymbol } { amount(item.AmountCents) } { item.CurrencyCode }</span><button>Save</button></form></td><td><form method="post" action={ templ.SafeURL("/transactions/"+item.ID.String()+"/delete") } hx-post={ "/transactions/"+item.ID.String()+"/delete" } hx-target="#transactions-content" hx-swap="outerHTML" hx-confirm="Delete this transaction?"><button>Delete</button></form></td></tr>
+		}
+		</tbody></table>
+	}
+	<nav>
+		if data.PreviousURL != "" {
+			<a href={ templ.SafeURL(data.PreviousURL) }>Previous</a>
+		}
+		<span>Page { fmt.Sprint(data.Page) }</span>
+		if data.NextURL != "" {
+			<a href={ templ.SafeURL(data.NextURL) }>Next</a>
+		}
+	</nav></main>
+}
+templ accountFilter(items []accounts.AccountView, selected string) { <select name="account_id"><option value="">All accounts</option>
+	for _, item := range items {
+		<option value={ item.UUID.String() } selected?={ selected == item.UUID.String() }>{ item.Name }</option>
+	}
+</select> }
+templ categoryFilter(items []categories.Category, selected string) { <select name="category_id"><option value="">All categories</option>
+	for _, item := range items {
+		<option value={ item.ID.String() } selected?={ selected == item.ID.String() }>{ item.Name }</option>
+	}
+</select> }
+templ statusPage(status int,message string){ @document(fmt.Sprintf("%d — Fin",status),statusContent(status,message)) }
+templ statusContent(status int,message string){ <main><h1>{fmt.Sprint(status)}</h1><p>{message}</p></main> }

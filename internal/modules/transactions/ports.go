@@ -1,0 +1,18 @@
+package transactions
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/suljis/fin/internal/pagination"
+)
+
+type Repository interface {
+	Create(context.Context, Transaction) error
+	Get(context.Context, uuid.UUID, uuid.UUID) (View, error)
+	List(context.Context, uuid.UUID, Filter, pagination.Page) (pagination.Result[View], error)
+	Update(context.Context, Transaction) error
+	Delete(context.Context, uuid.UUID, uuid.UUID, time.Time) error
+}

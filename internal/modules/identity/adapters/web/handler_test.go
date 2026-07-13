@@ -1,0 +1,122 @@
+package web_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/suljis/fin/internal/modules/identity"
+	identityweb "github.com/suljis/fin/internal/modules/identity/adapters/web"
+)
+
+type serviceFake struct {
+	token     string
+	principal identity.Principal
+	err       error
+}
+
+func (f serviceFake) Register(context.Context, string, string, string, string) (string, error) {
+	return f.token, f.err
+}
+
+func (f serviceFake) Login(context.Context, string, string, string, string) (string, error) {
+	return f.token, f.err
+}
+
+func (f serviceFake) Authenticate(context.Context, string) (identity.Principal, error) {
+	return f.principal, f.err
+}
+func (f serviceFake) Logout(context.Context, string) error { return f.err }
+
+func TestLoginSetsOpaqueCookieAndRedirectsHTMX(t *testing.T) {
+	handler := identityweb.NewHandler(serviceFake{token: "opaque"}, serviceFake{}, time.Hour, true)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	form := url.Values{"email": {"user@example.com"}, "password": {"password"}}.Encode()
+	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("HX-Request", "true")
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK || response.Header().Get("HX-Redirect") != "/accounts" {
+		t.Fatalf("unexpected redirect: %d %v", response.Code, response.Header())
+	}
+	cookies := response.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Value != "opaque" ||
+		!cookies[0].HttpOnly || !cookies[0].Secure {
+		t.Fatalf("unexpected cookie: %+v", cookies)
+	}
+}
+
+func TestAuthenticationMiddlewareProtectsAppRoutes(t *testing.T) {
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{err: identity.ErrUnauthenticated}, time.Hour, false)
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	protected := handler.AuthenticationMiddleware(next)
+	request := httptest.NewRequest(http.MethodGet, "/accounts", nil)
+	response := httptest.NewRecorder()
+	protected.ServeHTTP(response, request)
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/login" {
+		t.Fatalf("unexpected response: %d %v", response.Code, response.Header())
+	}
+
+	publicRequest := httptest.NewRequest(http.MethodGet, "/login", nil)
+	publicResponse := httptest.NewRecorder()
+	protected.ServeHTTP(publicResponse, publicRequest)
+	if publicResponse.Code != http.StatusNoContent {
+		t.Fatalf("public login was blocked: %d", publicResponse.Code)
+	}
+}
+
+func TestAuthenticationMiddlewareReturnsJSONProblemForAPI(t *testing.T) {
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false)
+	protected := handler.AuthenticationMiddleware(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
+	))
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/transactions", nil)
+	response := httptest.NewRecorder()
+	protected.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized ||
+		response.Header().Get("Content-Type") != "application/problem+json" ||
+		!strings.Contains(response.Body.String(), `"code":"UNAUTHENTICATED"`) {
+		t.Fatalf("unexpected API response: %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestAuthenticationMiddlewareRejectsCrossSiteMutation(t *testing.T) {
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false)
+	protected := handler.AuthenticationMiddleware(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
+	))
+	request := httptest.NewRequest(http.MethodPost, "/login", nil)
+	request.Header.Set("Sec-Fetch-Site", "cross-site")
+	response := httptest.NewRecorder()
+	protected.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("expected cross-site request to be forbidden, got %d", response.Code)
+	}
+}
+
+func TestInvalidCredentialsRenderSafeFragment(t *testing.T) {
+	handler := identityweb.NewHandler(
+		serviceFake{err: errors.New("database secret")}, serviceFake{}, time.Hour, false,
+	)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	request := httptest.NewRequest(http.MethodPost, "/login", nil)
+	request.Header.Set("HX-Request", "true")
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusInternalServerError ||
+		strings.Contains(response.Body.String(), "database secret") ||
+		strings.Contains(response.Body.String(), "<!doctype html>") {
+		t.Fatalf("unexpected error fragment: %d %s", response.Code, response.Body.String())
+	}
+}

@@ -39,7 +39,7 @@ Use coverage reports to find untested risky branches, not as an acceptance targe
 |---|---|---|
 | Unit | Calculations, validation, mapping, isolated behavior | None |
 | Service | Feature orchestration, authorization, transaction intent | Hand-written fakes or memory adapters |
-| Component | HTTP wiring and TUI client behavior | `httptest` and fake TUI clients |
+| Component | HTTP wiring | `httptest` and hand-written fakes |
 | Integration | PostgreSQL queries, constraints, migrations, transactions | Real PostgreSQL |
 | Browser | Critical rendered-web journeys | Running application and browser |
 
@@ -91,8 +91,6 @@ Centralize database startup, migration, and cleanup after PostgreSQL adapters ar
 - Full-flow integration tests use PostgreSQL for a small number of valuable request-to-database scenarios.
 - Browser tests cover critical journeys, not every validation branch.
 - Test HTMX fragments and ordinary full pages independently where both are supported.
-- Test the TUI HTTP client with `httptest` for request construction, response mapping, API errors, timeouts, and unauthorized responses.
-- Test Bubble Tea models with a fake TUI client for loading, mutation success, unauthenticated, disconnected, and API-error states; do not embed application services or start PostgreSQL in TUI tests.
 - Test direct email/password login for valid credentials, invalid credentials, rate limiting, TLS-only transport, logout, revocation, and the absence of persisted passwords.
 - When OAuth device authorization is implemented, cover expiry, denial, approval, polling interval, revocation, and workspace scope at the API/client boundary.
 

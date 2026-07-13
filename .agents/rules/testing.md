@@ -6,8 +6,8 @@
 - Use standard-library assertions and hand-written fakes; failing helpers call `t.Helper()`.
 - Use `t.Parallel()` only with isolated state, never shared environment, stores, or databases.
 - Test services with port fakes and infrastructure adapters against real dependencies.
-- Verify `TxManager` intent in service tests and commit/rollback in PostgreSQL tests.
+- Verify shared transaction-manager intent and callback-context propagation in command tests, and
+  commit/rollback plus repository transaction resolution in PostgreSQL tests.
 - Treat `httptest` plus memory adapters as component tests, not PostgreSQL integration tests.
-- Test the TUI HTTP client with `httptest` and Bubble Tea state changes with a fake client; reserve PostgreSQL tests for API and persistence behavior.
 - Use deterministic clocks, IDs, currencies, rates, and prices.
 - Run normal, tagged integration, and race tests when relevant.
