@@ -4,11 +4,12 @@
 
 Fin is a **feature-oriented modular monolith**: one Go application, one PostgreSQL database, and code grouped by product capability.
 
-Accounts and currencies live inside the ledger bounded context and own their HTTP and PostgreSQL
-adapters. Accounts use a lightweight behavioral model and a collection repository. Mutations load,
-change, and save the model with optimistic version checks; a transaction manager remains reserved
-for atomic multi-record operations such as transfers. Migrations are embedded in the migration CLI
-and are never run automatically by the API.
+Accounts, currencies, categories, and transactions live inside the ledger bounded context and own
+their HTTP and PostgreSQL adapters. Categories and income/expense transactions use user-scoped CRUD
+services; currencies remain a global catalog. Transaction amounts are positive integer cents and
+direction comes from the income/expense type. A small Money value type owns exact parsing and
+formatting. Transfers are not CRUD transactions and remain a separate atomic operation. Migrations
+are embedded in the migration CLI and are never run automatically by the API.
 
 The default feature shape is simple ports and adapters:
 
@@ -22,7 +23,10 @@ Application services contain orchestration, validation, authorization, and trans
 Identity and profile are separate feature boundaries. The browser uses revocable, opaque session
 credentials in an HTTP-only cookie; only a SHA-256 hash is persisted. Registration creates the user
 and initial session atomically, while profile data is optional and created on first update. HTML
-routes under `/app` require a valid session except for login, registration, and static assets.
+browser routes are mounted directly at the root (`/accounts`, `/transactions`, and similar) and
+require a valid session except for login, registration, the root navigation index, health, documentation,
+and static assets. JSON routes under `/api/v1` also require a valid session and return a JSON
+unauthorized problem rather than redirecting to the browser login page.
 
 Plain CRUD is acceptable. Domain objects and richer patterns are introduced only when they make complicated financial rules safer.
 
@@ -118,7 +122,7 @@ The web application is the primary interface for general users.
 - Use HTMX for partial updates, filters, pagination, modal forms, and inline editing.
 - Use small JavaScript modules or Alpine.js for local UI state.
 - Use a focused chart library for finance visualizations.
-- Keep HTML routes under `/app/...` and JSON routes under `/api/v1/...`.
+- Keep root-level HTML routes separate from JSON routes under `/api/v1/...`.
 - Keep explicit view models so `templ` components do not affect services.
 
 HTMX is not expected to be a cloud bottleneck. Stateless server-rendered handlers can scale horizontally. Use richer client-side components only for features that genuinely need spreadsheet-like editing, offline state, or high-frequency interaction.

@@ -50,7 +50,7 @@ func TestProfilePageRendersDocumentAndHTMXFragment(t *testing.T) {
 }
 
 func serve(handler http.Handler, userID uuid.UUID, htmx bool) *httptest.ResponseRecorder {
-	request := httptest.NewRequest(http.MethodGet, "/app/profile", nil)
+	request := httptest.NewRequest(http.MethodGet, "/profile", nil)
 	request = request.WithContext(identity.WithPrincipal(request.Context(), identity.Principal{
 		UserID: userID, Email: "user@example.com",
 	}))

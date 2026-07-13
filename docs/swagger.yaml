@@ -65,35 +65,12 @@ definitions:
       name:
         type: string
     type: object
-  http.CurrencyCollectionData:
-    properties:
-      items:
-        items:
-          $ref: '#/definitions/internal_ledger_currencies_http.CurrencyView'
-        type: array
-      pagination:
-        $ref: '#/definitions/api.Pagination'
-    type: object
-  http.CurrencyListResponse:
-    properties:
-      data:
-        $ref: '#/definitions/http.CurrencyCollectionData'
-    type: object
   http.UpdateAccountRequest:
     properties:
       name:
         type: string
     type: object
   internal_ledger_accounts_http.CurrencyView:
-    properties:
-      code:
-        type: string
-      name:
-        type: string
-      symbol:
-        type: string
-    type: object
-  internal_ledger_currencies_http.CurrencyView:
     properties:
       code:
         type: string
@@ -283,20 +260,85 @@ paths:
       summary: Unarchive account
       tags:
       - accounts
+  /categories:
+    get:
+      responses: {}
+      summary: List categories
+      tags:
+      - categories
+    post:
+      responses: {}
+      summary: Create category
+      tags:
+      - categories
+  /categories/{uuid}:
+    delete:
+      responses: {}
+      summary: Delete category
+      tags:
+      - categories
+    get:
+      responses: {}
+      summary: Get category
+      tags:
+      - categories
+    patch:
+      responses: {}
+      summary: Update category
+      tags:
+      - categories
   /currencies:
     get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/http.CurrencyListResponse'
-        "500":
-          description: Internal Server Error
-          schema:
-            $ref: '#/definitions/api.Problem'
+      responses: {}
       summary: List currencies
       tags:
       - currencies
+    post:
+      responses: {}
+      summary: Create currency
+      tags:
+      - currencies
+  /currencies/{code}:
+    delete:
+      responses: {}
+      summary: Delete currency
+      tags:
+      - currencies
+    get:
+      responses: {}
+      summary: Get currency
+      tags:
+      - currencies
+    patch:
+      responses: {}
+      summary: Update currency
+      tags:
+      - currencies
+  /transactions:
+    get:
+      responses: {}
+      summary: List and filter transactions
+      tags:
+      - transactions
+    post:
+      responses: {}
+      summary: Create income or expense transaction
+      tags:
+      - transactions
+  /transactions/{uuid}:
+    delete:
+      responses: {}
+      summary: Delete transaction
+      tags:
+      - transactions
+    get:
+      responses: {}
+      summary: Get transaction
+      tags:
+      - transactions
+    patch:
+      responses: {}
+      summary: Update transaction
+      tags:
+      - transactions
 swagger: "2.0"

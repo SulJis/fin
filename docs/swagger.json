@@ -276,29 +276,121 @@
                 }
             }
         },
+        "/categories": {
+            "get": {
+                "tags": [
+                    "categories"
+                ],
+                "summary": "List categories",
+                "responses": {}
+            },
+            "post": {
+                "tags": [
+                    "categories"
+                ],
+                "summary": "Create category",
+                "responses": {}
+            }
+        },
+        "/categories/{uuid}": {
+            "get": {
+                "tags": [
+                    "categories"
+                ],
+                "summary": "Get category",
+                "responses": {}
+            },
+            "delete": {
+                "tags": [
+                    "categories"
+                ],
+                "summary": "Delete category",
+                "responses": {}
+            },
+            "patch": {
+                "tags": [
+                    "categories"
+                ],
+                "summary": "Update category",
+                "responses": {}
+            }
+        },
         "/currencies": {
             "get": {
-                "produces": [
-                    "application/json"
-                ],
                 "tags": [
                     "currencies"
                 ],
                 "summary": "List currencies",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/http.CurrencyListResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "$ref": "#/definitions/api.Problem"
-                        }
-                    }
-                }
+                "responses": {}
+            },
+            "post": {
+                "tags": [
+                    "currencies"
+                ],
+                "summary": "Create currency",
+                "responses": {}
+            }
+        },
+        "/currencies/{code}": {
+            "get": {
+                "tags": [
+                    "currencies"
+                ],
+                "summary": "Get currency",
+                "responses": {}
+            },
+            "delete": {
+                "tags": [
+                    "currencies"
+                ],
+                "summary": "Delete currency",
+                "responses": {}
+            },
+            "patch": {
+                "tags": [
+                    "currencies"
+                ],
+                "summary": "Update currency",
+                "responses": {}
+            }
+        },
+        "/transactions": {
+            "get": {
+                "tags": [
+                    "transactions"
+                ],
+                "summary": "List and filter transactions",
+                "responses": {}
+            },
+            "post": {
+                "tags": [
+                    "transactions"
+                ],
+                "summary": "Create income or expense transaction",
+                "responses": {}
+            }
+        },
+        "/transactions/{uuid}": {
+            "get": {
+                "tags": [
+                    "transactions"
+                ],
+                "summary": "Get transaction",
+                "responses": {}
+            },
+            "delete": {
+                "tags": [
+                    "transactions"
+                ],
+                "summary": "Delete transaction",
+                "responses": {}
+            },
+            "patch": {
+                "tags": [
+                    "transactions"
+                ],
+                "summary": "Update transaction",
+                "responses": {}
             }
         }
     },
@@ -401,28 +493,6 @@
                 }
             }
         },
-        "http.CurrencyCollectionData": {
-            "type": "object",
-            "properties": {
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_ledger_currencies_http.CurrencyView"
-                    }
-                },
-                "pagination": {
-                    "$ref": "#/definitions/api.Pagination"
-                }
-            }
-        },
-        "http.CurrencyListResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "$ref": "#/definitions/http.CurrencyCollectionData"
-                }
-            }
-        },
         "http.UpdateAccountRequest": {
             "type": "object",
             "properties": {
@@ -432,20 +502,6 @@
             }
         },
         "internal_ledger_accounts_http.CurrencyView": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "symbol": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_ledger_currencies_http.CurrencyView": {
             "type": "object",
             "properties": {
                 "code": {

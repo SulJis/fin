@@ -10,6 +10,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/suljis/fin/internal/delivery/http/api"
 	"github.com/suljis/fin/internal/identity"
 )
 
@@ -39,11 +40,11 @@ func NewHandler(service Service, ttl time.Duration, secure bool) *Handler {
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /app/login", h.loginPage)
-	mux.HandleFunc("POST /app/login", h.login)
-	mux.HandleFunc("GET /app/register", h.registerPage)
-	mux.HandleFunc("POST /app/register", h.register)
-	mux.HandleFunc("POST /app/logout", h.logout)
+	mux.HandleFunc("GET /login", h.loginPage)
+	mux.HandleFunc("POST /login", h.login)
+	mux.HandleFunc("GET /register", h.registerPage)
+	mux.HandleFunc("POST /register", h.register)
+	mux.HandleFunc("POST /logout", h.logout)
 }
 
 func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
@@ -61,6 +62,10 @@ func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
 		}
 		cookie, err := r.Cookie(CookieName)
 		if err != nil {
+			if strings.HasPrefix(r.URL.Path, "/api/v1/") {
+				api.WriteProblem(r.Context(), w, http.StatusUnauthorized, "UNAUTHENTICATED", "about:blank", "Unauthorized", "Authentication required.")
+				return
+			}
 			h.redirectToLogin(w, r)
 			return
 		}
@@ -68,6 +73,10 @@ func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
 		if err != nil {
 			if errors.Is(err, identity.ErrUnauthenticated) {
 				h.clearCookie(w)
+				if strings.HasPrefix(r.URL.Path, "/api/v1/") {
+					api.WriteProblem(r.Context(), w, http.StatusUnauthorized, "UNAUTHENTICATED", "about:blank", "Unauthorized", "Authentication required.")
+					return
+				}
 				h.redirectToLogin(w, r)
 				return
 			}
@@ -80,18 +89,18 @@ func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
 
 func isCrossSiteMutation(r *http.Request) bool {
 	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions ||
-		!strings.HasPrefix(r.URL.Path, "/app/") {
+		strings.HasPrefix(r.URL.Path, "/api/") {
 		return false
 	}
 	return strings.EqualFold(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")), "cross-site")
 }
 
 func requiresAuthentication(path string) bool {
-	if !strings.HasPrefix(path, "/app/") {
-		return false
+	if strings.HasPrefix(path, "/api/v1/") {
+		return true
 	}
-	return path != "/app/login" && path != "/app/register" &&
-		!strings.HasPrefix(path, "/app/assets/")
+	return path != "/" && path != "/login" && path != "/register" && path != "/health" &&
+		!strings.HasPrefix(path, "/assets/") && !strings.HasPrefix(path, "/swagger/")
 }
 
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
@@ -117,7 +126,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setCookie(w, token)
-	h.redirect(w, r, "/app/accounts")
+	h.redirect(w, r, "/accounts")
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
@@ -139,7 +148,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setCookie(w, token)
-	h.redirect(w, r, "/app/profile")
+	h.redirect(w, r, "/profile")
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +159,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.clearCookie(w)
-	h.redirect(w, r, "/app/login")
+	h.redirect(w, r, "/login")
 }
 
 func (h *Handler) setCookie(w http.ResponseWriter, token string) {
@@ -178,7 +187,7 @@ func (h *Handler) redirect(w http.ResponseWriter, r *http.Request, target string
 }
 
 func (h *Handler) redirectToLogin(w http.ResponseWriter, r *http.Request) {
-	h.redirect(w, r, "/app/login")
+	h.redirect(w, r, "/login")
 }
 
 func (h *Handler) render(

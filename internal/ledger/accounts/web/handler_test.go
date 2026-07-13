@@ -75,14 +75,14 @@ func TestListRendersDocumentAndHTMXFragment(t *testing.T) {
 		Items: []accounts.AccountView{account}, Page: pagination.New(1, 10), Total: 11,
 	}})
 
-	full := serve(mux, http.MethodGet, "/app/accounts", "", false)
+	full := serve(mux, http.MethodGet, "/accounts", "", false)
 	if full.Code != http.StatusOK || !strings.Contains(full.Body.String(), "<!doctype html>") ||
 		!strings.Contains(full.Body.String(), "Create account") ||
 		!strings.Contains(full.Body.String(), "Next") {
 		t.Fatalf("unexpected full page: %d %s", full.Code, full.Body.String())
 	}
 
-	fragment := serve(mux, http.MethodGet, "/app/accounts", "", true)
+	fragment := serve(mux, http.MethodGet, "/accounts", "", true)
 	if fragment.Code != http.StatusOK || strings.Contains(fragment.Body.String(), "<!doctype html>") ||
 		!strings.Contains(fragment.Body.String(), `id="account-list"`) {
 		t.Fatalf("unexpected fragment: %d %s", fragment.Code, fragment.Body.String())
@@ -95,7 +95,7 @@ func TestCreateValidationPreservesValues(t *testing.T) {
 		accountQueryFake{list: pagination.Result[accounts.AccountView]{Page: pagination.New(1, 10)}},
 	)
 	form := url.Values{"name": {"Wallet"}, "currency_code": {"USD"}}.Encode()
-	response := serve(mux, http.MethodPost, "/app/accounts", form, true)
+	response := serve(mux, http.MethodPost, "/accounts", form, true)
 	if response.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422, got %d", response.Code)
 	}
@@ -115,13 +115,13 @@ func TestDetailShowsArchiveStateAndMutationFragment(t *testing.T) {
 	}}
 	mux := newMux(commandFake{}, queries)
 
-	page := serve(mux, http.MethodGet, "/app/accounts/"+id.String(), "", false)
+	page := serve(mux, http.MethodGet, "/accounts/"+id.String(), "", false)
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Unarchive") ||
 		strings.Contains(page.Body.String(), ">Archive</button>") {
 		t.Fatalf("unexpected detail: %d %s", page.Code, page.Body.String())
 	}
 
-	fragment := serve(mux, http.MethodPost, "/app/accounts/"+id.String()+"/unarchive", "", true)
+	fragment := serve(mux, http.MethodPost, "/accounts/"+id.String()+"/unarchive", "", true)
 	if fragment.Code != http.StatusOK || strings.Contains(fragment.Body.String(), "<!doctype html>") ||
 		!strings.Contains(fragment.Body.String(), `id="account-content"`) {
 		t.Fatalf("unexpected mutation response: %d %s", fragment.Code, fragment.Body.String())
@@ -132,13 +132,13 @@ func TestDeleteRedirectsBothClients(t *testing.T) {
 	id := uuid.NewString()
 	mux := newMux(commandFake{}, accountQueryFake{})
 
-	ordinary := serve(mux, http.MethodPost, "/app/accounts/"+id+"/delete", "", false)
-	if ordinary.Code != http.StatusSeeOther || ordinary.Header().Get("Location") != "/app/accounts" {
+	ordinary := serve(mux, http.MethodPost, "/accounts/"+id+"/delete", "", false)
+	if ordinary.Code != http.StatusSeeOther || ordinary.Header().Get("Location") != "/accounts" {
 		t.Fatalf("unexpected ordinary redirect: %d %v", ordinary.Code, ordinary.Header())
 	}
 
-	htmx := serve(mux, http.MethodPost, "/app/accounts/"+id+"/delete", "", true)
-	if htmx.Code != http.StatusOK || htmx.Header().Get("HX-Redirect") != "/app/accounts" {
+	htmx := serve(mux, http.MethodPost, "/accounts/"+id+"/delete", "", true)
+	if htmx.Code != http.StatusOK || htmx.Header().Get("HX-Redirect") != "/accounts" {
 		t.Fatalf("unexpected HTMX redirect: %d %v", htmx.Code, htmx.Header())
 	}
 }
@@ -146,14 +146,14 @@ func TestDeleteRedirectsBothClients(t *testing.T) {
 func TestErrorsAndAssetUseHTMLContracts(t *testing.T) {
 	mux := newMux(commandFake{}, accountQueryFake{err: errors.New("database secret")})
 
-	failure := serve(mux, http.MethodGet, "/app/accounts/"+uuid.NewString(), "", false)
+	failure := serve(mux, http.MethodGet, "/accounts/"+uuid.NewString(), "", false)
 	if failure.Code != http.StatusInternalServerError ||
 		strings.Contains(failure.Body.String(), "database secret") ||
 		!strings.Contains(failure.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("unsafe error response: %d %s", failure.Code, failure.Body.String())
 	}
 
-	asset := serve(mux, http.MethodGet, "/app/assets/htmx.min.js", "", false)
+	asset := serve(mux, http.MethodGet, "/assets/htmx.min.js", "", false)
 	if asset.Code != http.StatusOK || !strings.Contains(asset.Body.String(), "htmx") ||
 		!strings.Contains(asset.Header().Get("Content-Type"), "text/javascript") {
 		t.Fatalf("unexpected asset: %d %v", asset.Code, asset.Header())

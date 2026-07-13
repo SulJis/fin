@@ -27,8 +27,8 @@ type pageData struct {
 func NewHandler(service Service) *Handler { return &Handler{service: service} }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /app/profile", h.get)
-	mux.HandleFunc("POST /app/profile", h.update)
+	mux.HandleFunc("GET /profile", h.get)
+	mux.HandleFunc("POST /profile", h.update)
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {

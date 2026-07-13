@@ -1,0 +1,39 @@
+package web
+
+import (
+	"fmt"
+	"github.com/suljis/fin/internal/ledger/categories"
+)
+
+templ document(title string, content templ.Component) { <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ title }</title><script src="/assets/htmx.min.js" defer></script></head><body>@content</body></html> }
+templ categoriesPage(data pageData) { @document("Categories — Fin", categoriesContent(data)) }
+templ typeSelect(selected categories.Type) { <select name="type" required><option value="income" selected?={ selected == categories.Income }>Income</option><option value="expense" selected?={ selected == categories.Expense }>Expense</option></select> }
+templ categoriesContent(data pageData) {
+	<main id="categories-content"><nav><a href="/accounts">Accounts</a> · <a href="/currencies">Currencies</a> · <a href="/transactions">Transactions</a></nav><h1>Categories</h1>
+	if data.Error != "" {
+		<p role="alert">{ data.Error }</p>
+	}
+	<form method="post" action="/categories" hx-post="/categories" hx-target="#categories-content" hx-swap="outerHTML"><fieldset><legend>Create category</legend><label>Name <input name="name" value={ data.Name } required/></label><label>Type
+	@typeSelect(categories.Type(data.Type))
+</label><button>Create</button></fieldset></form>
+	if len(data.Categories) == 0 {
+		<p>No categories.</p>
+	} else {
+		<table><thead><tr><th>Category</th><th>Actions</th></tr></thead><tbody>
+		for _, category := range data.Categories {
+			<tr><td><form method="post" action={ templ.SafeURL("/categories/" + category.ID.String() + "/update") } hx-post={ "/categories/" + category.ID.String() + "/update" } hx-target="#categories-content" hx-swap="outerHTML"><input aria-label="Name" name="name" value={ category.Name } required/>@typeSelect(category.Type)<button>Save</button></form></td><td><form method="post" action={ templ.SafeURL("/categories/" + category.ID.String() + "/delete") } hx-post={ "/categories/" + category.ID.String() + "/delete" } hx-target="#categories-content" hx-swap="outerHTML" hx-confirm="Delete this category?"><button>Delete</button></form></td></tr>
+		}
+		</tbody></table>
+	}
+	<nav>
+		if data.Page > 1 {
+			<a href={ templ.SafeURL(fmt.Sprintf("/categories?page=%d", data.Page-1)) }>Previous</a>
+		}
+		<span>Page { fmt.Sprint(data.Page) }</span>
+		if data.HasNext {
+			<a href={ templ.SafeURL(fmt.Sprintf("/categories?page=%d", data.Page+1)) }>Next</a>
+		}
+	</nav></main>
+}
+templ statusPage(status int, message string) { @document(fmt.Sprintf("%d — Fin", status), statusContent(status, message)) }
+templ statusContent(status int, message string) { <main><h1>{ fmt.Sprint(status) }</h1><p>{ message }</p></main> }

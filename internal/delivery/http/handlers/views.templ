@@ -1,0 +1,30 @@
+package handlers
+
+templ indexPage() {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Fin</title>
+		</head>
+		<body>
+			<main>
+				<h1>Fin</h1>
+				<p>Personal finance tracking.</p>
+				<table>
+					<caption>Navigation</caption>
+					<thead><tr><th scope="col">Area</th><th scope="col">Description</th><th scope="col">Open</th></tr></thead>
+					<tbody>
+						<tr><th scope="row">Accounts</th><td>Manage your accounts and currencies.</td><td><a href="/accounts">Accounts</a></td></tr>
+						<tr><th scope="row">Transactions</th><td>Record and review income and expenses.</td><td><a href="/transactions">Transactions</a></td></tr>
+						<tr><th scope="row">Categories</th><td>Manage income and expense categories.</td><td><a href="/categories">Categories</a></td></tr>
+						<tr><th scope="row">Currencies</th><td>Manage the currency catalog.</td><td><a href="/currencies">Currencies</a></td></tr>
+						<tr><th scope="row">Profile</th><td>Update your profile or sign out.</td><td><a href="/profile">Profile</a></td></tr>
+					</tbody>
+				</table>
+				<p><a href="/login">Sign in</a> · <a href="/register">Create account</a></p>
+			</main>
+		</body>
+	</html>
+}

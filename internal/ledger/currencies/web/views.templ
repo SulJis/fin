@@ -1,0 +1,37 @@
+package web
+
+import "fmt"
+
+templ document(title string, content templ.Component) {
+	<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ title }</title><script src="/assets/htmx.min.js" defer></script></head><body>@content</body></html>
+}
+templ currenciesPage(data pageData) { @document("Currencies — Fin", currenciesContent(data)) }
+templ currenciesContent(data pageData) {
+	<main id="currencies-content">
+		<nav><a href="/accounts">Accounts</a> · <a href="/categories">Categories</a> · <a href="/transactions">Transactions</a></nav><h1>Currencies</h1>
+		if data.Error != "" {
+			<p role="alert">{ data.Error }</p>
+		}
+		<form method="post" action="/currencies" hx-post="/currencies" hx-target="#currencies-content" hx-swap="outerHTML"><fieldset><legend>Create currency</legend><label>Code <input name="code" value={ data.Code } required/></label><label>Name <input name="name" value={ data.Name } required/></label><label>Symbol <input name="symbol" value={ data.Symbol }/></label><button>Create</button></fieldset></form>
+		if len(data.Currencies) == 0 {
+			<p>No currencies.</p>
+		} else {
+			<table><thead><tr><th>Currency</th><th>Actions</th></tr></thead><tbody>
+			for _, currency := range data.Currencies {
+				<tr><td><form method="post" action={ templ.SafeURL("/currencies/" + currency.Code + "/update") } hx-post={ "/currencies/" + currency.Code + "/update" } hx-target="#currencies-content" hx-swap="outerHTML"><input aria-label="Code" name="code" value={ currency.Code } required/><input aria-label="Name" name="name" value={ currency.Name } required/><input aria-label="Symbol" name="symbol" value={ currency.Symbol }/><button>Save</button></form></td><td><form method="post" action={ templ.SafeURL("/currencies/" + currency.Code + "/delete") } hx-post={ "/currencies/" + currency.Code + "/delete" } hx-target="#currencies-content" hx-swap="outerHTML" hx-confirm="Delete this currency?"><button>Delete</button></form></td></tr>
+			}
+			</tbody></table>
+		}
+		<nav aria-label="Currency pages">
+			if data.Page > 1 {
+				<a href={ templ.SafeURL(fmt.Sprintf("/currencies?page=%d", data.Page-1)) }>Previous</a>
+			}
+			<span>Page { fmt.Sprint(data.Page) }</span>
+			if data.HasNext {
+				<a href={ templ.SafeURL(fmt.Sprintf("/currencies?page=%d", data.Page+1)) }>Next</a>
+			}
+		</nav>
+	</main>
+}
+templ statusPage(status int, message string) { @document(fmt.Sprintf("%d — Fin", status), statusContent(status, message)) }
+templ statusContent(status int, message string) { <main><h1>{ fmt.Sprint(status) }</h1><p>{ message }</p></main> }

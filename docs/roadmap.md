@@ -34,7 +34,9 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 
 ## 4. Complete the ledger
 
-- Add persistent income, expense, and transfer operations.
+- Persistent, user-owned income and expense CRUD, typed categories, and exact integer-cent amounts
+  are available through JSON and HTML.
+- Add atomic transfer operations separately; do not model transfers as ordinary CRUD rows.
 - Start with transaction-script services behind persistence ports.
 - Introduce money or transfer domain types only for concrete invariants.
 - Use direct SQL-backed query DTOs for ledgers and lists.
@@ -58,8 +60,9 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 
 ## 6. Build the web product
 
-- Add `/app` pages using `templ` and accessible forms.
-- Implement account and ledger journeys first.
+- Root-level pages using `templ`, normal forms, and optional HTMX cover accounts, currencies,
+  categories, and income/expense transactions.
+- Continue improving the account and ledger journeys before adding secondary screens.
 - Add HTMX incrementally where partial updates improve a workflow.
 - Keep `/api/v1` JSON handlers separate and internally supported.
 - Add CSRF protection, sessions, validation, and critical browser tests.

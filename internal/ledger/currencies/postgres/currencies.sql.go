@@ -7,7 +7,82 @@ package postgres
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const createCurrency = `-- name: CreateCurrency :exec
+INSERT INTO currencies (id, code, name, symbol, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type CreateCurrencyParams struct {
+	ID        pgtype.UUID
+	Code      string
+	Name      string
+	Symbol    string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateCurrency(ctx context.Context, arg CreateCurrencyParams) error {
+	_, err := q.db.Exec(ctx, createCurrency,
+		arg.ID,
+		arg.Code,
+		arg.Name,
+		arg.Symbol,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const deleteCurrency = `-- name: DeleteCurrency :execrows
+UPDATE currencies c SET deleted_at = $1, updated_at = $1
+WHERE c.code = $2 AND c.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.currency_id = c.id)
+`
+
+type DeleteCurrencyParams struct {
+	DeletedAt pgtype.Timestamptz
+	Code      string
+}
+
+func (q *Queries) DeleteCurrency(ctx context.Context, arg DeleteCurrencyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCurrency, arg.DeletedAt, arg.Code)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getCurrency = `-- name: GetCurrency :one
+SELECT id, code, name, symbol, created_at, updated_at
+FROM currencies WHERE code = $1 AND deleted_at IS NULL
+`
+
+type GetCurrencyRow struct {
+	ID        pgtype.UUID
+	Code      string
+	Name      string
+	Symbol    string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) GetCurrency(ctx context.Context, code string) (GetCurrencyRow, error) {
+	row := q.db.QueryRow(ctx, getCurrency, code)
+	var i GetCurrencyRow
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.Symbol,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
 
 const listCurrencyViews = `-- name: ListCurrencyViews :many
 SELECT code, name, symbol, count(*) OVER() AS total
@@ -50,4 +125,32 @@ func (q *Queries) ListCurrencyViews(ctx context.Context, arg ListCurrencyViewsPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateCurrency = `-- name: UpdateCurrency :execrows
+UPDATE currencies SET code = $1, name = $2, symbol = $3,
+    updated_at = $4
+WHERE code = $5 AND deleted_at IS NULL
+`
+
+type UpdateCurrencyParams struct {
+	Code        string
+	Name        string
+	Symbol      string
+	UpdatedAt   pgtype.Timestamptz
+	CurrentCode string
+}
+
+func (q *Queries) UpdateCurrency(ctx context.Context, arg UpdateCurrencyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCurrency,
+		arg.Code,
+		arg.Name,
+		arg.Symbol,
+		arg.UpdatedAt,
+		arg.CurrentCode,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

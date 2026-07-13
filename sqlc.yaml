@@ -23,6 +23,26 @@ sql:
               emit_empty_slices: true
     - engine: "postgresql"
       schema: "db/migrations"
+      queries: "internal/ledger/categories/postgres/queries"
+      gen:
+          go:
+              package: "postgres"
+              out: "internal/ledger/categories/postgres"
+              sql_package: "pgx/v5"
+              emit_interface: false
+              emit_empty_slices: true
+    - engine: "postgresql"
+      schema: "db/migrations"
+      queries: "internal/ledger/transactions/postgres/queries"
+      gen:
+          go:
+              package: "postgres"
+              out: "internal/ledger/transactions/postgres"
+              sql_package: "pgx/v5"
+              emit_interface: false
+              emit_empty_slices: true
+    - engine: "postgresql"
+      schema: "db/migrations"
       queries: "internal/identity/postgres/queries"
       gen:
           go:

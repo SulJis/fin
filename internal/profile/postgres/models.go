@@ -5,8 +5,53 @@
 package postgres
 
 import (
+	"database/sql/driver"
+	"fmt"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type TransactionType string
+
+const (
+	TransactionTypeIncome  TransactionType = "income"
+	TransactionTypeExpense TransactionType = "expense"
+)
+
+func (e *TransactionType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TransactionType(s)
+	case string:
+		*e = TransactionType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TransactionType: %T", src)
+	}
+	return nil
+}
+
+type NullTransactionType struct {
+	TransactionType TransactionType
+	Valid           bool // Valid is true if TransactionType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTransactionType) Scan(value interface{}) error {
+	if value == nil {
+		ns.TransactionType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TransactionType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTransactionType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TransactionType), nil
+}
 
 type Account struct {
 	ID         pgtype.UUID
@@ -17,6 +62,16 @@ type Account struct {
 	ArchivedAt pgtype.Timestamptz
 	DeletedAt  pgtype.Timestamptz
 	Version    int64
+}
+
+type Category struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	Name      string
+	Type      TransactionType
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+	DeletedAt pgtype.Timestamptz
 }
 
 type Currency struct {
@@ -57,4 +112,18 @@ type ProfileProfile struct {
 	AvatarUrl   pgtype.Text
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type Transaction struct {
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
+	AccountID   pgtype.UUID
+	CategoryID  pgtype.UUID
+	Type        TransactionType
+	AmountCents int64
+	OccurredAt  pgtype.Timestamptz
+	Description pgtype.Text
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	DeletedAt   pgtype.Timestamptz
 }

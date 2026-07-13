@@ -68,14 +68,14 @@ func NewHandler(
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /app/assets/htmx.min.js", h.asset)
-	mux.HandleFunc("GET /app/accounts", h.list)
-	mux.HandleFunc("POST /app/accounts", h.create)
-	mux.HandleFunc("GET /app/accounts/{uuid}", h.get)
-	mux.HandleFunc("POST /app/accounts/{uuid}/rename", h.rename)
-	mux.HandleFunc("POST /app/accounts/{uuid}/archive", h.archive)
-	mux.HandleFunc("POST /app/accounts/{uuid}/unarchive", h.unarchive)
-	mux.HandleFunc("POST /app/accounts/{uuid}/delete", h.delete)
+	mux.HandleFunc("GET /assets/htmx.min.js", h.asset)
+	mux.HandleFunc("GET /accounts", h.list)
+	mux.HandleFunc("POST /accounts", h.create)
+	mux.HandleFunc("GET /accounts/{uuid}", h.get)
+	mux.HandleFunc("POST /accounts/{uuid}/rename", h.rename)
+	mux.HandleFunc("POST /accounts/{uuid}/archive", h.archive)
+	mux.HandleFunc("POST /accounts/{uuid}/unarchive", h.unarchive)
+	mux.HandleFunc("POST /accounts/{uuid}/delete", h.delete)
 }
 
 func (h *Handler) asset(w http.ResponseWriter, _ *http.Request) {
@@ -118,7 +118,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isHTMX(r) {
-		http.Redirect(w, r, "/app/accounts", http.StatusSeeOther)
+		http.Redirect(w, r, "/accounts", http.StatusSeeOther)
 		return
 	}
 	data, err := h.listData(r, "", "", "")
@@ -208,16 +208,16 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isHTMX(r) {
-		w.Header().Set("HX-Redirect", "/app/accounts")
+		w.Header().Set("HX-Redirect", "/accounts")
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	http.Redirect(w, r, "/app/accounts", http.StatusSeeOther)
+	http.Redirect(w, r, "/accounts", http.StatusSeeOther)
 }
 
 func (h *Handler) renderMutation(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	if !isHTMX(r) {
-		http.Redirect(w, r, "/app/accounts/"+id.String(), http.StatusSeeOther)
+		http.Redirect(w, r, "/accounts/"+id.String(), http.StatusSeeOther)
 		return
 	}
 	account, err := h.accounts.Get(r.Context(), id)

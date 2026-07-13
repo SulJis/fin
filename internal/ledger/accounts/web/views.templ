@@ -11,7 +11,7 @@ templ document(title string, content templ.Component) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title }</title>
-			<script src="/app/assets/htmx.min.js" defer></script>
+			<script src="/assets/htmx.min.js" defer></script>
 		</head>
 		<body>
 			@content
@@ -26,7 +26,7 @@ templ accountsPage(data accountsPageData) {
 templ accountsContent(data accountsPageData) {
 	<main id="accounts-content">
 		<h1>Accounts</h1>
-		<form method="post" action="/app/accounts" hx-post="/app/accounts" hx-target="#accounts-content" hx-swap="outerHTML">
+		<form method="post" action="/accounts" hx-post="/accounts" hx-target="#accounts-content" hx-swap="outerHTML">
 			<fieldset>
 				<legend>Create account</legend>
 				if data.FormError != "" {
@@ -66,7 +66,7 @@ templ accountList(data accountsPageData) {
 				<tbody>
 					for _, account := range data.Accounts {
 						<tr>
-							<th scope="row"><a href={ templ.SafeURL("/app/accounts/" + account.UUID.String()) }>{ account.Name }</a></th>
+							<th scope="row"><a href={ templ.SafeURL("/accounts/" + account.UUID.String()) }>{ account.Name }</a></th>
 							<td>{ account.Currency.Code } — { account.Currency.Name }</td>
 							<td>
 								{ status(account.Archived) }
@@ -78,11 +78,11 @@ templ accountList(data accountsPageData) {
 		}
 		<nav aria-label="Account pages">
 			if data.Page > 1 {
-				<a href={ templ.SafeURL(fmt.Sprintf("/app/accounts?page=%d", data.Page - 1)) } hx-get={ fmt.Sprintf("/app/accounts?page=%d", data.Page - 1) } hx-target="#account-list" hx-swap="outerHTML">Previous</a>
+				<a href={ templ.SafeURL(fmt.Sprintf("/accounts?page=%d", data.Page - 1)) } hx-get={ fmt.Sprintf("/accounts?page=%d", data.Page - 1) } hx-target="#account-list" hx-swap="outerHTML">Previous</a>
 			}
 			<span>Page { fmt.Sprint(data.Page) }</span>
 			if data.HasNext {
-				<a href={ templ.SafeURL(fmt.Sprintf("/app/accounts?page=%d", data.Page + 1)) } hx-get={ fmt.Sprintf("/app/accounts?page=%d", data.Page + 1) } hx-target="#account-list" hx-swap="outerHTML">Next</a>
+				<a href={ templ.SafeURL(fmt.Sprintf("/accounts?page=%d", data.Page + 1)) } hx-get={ fmt.Sprintf("/accounts?page=%d", data.Page + 1) } hx-target="#account-list" hx-swap="outerHTML">Next</a>
 			}
 		</nav>
 	</section>
@@ -94,13 +94,13 @@ templ accountPage(data accountPageData) {
 
 templ accountContent(data accountPageData) {
 	<main id="account-content">
-		<p><a href="/app/accounts">Accounts</a></p>
+		<p><a href="/accounts">Accounts</a></p>
 		<h1>{ data.Account.Name }</h1>
 		<dl>
 			<dt>Currency</dt><dd>{ data.Account.Currency.Code } — { data.Account.Currency.Name } ({ data.Account.Currency.Symbol })</dd>
 			<dt>Status</dt><dd>{ status(data.Account.Archived) }</dd>
 		</dl>
-		<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/rename") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/rename" } hx-target="#account-content" hx-swap="outerHTML">
+		<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/rename") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/rename" } hx-target="#account-content" hx-swap="outerHTML">
 			if data.FormError != "" {
 				<p role="alert">{ data.FormError }</p>
 			}
@@ -109,18 +109,18 @@ templ accountContent(data accountPageData) {
 			<button type="submit">Rename</button>
 		</form>
 		if data.Account.Archived {
-			<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/unarchive") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/unarchive" } hx-target="#account-content" hx-swap="outerHTML">
+			<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/unarchive") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/unarchive" } hx-target="#account-content" hx-swap="outerHTML">
 				<button type="submit">Unarchive</button>
 			</form>
 		} else {
-			<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/archive") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/archive" } hx-target="#account-content" hx-swap="outerHTML">
+			<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/archive") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/archive" } hx-target="#account-content" hx-swap="outerHTML">
 				<button type="submit">Archive</button>
 			</form>
 		}
 		<details>
 			<summary>Delete account</summary>
 			<p>This permanently removes the account.</p>
-			<form method="post" action={ templ.SafeURL("/app/accounts/" + data.Account.UUID.String() + "/delete") } hx-post={ "/app/accounts/" + data.Account.UUID.String() + "/delete" } hx-confirm="Delete this account?">
+			<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/delete") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/delete" } hx-confirm="Delete this account?">
 				<button type="submit">Delete account</button>
 			</form>
 		</details>
@@ -135,6 +135,6 @@ templ errorContent(statusCode int, message string) {
 	<main>
 		<h1>{ fmt.Sprint(statusCode) }</h1>
 		<p>{ message }</p>
-		<p><a href="/app/accounts">Accounts</a></p>
+		<p><a href="/accounts">Accounts</a></p>
 	</main>
 }

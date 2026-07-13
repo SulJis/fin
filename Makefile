@@ -4,7 +4,7 @@
 
 FORMAT_FILES := $(shell find cmd db internal pkg -type f -name '*.go' \
 	! -path '*/postgres/*.sql.go' ! -path '*/postgres/db.go' \
-	! -path '*/postgres/models.go' | LC_ALL=C sort)
+	! -path '*/postgres/models.go' ! -name '*_templ.go' | LC_ALL=C sort)
 TOOLS_DIR := .tools/bin
 GOIMPORTS := $(TOOLS_DIR)/goimports
 GOFUMPT := $(TOOLS_DIR)/gofumpt

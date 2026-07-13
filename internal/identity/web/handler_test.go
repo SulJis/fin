@@ -38,13 +38,13 @@ func TestLoginSetsOpaqueCookieAndRedirectsHTMX(t *testing.T) {
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
 	form := url.Values{"email": {"user@example.com"}, "password": {"password"}}.Encode()
-	request := httptest.NewRequest(http.MethodPost, "/app/login", strings.NewReader(form))
+	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("HX-Request", "true")
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, request)
 
-	if response.Code != http.StatusOK || response.Header().Get("HX-Redirect") != "/app/accounts" {
+	if response.Code != http.StatusOK || response.Header().Get("HX-Redirect") != "/accounts" {
 		t.Fatalf("unexpected redirect: %d %v", response.Code, response.Header())
 	}
 	cookies := response.Result().Cookies()
@@ -60,18 +60,33 @@ func TestAuthenticationMiddlewareProtectsAppRoutes(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	protected := handler.AuthenticationMiddleware(next)
-	request := httptest.NewRequest(http.MethodGet, "/app/accounts", nil)
+	request := httptest.NewRequest(http.MethodGet, "/accounts", nil)
 	response := httptest.NewRecorder()
 	protected.ServeHTTP(response, request)
-	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/app/login" {
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/login" {
 		t.Fatalf("unexpected response: %d %v", response.Code, response.Header())
 	}
 
-	publicRequest := httptest.NewRequest(http.MethodGet, "/app/login", nil)
+	publicRequest := httptest.NewRequest(http.MethodGet, "/login", nil)
 	publicResponse := httptest.NewRecorder()
 	protected.ServeHTTP(publicResponse, publicRequest)
 	if publicResponse.Code != http.StatusNoContent {
 		t.Fatalf("public login was blocked: %d", publicResponse.Code)
+	}
+}
+
+func TestAuthenticationMiddlewareReturnsJSONProblemForAPI(t *testing.T) {
+	handler := identityweb.NewHandler(serviceFake{}, time.Hour, false)
+	protected := handler.AuthenticationMiddleware(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
+	))
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/transactions", nil)
+	response := httptest.NewRecorder()
+	protected.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized ||
+		response.Header().Get("Content-Type") != "application/problem+json" ||
+		!strings.Contains(response.Body.String(), `"code":"UNAUTHENTICATED"`) {
+		t.Fatalf("unexpected API response: %d %s", response.Code, response.Body.String())
 	}
 }
 
@@ -80,7 +95,7 @@ func TestAuthenticationMiddlewareRejectsCrossSiteMutation(t *testing.T) {
 	protected := handler.AuthenticationMiddleware(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
 	))
-	request := httptest.NewRequest(http.MethodPost, "/app/login", nil)
+	request := httptest.NewRequest(http.MethodPost, "/login", nil)
 	request.Header.Set("Sec-Fetch-Site", "cross-site")
 	response := httptest.NewRecorder()
 	protected.ServeHTTP(response, request)
@@ -95,7 +110,7 @@ func TestInvalidCredentialsRenderSafeFragment(t *testing.T) {
 	)
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
-	request := httptest.NewRequest(http.MethodPost, "/app/login", nil)
+	request := httptest.NewRequest(http.MethodPost, "/login", nil)
 	request.Header.Set("HX-Request", "true")
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, request)
