@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Fin — Household Instrument Overview</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f3f4ef;
+      --surface-primary: #fbfbf8;
+      --surface-secondary: #f7f7f3;
+      --surface-muted: #f0f1ed;
+      --bg: var(--canvas);
+      --surface: var(--surface-primary);
+      --surface-subtle: var(--surface-muted);
+      --ink: #20231f;
+      --muted: #5d625c;
+      --text-muted: #6d736c;
+      --border-strong: #b8bbb5;
+      --border-default: #d1d4ce;
+      --border-subtle: #e1e3de;
+      --line: var(--border-default);
+      --line-strong: var(--border-strong);
+      --primary: #3f6b56;
+      --primary-strong: #2d5743;
+      --primary-soft: #dfe9e2;
+      --info: #4b7184;
+      --positive: #2f704d;
+      --negative: #b63f32;
+      --warning: #8a642a;
+      --control: #f3f4f0;
+      --control-hi: #fff;
+      --control-edge: #8d928c;
+      --control-shadow: #aeb2ac;
+      --interactive-hover: var(--control);
+      --interactive-edge: var(--control-edge);
+      --interactive-highlight: var(--control-hi);
+      --interactive-shadow: var(--control-shadow);
+      --focus: #2e6d52;
+      --sidebar: 208px;
+      --topbar: 64px;
+      --shortcut: 30px;
+      --z-sticky: 20;
+      --z-dropdown: 30;
+      --z-modal: 50;
+      --space-1: .25rem;
+      --space-2: .5rem;
+      --space-3: .75rem;
+      --space-4: 1rem;
+      --space-5: 1.5rem;
+      --space-6: 2rem;
+      --radius-control: 2px;
+      --radius-panel: 0px;
+      --radius: var(--radius-control);
+      --weight-regular: 400;
+      --weight-medium: 500;
+      --weight-semibold: 600;
+      --weight-bold: 700;
+      --font-ui: Inter, "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-data: "IBM Plex Mono", "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+      --font-sans: var(--font-ui);
+      --font-mono: var(--font-data);
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #171817;
+      --canvas: #171817;
+      --surface-primary: #202320;
+      --surface-secondary: #1d201d;
+      --surface-muted: #292e2a;
+      --surface: var(--surface-primary);
+      --surface-subtle: var(--surface-muted);
+      --ink: #f2f4f0;
+      --muted: #b8beb7;
+      --text-muted: #979e97;
+      --border-strong: #687068;
+      --border-default: #3e443f;
+      --border-subtle: #303530;
+      --line: var(--border-default);
+      --line-strong: var(--border-strong);
+      --primary: #78aa8d;
+      --primary-strong: #92bea2;
+      --primary-soft: #253b2f;
+      --info: #83a9ba;
+      --positive: #83bc98;
+      --negative: #ef8377;
+      --warning: #d0a463;
+      --control: #2d322e;
+      --control-hi: #444a45;
+      --control-edge: #747c74;
+      --control-shadow: #0d0e0d;
+      --focus: #91c1a3;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; min-height: 100%; background: var(--bg); }
+    body { min-height: 100vh; margin: 0; background: var(--bg); color: var(--ink); font: var(--weight-regular) .9375rem/1.45 var(--font-ui); font-variant-numeric: tabular-nums lining-nums; }
+    button, input, select { font: inherit; }
+    button, select, a { -webkit-tap-highlight-color: transparent; }
+    button { color: inherit; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    .num, .data-text { font-family: var(--font-data); font-variant-numeric: tabular-nums slashed-zero lining-nums; letter-spacing: -.015em; }
+    .positive { color: var(--positive); }
+    .negative { color: var(--negative); }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+    .app { min-height: 100vh; }
+    .topbar { position: fixed; z-index: var(--z-sticky); inset: 0 0 auto; height: var(--topbar); display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); border-bottom: 1px solid var(--line); background: var(--surface); }
+    .brand { min-width: 0; display: flex; align-items: center; padding-inline: var(--space-4); border-right: 1px solid var(--line); color: var(--primary-strong); text-decoration: none; font-size: 1.35rem; font-weight: 750; letter-spacing: -.04em; }
+    .topbar-main { min-width: 0; padding-inline: var(--space-4); display: flex; align-items: center; gap: var(--space-4); }
+    .page-name { margin: 0 auto 0 0; font-size: 1.3125rem; font-weight: var(--weight-semibold); letter-spacing: -.025em; }
+    .reporting-context { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); }
+    .reporting-context-label { color: var(--text-muted); font-size: .6875rem; font-weight: var(--weight-medium); }
+    .reporting-controls { display: flex; align-items: center; gap: var(--space-3); }
+    .control-label { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: .75rem; white-space: nowrap; }
+    select { min-height: 2.125rem; padding: .35rem 1.9rem .35rem .6rem; appearance: none; border: 1px solid var(--control-edge); border-radius: var(--radius-control); background-color: var(--control); background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - .75rem) 50%, calc(100% - .5rem) 50%; background-size: .25rem .25rem, .25rem .25rem; background-repeat: no-repeat; color: var(--ink); box-shadow: inset 0 1px 0 var(--control-hi); cursor: pointer; font: var(--weight-medium) .75rem var(--font-ui); }
+    select:hover { border-color: var(--ink); }
+    .control-label:first-child select { font-family: var(--font-data); }
+    .date-range { padding-left: var(--space-3); border-left: 1px solid var(--border-default); color: var(--muted); font: .72rem var(--font-data); white-space: nowrap; }
+    .button.mobile-report-trigger { display: none; }
+    .profile-wrap { position: relative; }
+    .profile-trigger { width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border-default); border-radius: 50%; background: transparent; cursor: pointer; font: var(--weight-semibold) .66rem var(--font-data); }
+    .profile-menu { position: absolute; z-index: var(--z-dropdown); top: calc(100% + .5rem); right: 0; width: 16rem; padding: var(--space-2); border: 1px solid var(--line-strong); background: var(--surface); box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 22%, transparent); }
+    .profile-summary { padding: var(--space-2); border-bottom: 1px solid var(--line); }
+    .profile-summary strong, .profile-summary span { display: block; }
+    .profile-summary span { margin-top: var(--space-1); color: var(--muted); font-size: .75rem; }
+    .menu-list { display: grid; gap: 2px; padding-top: var(--space-2); }
+    .menu-item { min-height: 2.25rem; padding: .45rem .55rem; display: flex; align-items: center; justify-content: space-between; border: 1px solid transparent; background: transparent; cursor: pointer; text-align: left; font-size: .8125rem; }
+    .menu-code { color: var(--muted); font: .68rem var(--font-mono); }
+    .appearance { padding-top: var(--space-2); display: grid; grid-template-columns: repeat(3, 1fr); }
+    .appearance button { min-height: 2.25rem; margin-left: -1px; border: 1px solid var(--control-edge); background: var(--control); box-shadow: inset 0 1px 0 var(--control-hi); cursor: pointer; font-size: .72rem; }
+    .appearance button:first-child { margin-left: 0; }
+    .appearance button:not([aria-pressed="true"]):hover { border-color: var(--interactive-edge); background: var(--interactive-hover); box-shadow: inset 0 1px 0 var(--interactive-highlight), 1px 1px 0 var(--interactive-shadow); }
+    .appearance button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
+
+    .sidebar { position: fixed; z-index: calc(var(--z-sticky) - 1); inset: var(--topbar) auto 0 0; width: var(--sidebar); padding: var(--space-3); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--line); background: var(--surface); }
+    .primary-nav { display: grid; gap: var(--space-1); }
+    .primary-nav a { min-height: 2.5rem; padding: .45rem .6rem; display: grid; grid-template-columns: 1.55rem minmax(0, 1fr); gap: var(--space-2); align-items: center; border: 1px solid transparent; color: var(--muted); text-decoration: none; font-size: .8125rem; }
+    .primary-nav a[aria-current="page"] { border-color: var(--primary-strong); background: var(--primary); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 2px 2px 0 var(--control-shadow); }
+    .nav-icon { width: 1.1rem; height: 1.1rem; display: block; stroke: currentColor; stroke-width: 1.75; fill: none; }
+    .sidebar-meta { margin-top: auto; padding: var(--space-3) .6rem 0; display: grid; gap: .35rem; border-top: 1px solid var(--line); color: var(--muted); font: .66rem/1.3 var(--font-mono); }
+    .sync-state { display: flex; align-items: center; gap: var(--space-2); }
+    .sync-state::after { content: ""; width: .4rem; height: .4rem; background: var(--positive); }
+
+    .main { min-width: 0; min-height: 100vh; margin-left: var(--sidebar); padding: calc(var(--topbar) + var(--space-4)) var(--space-4) calc(var(--space-5) + var(--shortcut)); background: var(--canvas); }
+    .overview-grid { max-width: 1580px; margin-inline: auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas: "position position position position position chart chart chart chart chart chart chart" "trends trends trends trends trends chart chart chart chart chart chart chart" "recent recent recent recent recent recent recent recent recent side side side"; gap: var(--space-3); align-items: stretch; }
+    .panel { min-width: 0; border-radius: var(--radius-panel); }
+    .panel--primary { padding: 1.125rem; border: 1px solid var(--border-strong); background: var(--surface-primary); }
+    .panel--secondary { padding: .875rem; border: 1px solid var(--border-default); background: var(--surface-secondary); }
+    .panel--utility { border: 1px solid var(--border-subtle); background: var(--surface-muted); }
+    .panel-title { margin: 0; font-size: .9375rem; font-weight: var(--weight-semibold); letter-spacing: -.015em; }
+    .panel--primary > .panel-title, .panel--primary .chart-header > .panel-title { font-size: 1.0625rem; font-weight: var(--weight-semibold); }
+    .position-panel { grid-area: position; }
+    .position-layout { margin-top: var(--space-4); display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(10rem, .8fr); gap: var(--space-4); align-items: center; }
+    .position-value { display: block; font-size: 2.5rem; line-height: 1; font-weight: var(--weight-bold); letter-spacing: -.035em; }
+    .position-change { margin-top: var(--space-4); display: flex; align-items: center; gap: var(--space-2); color: var(--positive); font-size: 1.05rem; }
+    .currency-label { margin: 0 0 var(--space-2); color: var(--muted); font-size: .75rem; }
+    .currency-list { border: 1px solid var(--line); }
+    .currency-row { min-height: 2.5rem; padding: .42rem .55rem; display: grid; grid-template-columns: .55rem 2.25rem minmax(0, 1fr) 2.6rem; gap: var(--space-2); align-items: center; border-bottom: 1px solid var(--line); font-size: .75rem; }
+    .currency-row:last-child { border-bottom: 0; }
+    .currency-row::before { content: ""; width: .5rem; height: .5rem; background: var(--currency); }
+    .currency-row > span:first-of-type { font-family: var(--font-data); }
+    .currency-row .amount { justify-self: end; font: .72rem var(--font-mono); white-space: nowrap; }
+    .currency-row .share { color: var(--muted); font: .68rem var(--font-mono); text-align: right; }
+
+    .chart-panel { grid-area: chart; display: flex; flex-direction: column; }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+    .period-tabs { display: flex; }
+    .period-tabs button { min-width: 2.8rem; min-height: 2.25rem; margin-left: -1px; padding: .4rem .55rem; border: 1px solid var(--control-edge); background: var(--control); box-shadow: inset 0 1px 0 var(--control-hi); cursor: pointer; font: .7rem var(--font-mono); }
+    .period-tabs button:first-child { margin-left: 0; }
+    .period-tabs button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--primary-strong); background: var(--primary); color: #fff; }
+    .chart-wrap { min-height: 19rem; flex: 1; margin-top: var(--space-3); }
+    .chart-wrap svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .chart-gridline { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .chart-axis { fill: var(--muted); font: 11px var(--font-mono); }
+    .chart-area { fill: var(--primary-soft); opacity: .65; }
+    .chart-line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .chart-point { fill: var(--primary); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+    .chart-point--negative { fill: var(--negative); }
+    .annotation line { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; }
+    .annotation rect { fill: var(--surface); stroke: var(--line-strong); }
+    .annotation text { fill: var(--ink); font: 10px var(--font-sans); }
+    .annotation .annotation-value { font-family: var(--font-mono); fill: var(--positive); }
+    .annotation .annotation-value--negative { fill: var(--negative); }
+
+    .trends-panel { grid-area: trends; }
+    .trend-list { margin-top: var(--space-3); display: grid; }
+    .trend-row { min-height: 2.6rem; padding: .25rem .35rem; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto auto; gap: var(--space-2); align-items: center; border: 1px solid transparent; border-bottom-color: var(--line); color: inherit; text-decoration: none; font-size: .75rem; }
+    .trend-row:last-child { border-bottom-color: transparent; }
+    .trend-direction { width: 1.35rem; height: 1.35rem; display: grid; place-items: center; border-radius: 50%; background: var(--positive); color: #fff; font-size: .72rem; }
+    .trend-direction--down { background: var(--negative); }
+    .trend-row strong { min-width: 5.8rem; text-align: right; font: 600 .72rem var(--font-mono); }
+    .inspect-link, .view-link { width: fit-content; }
+    .trend-row .inspect-link { pointer-events: none; }
+    .view-link { margin-top: var(--space-3); }
+
+    .recent-panel { grid-area: recent; }
+    .data-region { margin-top: var(--space-3); overflow-x: auto; }
+    table { width: 100%; min-width: 47rem; border-collapse: separate; border-spacing: 0; }
+    th, td { padding: .65rem .55rem; border-bottom: 1px solid var(--line); text-align: left; }
+    thead th { color: var(--muted); font-size: .75rem; font-weight: var(--weight-medium); }
+    tbody tr { cursor: pointer; }
+    tbody tr:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+    tbody td { font-size: .8125rem; }
+    tbody td:first-child { font-family: var(--font-data); font-size: .75rem; }
+    tbody td:last-child { width: 2.4rem; padding: .35rem .45rem; color: var(--muted); text-align: center; vertical-align: middle; font-size: 0; }
+    tbody td:last-child::after, .account-link span:last-child { width: 1.45rem; height: 1.45rem; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted); box-shadow: inset 0 1px 0 var(--control-hi); font: .75rem/1 var(--font-mono); text-align: center; }
+    tbody td:last-child::after { content: "›"; margin-inline: auto; }
+    tbody tr:hover td:last-child { color: var(--ink); }
+    .amount-cell { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+    .currency-cell { width: 4rem; font-family: var(--font-mono); }
+    .row-link { color: inherit; text-decoration: none; font-weight: 600; }
+    .list-footer { min-height: 2.25rem; margin-top: var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+    .list-range { color: var(--muted); font: .68rem var(--font-mono); }
+    .pager { display: flex; align-items: center; gap: var(--space-2); }
+    .pager button:disabled { cursor: not-allowed; }
+
+    .side-stack { grid-area: side; min-width: 0; display: grid; gap: var(--space-3); align-content: start; }
+    .compact-panel { padding: .875rem; }
+    .goal-copy { margin: var(--space-2) 0 0; color: var(--muted); font-size: .75rem; }
+    .goal-value { margin-top: var(--space-2); display: flex; justify-content: space-between; gap: var(--space-2); font: .72rem var(--font-mono); }
+    .goal-progress { height: .4rem; margin-top: var(--space-2); background: var(--surface-subtle); }
+    .goal-progress i { width: 45%; height: 100%; display: block; background: var(--primary); }
+    .goal-meta { margin-top: var(--space-2); display: flex; justify-content: space-between; color: var(--muted); font-size: .7rem; }
+    .goal-meta span:last-child { font-family: var(--font-data); }
+    .account-links { margin-top: var(--space-2); display: grid; }
+    .account-link { min-height: 2.25rem; margin-top: 3px; padding: .35rem .45rem; display: grid; grid-template-columns: minmax(0, 1fr) auto 1.45rem; gap: var(--space-2); align-items: center; border: 1px solid transparent; text-decoration: none; font-size: .75rem; }
+    .account-link:last-child { border-bottom: 0; }
+    .account-link strong { font: 500 .72rem var(--font-mono); text-align: right; }
+    .account-link:hover span:last-child { border-color: var(--control-edge); background: var(--control); color: var(--ink); box-shadow: inset 0 1px 0 var(--control-hi), 1px 1px 0 var(--control-shadow); }
+    .decision-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; text-decoration: none; }
+    .decision-link span { display: block; }
+    .decision-link small { margin-top: var(--space-1); color: var(--muted); }
+
+    .shortcut-rail { position: fixed; z-index: var(--z-sticky); left: var(--sidebar); right: 0; bottom: 0; height: var(--shortcut); padding-inline: var(--space-4); display: flex; align-items: center; justify-content: flex-end; border-top: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); font: .6875rem/1 var(--font-ui); }
+    .shortcut-list { display: flex; align-items: center; gap: var(--space-5); }
+    .shortcut-list span { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+    kbd { min-width: 1.05rem; height: 1rem; padding-inline: .2rem; display: inline-grid; place-items: center; border: 1px solid var(--control-edge); border-radius: var(--radius); background: var(--control); color: var(--ink); box-shadow: inset 0 1px 0 var(--control-hi), 1px 1px 0 var(--control-shadow); font: .55rem/1 var(--font-mono); }
+    .mobile-nav { display: none; }
+
+    dialog { width: min(31rem, calc(100vw - 2rem)); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: 6px 6px 0 rgb(0 0 0 / 26%); }
+    dialog::backdrop { background: rgb(12 15 13 / 58%); }
+    .dialog-header { min-height: 3.5rem; padding: var(--space-3) var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-bottom: 1px solid var(--line); }
+    .dialog-header h2 { margin: 0; font-size: 1rem; }
+    .dialog-close { white-space: nowrap; }
+    .dialog-body { padding: var(--space-4); }
+    .shortcut-help { margin: 0; display: grid; }
+    .shortcut-help div { min-height: 2.8rem; display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--line); }
+    .shortcut-help div:last-child { border-bottom: 0; }
+    .shortcut-help dt, .shortcut-help dd { margin: 0; }
+    .shortcut-help dd { font-size: .8125rem; }
+    .dialog-form { display: grid; gap: var(--space-3); }
+    .reporting-form .control-label { display: grid; gap: var(--space-1); white-space: normal; }
+    .reporting-form select { width: 100%; }
+    .reporting-form .date-range { padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--border-default); }
+    .field { display: grid; gap: var(--space-1); color: var(--muted); font-size: .75rem; }
+    .field input { min-height: 2.5rem; padding: .5rem .6rem; border: 1px solid var(--control-edge); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: inset 1px 1px 0 color-mix(in srgb, var(--control-shadow) 55%, transparent); }
+    .check-field { min-height: 2.5rem; padding: .45rem .55rem; display: flex; align-items: center; gap: var(--space-2); border: 1px solid var(--line); color: var(--ink); cursor: pointer; font-size: .8125rem; }
+    .check-field input { appearance: none; width: 1.15rem; height: 1.15rem; margin: 0; display: grid; place-content: center; border: 1px solid var(--control-edge); border-radius: var(--radius); background: var(--control); box-shadow: inset 0 1px 0 var(--control-hi), 1px 1px 0 var(--control-shadow); }
+    .check-field input::before { content: ""; width: .55rem; height: .55rem; background: var(--primary); transform: scale(0); transition: transform 160ms cubic-bezier(.22, 1, .36, 1); }
+    .check-field input:checked::before { transform: scale(1); }
+    .dialog-actions { padding-top: var(--space-2); display: flex; justify-content: flex-end; gap: var(--space-2); }
+    .button { min-height: 2.125rem; padding: .4rem .65rem; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); border: 1px solid var(--control-edge); border-radius: var(--radius-control); cursor: pointer; text-decoration: none; font: var(--weight-semibold) .75rem var(--font-ui); }
+    .button--primary { border-color: var(--primary-strong); background: var(--primary); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 1px 1px 0 var(--control-shadow); }
+    .button--secondary { background: var(--control); color: var(--ink); box-shadow: inset 0 1px 0 var(--control-hi), 1px 1px 0 var(--control-shadow); }
+    .button--ghost { border-color: var(--border-default); background: transparent; color: var(--ink); box-shadow: none; }
+    .button--compact { min-height: 1.875rem; padding: .3rem .5rem; font-size: .6875rem; }
+    .button--icon { width: 2.125rem; padding-inline: 0; font-family: var(--font-data); }
+    .button--icon.button--compact { width: 1.875rem; min-width: 1.875rem; }
+    .button:disabled { border-color: var(--border-default); background: var(--surface-muted); color: var(--text-muted); opacity: 1; cursor: not-allowed; box-shadow: none; }
+    .button--primary:hover:not(:disabled) { background: var(--primary-strong); }
+    .button--secondary:hover:not(:disabled) { border-color: var(--ink); background: var(--surface-primary); }
+    .button--ghost:hover:not(:disabled) { border-color: var(--control-edge); background: var(--control); }
+    :is(button, .button, .interactive-surface) { transition: background-color 160ms cubic-bezier(.22, 1, .36, 1), border-color 160ms cubic-bezier(.22, 1, .36, 1), color 160ms cubic-bezier(.22, 1, .36, 1), transform 80ms ease-out, box-shadow 80ms ease-out; }
+    .interactive-surface:is(:hover, :focus-visible) { border-color: var(--interactive-edge); background: var(--interactive-hover); color: var(--ink); box-shadow: inset 0 1px 0 var(--interactive-highlight), 1px 1px 0 var(--interactive-shadow); }
+    :is(button, .button, .interactive-surface):active { transform: translate(1px, 1px); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--interactive-shadow) 55%, transparent); }
+    button:disabled:active { transform: none; box-shadow: none; }
+    .interactive-row td { transition: background-color 160ms cubic-bezier(.22, 1, .36, 1), border-color 160ms cubic-bezier(.22, 1, .36, 1), box-shadow 80ms ease-out; }
+    .interactive-row:hover { outline: 1px solid var(--interactive-edge); outline-offset: -1px; box-shadow: 1px 1px 0 var(--interactive-shadow); }
+    .interactive-row:focus-within { box-shadow: 1px 1px 0 var(--interactive-shadow); }
+    .interactive-row:is(:hover, :focus-within) td { background: var(--interactive-hover); box-shadow: inset 0 1px 0 var(--interactive-highlight); }
+    .interactive-row:is(:hover, :focus-within) td:last-child { box-shadow: inset 0 1px 0 var(--interactive-highlight), 1px 1px 0 var(--interactive-shadow); }
+    .interactive-row:is(:hover, :focus-within) td:last-child::after { border-color: var(--control-edge); background: var(--control); color: var(--ink); box-shadow: inset 0 1px 0 var(--control-hi), 1px 1px 0 var(--control-shadow); }
+    .interactive-row:active td { box-shadow: inset 0 1px 2px color-mix(in srgb, var(--interactive-shadow) 55%, transparent); }
+    .interactive-row:active td:last-child::after { transform: translate(1px, 1px); }
+
+    @media (max-width: 1180px) {
+      :root { --sidebar: 68px; }
+      .brand { justify-content: center; padding-inline: 0; }
+      .primary-nav a { grid-template-columns: 1fr; justify-items: center; padding-inline: 0; }
+      .primary-nav a span:last-child, .sidebar-meta { display: none; }
+      .overview-grid { grid-template-areas: "position position position position position chart chart chart chart chart chart chart" "trends trends trends trends trends chart chart chart chart chart chart chart" "recent recent recent recent recent recent recent recent side side side side"; }
+    }
+
+    @media (min-width: 1025px) and (max-width: 1360px) {
+      .overview-grid { grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-areas: none; }
+      .position-panel { grid-area: auto; grid-column: 1 / span 11; grid-row: 1; }
+      .trends-panel { grid-area: auto; grid-column: 1 / span 11; grid-row: 2; }
+      .chart-panel { grid-area: auto; grid-column: 12 / -1; grid-row: 1 / span 2; }
+      .recent-panel { grid-area: auto; grid-column: 1 / span 18; grid-row: 3; }
+      .side-stack { grid-area: auto; grid-column: 19 / -1; grid-row: 3; }
+    }
+
+    @media (max-width: 1024px) {
+      :root { --topbar: 94px; }
+      .brand { align-items: flex-start; padding-top: .875rem; }
+      .topbar-main { padding-block: var(--space-2); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 2rem 2.5rem; gap: var(--space-1) var(--space-3); }
+      .page-name { grid-column: 1; grid-row: 1; }
+      .profile-wrap { grid-column: 2; grid-row: 1; }
+      .reporting-context { grid-column: 1 / -1; grid-row: 2; }
+      .reporting-context-label, .control-label > span { display: none; }
+      .date-range { margin-left: auto; }
+      .overview-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-areas: "position position position position position position position position" "chart chart chart chart chart chart chart chart" "trends trends trends trends side side side side" "recent recent recent recent recent recent recent recent"; }
+      .chart-wrap { min-height: 17rem; }
+      .position-layout { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      :root { --topbar: 56px; --shortcut: 0px; }
+      body { font-size: 1rem; }
+      .topbar { height: var(--topbar); grid-template-columns: 3.5rem minmax(0, 1fr); }
+      .brand { font-size: 1rem; }
+      .brand { align-items: center; padding-top: 0; }
+      .topbar-main { padding: 0 var(--space-2); display: flex; gap: var(--space-2); }
+      .page-name { margin-right: auto; font-size: 1rem; }
+      .reporting-context { display: none; }
+      .button.mobile-report-trigger { display: inline-flex; }
+      select { min-height: 2.25rem; font-size: .8125rem; }
+      .sidebar, .shortcut-rail { display: none; }
+      .main { margin-left: 0; padding: calc(var(--topbar) + var(--space-3)) var(--space-3) calc(4.25rem + env(safe-area-inset-bottom)); background-image: none; }
+      .overview-grid { display: flex; flex-direction: column; gap: var(--space-3); }
+      .position-panel { order: 1; }
+      .chart-panel { order: 2; }
+      .trends-panel { order: 3; }
+      .side-stack { order: 4; }
+      .recent-panel { order: 5; }
+      .position-layout { grid-template-columns: 1fr; }
+      .position-value { font-size: 2.1rem; }
+      .currency-list { display: grid; grid-template-columns: 1fr; }
+      .chart-header { align-items: start; }
+      .period-tabs button { min-width: 2.3rem; }
+      .period-tabs button:nth-child(n+4) { display: none; }
+      .chart-wrap { min-height: 15rem; overflow-x: auto; }
+      .chart-wrap svg { min-width: 42rem; }
+      .side-stack { grid-template-columns: 1fr; }
+      .mobile-nav { position: fixed; z-index: var(--z-sticky); inset: auto 0 0; min-height: calc(3.65rem + env(safe-area-inset-bottom)); padding: .25rem .35rem max(.25rem, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line-strong); background: var(--surface); }
+      .mobile-nav a, .mobile-nav button { min-width: 0; min-height: 3rem; padding: .25rem; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); text-decoration: none; font: var(--weight-medium) .6875rem var(--font-ui); }
+      .mobile-nav a[aria-current="page"] { color: var(--primary-strong); background: var(--primary-soft); }
+      .mobile-nav .mobile-new { margin: .25rem; border: 1px solid var(--primary-strong); background: var(--primary); color: #fff; box-shadow: 2px 2px 0 var(--control-shadow); }
+      .profile-menu { position: fixed; top: calc(var(--topbar) + .4rem); right: .5rem; left: .5rem; width: auto; }
+    }
+
+    @media (max-width: 420px) {
+      .trend-row { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
+      .trend-row .inspect-link { display: none; }
+      .list-footer { align-items: flex-start; flex-direction: column; }
+      .panel--primary, .panel--secondary, .compact-panel { padding: .75rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9h-6v-6H9v6H3Z"/></symbol>
+    <symbol id="i-account" viewBox="0 0 24 24"><path d="M4 9h16M5 9v9m4-9v9m6-9v9m4-9v9M3 18h18M6 6l6-3 6 3"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M6 15l4-4 3 2 6-7"/></symbol>
+    <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 20V12h4v8m2 0V7h4v13m2 0V3h4v17"/></symbol>
+    <symbol id="i-goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4V1m0 11 5-3"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M4 8h14m0 0-3-3m3 3-3 3M20 16H6m0 0 3-3m-3 3 3 3"/></symbol>
+    <symbol id="i-household" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20v-3a5 5 0 0 1 10 0v3m2-7a4 4 0 0 1 6 3.5V20"/></symbol>
+  </svg>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#overview" aria-label="Fin overview">Fin</a>
+      <div class="topbar-main">
+        <h1 class="page-name">Overview</h1>
+        <div class="reporting-context" aria-label="Reporting context">
+          <span class="reporting-context-label">Reporting context</span>
+          <div class="reporting-controls">
+            <label class="control-label"><span>Currency</span><select aria-label="Reporting currency"><option>EUR</option><option>USD</option><option>UAH</option></select></label>
+            <label class="control-label"><span>Period</span><select aria-label="Reporting period"><option>This month</option><option>Last month</option><option>Year to date</option></select></label>
+            <span class="date-range">1 May – 31 May 2025</span>
+          </div>
+        </div>
+        <button class="button button--ghost button--compact mobile-report-trigger" type="button" data-open-reporting aria-label="Change reporting context">May · EUR</button>
+        <div class="profile-wrap">
+          <button class="profile-trigger interactive-surface" type="button" aria-label="Open profile and appearance" aria-expanded="false" aria-controls="profile-menu" data-profile-trigger>AP</button>
+          <div class="profile-menu" id="profile-menu" hidden>
+            <div class="profile-summary"><strong>Alex Parker</strong><span>Personal household</span></div>
+            <div class="menu-list">
+              <button class="menu-item interactive-surface" type="button"><span>Profile</span><span class="menu-code">PR</span></button>
+              <button class="menu-item interactive-surface" type="button"><span>Preferences</span><span class="menu-code">PF</span></button>
+              <button class="menu-item interactive-surface" type="button" data-open-shortcuts><span>Keyboard shortcuts</span><span class="menu-code">?</span></button>
+            </div>
+            <div class="appearance" role="group" aria-label="Color theme">
+              <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
+              <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+              <button type="button" data-theme-choice="system" aria-pressed="false">System</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <aside class="sidebar" aria-label="Primary navigation">
+      <nav class="primary-nav">
+        <a class="interactive-surface" href="#overview" aria-current="page"><svg class="nav-icon"><use href="#i-home"/></svg><span>Overview</span></a>
+        <a class="interactive-surface" href="#accounts"><svg class="nav-icon"><use href="#i-account"/></svg><span>Accounts</span></a>
+        <a class="interactive-surface" href="#transactions"><svg class="nav-icon"><use href="#i-list"/></svg><span>Transactions</span></a>
+        <a class="interactive-surface" href="#trends"><svg class="nav-icon"><use href="#i-trend"/></svg><span>Trends</span></a>
+        <a class="interactive-surface" href="#investments"><svg class="nav-icon"><use href="#i-bars"/></svg><span>Investments</span></a>
+        <a class="interactive-surface" href="#goals"><svg class="nav-icon"><use href="#i-goal"/></svg><span>Goals</span></a>
+        <a class="interactive-surface" href="#reports"><svg class="nav-icon"><use href="#i-report"/></svg><span>Reports</span></a>
+        <a class="interactive-surface" href="#data"><svg class="nav-icon"><use href="#i-transfer"/></svg><span>Import / Export</span></a>
+        <a class="interactive-surface" href="#household"><svg class="nav-icon"><use href="#i-household"/></svg><span>Household</span></a>
+      </nav>
+      <footer class="sidebar-meta">
+        <span>Fin v0.8.2</span>
+        <span>FX rates · 09:42</span>
+        <span class="sync-state">Local data · Synced</span>
+      </footer>
+    </aside>
+
+    <main class="main" id="overview">
+      <div class="overview-grid">
+        <section class="panel panel--primary position-panel" aria-labelledby="position-title">
+          <h2 class="panel-title" id="position-title">Your position</h2>
+          <div class="position-layout">
+            <div><strong class="position-value num">€42,580.24</strong><span class="position-change"><span aria-hidden="true">▲</span><span class="num">+€1,240 this month</span></span></div>
+            <div><p class="currency-label">By currency</p><div class="currency-list">
+              <div class="currency-row" style="--currency:#4f9b6f"><span>EUR</span><strong class="amount">€24,135.62</strong><span class="share">56.7%</span></div>
+              <div class="currency-row" style="--currency:#4b7184"><span>USD</span><strong class="amount">$19,835.21</strong><span class="share">27.9%</span></div>
+              <div class="currency-row" style="--currency:#b84652"><span>GBP</span><strong class="amount">£2,145.40</strong><span class="share">10.1%</span></div>
+              <div class="currency-row" style="--currency:#d98232"><span>CAD</span><strong class="amount">C$3,210.30</strong><span class="share">5.3%</span></div>
+            </div></div>
+          </div>
+        </section>
+
+        <section class="panel panel--primary chart-panel" aria-labelledby="chart-title">
+          <div class="chart-header"><h2 class="panel-title" id="chart-title">Position over time <span class="num">(EUR)</span></h2><div class="period-tabs" role="group" aria-label="Chart period"><button class="button button--ghost button--compact" type="button" aria-pressed="true" data-chart-period="1m">1M</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="3m">3M</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="6m">6M</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="ytd">YTD</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="1y">1Y</button></div></div>
+          <div class="chart-wrap"><svg viewBox="0 0 760 310" preserveAspectRatio="none" role="img" aria-labelledby="chart-svg-title chart-svg-desc"><title id="chart-svg-title">Financial position during May 2025</title><desc id="chart-svg-desc">Position increased from 38,000 euros to 42,580 euros. Annotations explain salary, utilities, market gain, and foreign exchange impact.</desc>
+            <g><line class="chart-gridline" x1="55" y1="35" x2="740" y2="35"/><line class="chart-gridline" x1="55" y1="95" x2="740" y2="95"/><line class="chart-gridline" x1="55" y1="155" x2="740" y2="155"/><line class="chart-gridline" x1="55" y1="215" x2="740" y2="215"/><line class="chart-gridline" x1="55" y1="265" x2="740" y2="265"/></g>
+            <g class="chart-axis"><text x="4" y="39">€46,000</text><text x="4" y="99">€44,000</text><text x="4" y="159">€42,000</text><text x="4" y="219">€40,000</text><text x="4" y="269">€38,000</text><text x="56" y="292">1 May</text><text x="235" y="292">8 May</text><text x="405" y="292">15 May</text><text x="574" y="292">22 May</text><text x="704" y="292">31 May</text></g>
+            <path class="chart-area" data-chart-area d="M55 256 L80 232 L105 206 L130 184 L155 169 L180 155 L205 148 L230 156 L255 143 L280 162 L305 171 L330 166 L355 159 L380 166 L405 169 L430 134 L455 105 L480 91 L505 90 L530 88 L555 69 L580 104 L605 91 L630 87 L655 76 L680 49 L705 64 L730 63 L740 47 L740 265 L55 265 Z"/>
+            <path class="chart-line" data-chart-line d="M55 256 L80 232 L105 206 L130 184 L155 169 L180 155 L205 148 L230 156 L255 143 L280 162 L305 171 L330 166 L355 159 L380 166 L405 169 L430 134 L455 105 L480 91 L505 90 L530 88 L555 69 L580 104 L605 91 L630 87 L655 76 L680 49 L705 64 L730 63 L740 47"/>
+            <g><circle class="chart-point" cx="155" cy="169" r="4"/><circle class="chart-point chart-point--negative" cx="305" cy="171" r="4"/><circle class="chart-point" cx="505" cy="90" r="4"/><circle class="chart-point chart-point--negative" cx="630" cy="87" r="4"/><circle class="chart-point" cx="740" cy="47" r="6"/></g>
+            <g class="annotation"><line x1="155" y1="169" x2="155" y2="118"/><rect x="116" y="69" width="78" height="50"/><text x="125" y="84">5 May</text><text x="125" y="99">Salary paid</text><text class="annotation-value" x="125" y="113">+€2,950</text></g>
+            <g class="annotation"><line x1="305" y1="171" x2="305" y2="126"/><rect x="265" y="77" width="82" height="50"/><text x="274" y="92">12 May</text><text x="274" y="107">Higher utilities</text><text class="annotation-value annotation-value--negative" x="274" y="121">−€120.45</text></g>
+            <g class="annotation"><line x1="505" y1="90" x2="505" y2="66"/><rect x="469" y="17" width="76" height="50"/><text x="478" y="32">20 May</text><text x="478" y="47">Market gain</text><text class="annotation-value" x="478" y="61">+€780.32</text></g>
+            <g class="annotation"><line x1="630" y1="87" x2="630" y2="65"/><rect x="594" y="16" width="72" height="50"/><text x="603" y="31">27 May</text><text x="603" y="46">FX impact</text><text class="annotation-value annotation-value--negative" x="603" y="60">−€369.87</text></g>
+          </svg></div>
+        </section>
+
+        <section class="panel panel--secondary trends-panel" id="trends" aria-labelledby="trends-title"><h2 class="panel-title" id="trends-title">Current trends</h2><div class="trend-list">
+          <a class="trend-row interactive-surface" href="#transactions" aria-label="Inspect salary paid trend"><span class="trend-direction" aria-hidden="true">↑</span><span>Salary paid</span><strong class="positive">+€2,950.00</strong><span class="button button--secondary button--compact inspect-link" aria-hidden="true">Inspect</span></a>
+          <a class="trend-row interactive-surface" href="#transactions" aria-label="Inspect higher utilities trend"><span class="trend-direction trend-direction--down" aria-hidden="true">↓</span><span>Higher utilities</span><strong class="negative">−€120.45</strong><span class="button button--secondary button--compact inspect-link" aria-hidden="true">Inspect</span></a>
+          <a class="trend-row interactive-surface" href="#investments" aria-label="Inspect market gain trend"><span class="trend-direction" aria-hidden="true">↑</span><span>Market gain</span><strong class="positive">+€780.32</strong><span class="button button--secondary button--compact inspect-link" aria-hidden="true">Inspect</span></a>
+        </div><a class="button button--secondary button--compact view-link" href="#trends">View all drivers <span aria-hidden="true">›</span></a></section>
+
+        <section class="panel panel--primary recent-panel" id="transactions" aria-labelledby="recent-title"><h2 class="panel-title" id="recent-title">Recent transactions</h2><div class="data-region"><table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th class="amount-cell">Amount</th><th>Currency</th><th><span class="visually-hidden">Open</span></th></tr></thead><tbody data-paginated-list>
+          <tr class="interactive-row" data-page="1"><td>31 May 2025</td><td><a class="row-link" href="#transaction-salary">ACME Corp — Salary</a></td><td>Checking (EUR)</td><td class="amount-cell positive">+2,950.00</td><td class="currency-cell">EUR</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="1"><td>30 May 2025</td><td><a class="row-link" href="#transaction-electricity">Electricity — May</a></td><td>Utilities (EUR)</td><td class="amount-cell negative">−75.20</td><td class="currency-cell">EUR</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="1"><td>30 May 2025</td><td><a class="row-link" href="#transaction-gas">Gas — May</a></td><td>Utilities (EUR)</td><td class="amount-cell negative">−45.25</td><td class="currency-cell">EUR</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="1"><td>29 May 2025</td><td><a class="row-link" href="#transaction-investment">Vanguard FTSE All-World</a></td><td>Investments (USD)</td><td class="amount-cell positive">+780.32</td><td class="currency-cell">USD</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="1"><td>28 May 2025</td><td><a class="row-link" href="#transaction-amazon">Amazon</a></td><td>Credit Card (USD)</td><td class="amount-cell negative">−63.19</td><td class="currency-cell">USD</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="2" hidden lang="uk"><td>27 May 2025</td><td><a class="row-link" href="#transaction-reserve">Переказ до сімейного резервного фонду</a></td><td>Спільний рахунок (UAH)</td><td class="amount-cell negative">−3,250.00</td><td class="currency-cell">UAH</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="2" hidden><td>26 May 2025</td><td><a class="row-link" href="#transaction-transfer">Savings transfer</a></td><td>Savings (EUR)</td><td class="amount-cell positive">+500.00</td><td class="currency-cell">EUR</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="2" hidden><td>25 May 2025</td><td><a class="row-link" href="#transaction-train">Ukrzaliznytsia</a></td><td>Checking (EUR)</td><td class="amount-cell negative">−37.40</td><td class="currency-cell">EUR</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="2" hidden><td>24 May 2025</td><td><a class="row-link" href="#transaction-dividend">Vanguard dividend</a></td><td>Investments (USD)</td><td class="amount-cell positive">+42.18</td><td class="currency-cell">USD</td><td>›</td></tr>
+          <tr class="interactive-row" data-page="2" hidden><td>23 May 2025</td><td><a class="row-link" href="#transaction-coffee">Coffee shop</a></td><td>Credit Card (USD)</td><td class="amount-cell negative">−6.80</td><td class="currency-cell">USD</td><td>›</td></tr>
+        </tbody></table></div><div class="list-footer"><a class="button button--secondary button--compact view-link" href="#transactions">Open ledger <span aria-hidden="true">›</span></a><div class="pager" aria-label="Recent transactions pages"><span class="list-range" data-page-range aria-live="polite">1–5 of 10</span><button class="button button--secondary button--compact button--icon" type="button" data-page-direction="prev" disabled aria-label="Previous transactions page">←</button><button class="button button--secondary button--compact button--icon" type="button" data-page-direction="next" aria-label="Next transactions page">→</button></div></div></section>
+
+        <div class="side-stack">
+          <section class="panel panel--secondary compact-panel" id="goals" aria-labelledby="goal-title"><h2 class="panel-title" id="goal-title">Current goal</h2><p class="goal-copy">Family summer trip</p><div class="goal-value"><span>€1,350 saved of €3,000</span><span>45%</span></div><div class="goal-progress" role="progressbar" aria-label="Family summer trip savings progress" aria-valuenow="45" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="goal-meta"><span>Target date</span><span>31 Jul 2025</span></div><a class="button button--secondary button--compact view-link" href="#goal-summer-trip">View goal <span aria-hidden="true">›</span></a></section>
+          <section class="panel panel--secondary compact-panel" id="accounts" aria-labelledby="accounts-title"><h2 class="panel-title" id="accounts-title">Accounts at a glance <span class="num">(EUR)</span></h2><div class="account-links" data-account-list>
+            <a class="account-link interactive-surface" data-account-page="1" href="#account-checking"><span>Checking (EUR)</span><strong>€8,742.10</strong><span>›</span></a><a class="account-link interactive-surface" data-account-page="1" href="#account-savings"><span>Savings (EUR)</span><strong>€7,046.10</strong><span>›</span></a><a class="account-link interactive-surface" data-account-page="1" href="#account-investments"><span>Investments (USD)</span><strong>€14,856.27</strong><span>›</span></a><a class="account-link interactive-surface" data-account-page="1" href="#account-card"><span>Credit Card (USD)</span><strong>−€1,864.23</strong><span>›</span></a><a class="account-link interactive-surface" data-account-page="1" href="#account-assets"><span>Other Assets (CAD)</span><strong>€1,800.00</strong><span>›</span></a><a class="account-link interactive-surface" data-account-page="2" href="#account-cash" hidden><span>Household cash (EUR)</span><strong>€620.00</strong><span>›</span></a><a class="account-link interactive-surface" data-account-page="2" href="#account-pension" hidden><span>Pension (GBP)</span><strong>€9,184.00</strong><span>›</span></a><a class="account-link interactive-surface" data-account-page="2" href="#account-emergency" hidden><span>Emergency fund (EUR)</span><strong>€2,196.00</strong><span>›</span></a>
+          </div><div class="list-footer"><span class="list-range" data-account-range aria-live="polite">1–5 of 8 accounts</span><div class="pager" aria-label="Account pages"><button class="button button--secondary button--compact button--icon" type="button" data-account-direction="prev" disabled aria-label="Previous accounts page">←</button><button class="button button--secondary button--compact button--icon" type="button" data-account-direction="next" aria-label="Next accounts page">→</button></div></div></section>
+          <a class="panel panel--utility compact-panel decision-link interactive-surface" href="#affordability" data-open-affordability><span><strong>Can I afford this?</strong><small>Check a one-off purchase against your current position.</small></span><span aria-hidden="true">›</span></a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="shortcut-rail" aria-label="Keyboard shortcut hints"><div class="shortcut-list"><span><kbd>N</kbd>New transaction</span><span><kbd>/</kbd>Search</span><span><kbd>G</kbd><kbd>A</kbd>Accounts</span><span><kbd>G</kbd><kbd>T</kbd>Trends</span><span><kbd>?</kbd>Shortcuts</span></div></footer>
+    <nav class="mobile-nav" aria-label="Mobile navigation"><a href="#overview" aria-current="page">Overview</a><a href="#accounts">Accounts</a><button class="mobile-new" type="button" data-open-transaction>+ Transaction</button><a href="#transactions">Ledger</a></nav>
+  </div>
+
+  <dialog id="shortcut-dialog" aria-labelledby="shortcut-title"><div class="dialog-header"><h2 id="shortcut-title">Keyboard shortcuts</h2><button class="button button--ghost button--compact dialog-close" type="button" data-close-dialog>Close</button></div><div class="dialog-body"><dl class="shortcut-help"><div><dt><kbd>N</kbd></dt><dd>New transaction</dd></div><div><dt><kbd>/</kbd></dt><dd>Search Fin</dd></div><div><dt><kbd>G</kbd> <kbd>A</kbd></dt><dd>Go to accounts</dd></div><div><dt><kbd>G</kbd> <kbd>T</kbd></dt><dd>Go to trends</dd></div><div><dt><kbd>?</kbd></dt><dd>Show shortcuts</dd></div></dl></div></dialog>
+  <dialog id="reporting-dialog" aria-labelledby="reporting-title"><div class="dialog-header"><h2 id="reporting-title">Reporting context</h2><button class="button button--ghost button--compact dialog-close" type="button" data-close-dialog>Close</button></div><div class="dialog-body"><form class="dialog-form reporting-form"><label class="control-label"><span>Currency</span><select aria-label="Mobile reporting currency"><option>EUR</option><option>USD</option><option>UAH</option></select></label><label class="control-label"><span>Period</span><select aria-label="Mobile reporting period"><option>This month</option><option>Last month</option><option>Year to date</option><option lang="uk">Від початку року</option></select></label><span class="date-range">1 May – 31 May 2025</span><div class="dialog-actions"><button class="button button--primary" type="submit">Apply context</button></div></form></div></dialog>
+  <dialog id="transaction-dialog" aria-labelledby="transaction-title"><div class="dialog-header"><h2 id="transaction-title">New transaction</h2><button class="button button--ghost button--compact dialog-close" type="button" data-close-dialog>Close</button></div><div class="dialog-body"><form class="dialog-form"><label class="field">Description<input name="description" autocomplete="off" placeholder="Groceries"></label><label class="field">Amount<input name="amount" inputmode="decimal" placeholder="0.00"></label><label class="check-field"><input type="checkbox" name="recurring"><span>Repeat this transaction monthly</span></label><div class="dialog-actions"><button class="button button--secondary" type="button" data-close-dialog>Keep browsing</button><button class="button button--primary" type="submit">Save transaction</button></div></form></div></dialog>
+  <dialog id="search-dialog" aria-labelledby="search-title"><div class="dialog-header"><h2 id="search-title">Search Fin</h2><button class="button button--ghost button--compact dialog-close" type="button" data-close-dialog>Close</button></div><div class="dialog-body"><label class="field">Search accounts, transactions, and reports<input name="search" type="search" autocomplete="off" placeholder="Start typing…"></label></div></dialog>
+  <dialog id="affordability-dialog" aria-labelledby="affordability-title"><div class="dialog-header"><h2 id="affordability-title">Can I afford this?</h2><button class="button button--ghost button--compact dialog-close" type="button" data-close-dialog>Close</button></div><div class="dialog-body"><form class="dialog-form"><label class="field">What are you considering?<input name="purchase" autocomplete="off" placeholder="New laptop"></label><label class="field">Estimated cost<input name="cost" inputmode="decimal" placeholder="1,499.00"></label><div class="dialog-actions"><button class="button button--primary" type="submit">Check affordability</button></div></form></div></dialog>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const profileTrigger = document.querySelector('[data-profile-trigger]');
+      const profileMenu = document.querySelector('#profile-menu');
+      const shortcutDialog = document.querySelector('#shortcut-dialog');
+      const reportingDialog = document.querySelector('#reporting-dialog');
+      const transactionDialog = document.querySelector('#transaction-dialog');
+      const searchDialog = document.querySelector('#search-dialog');
+      const affordabilityDialog = document.querySelector('#affordability-dialog');
+      const darkMode = matchMedia('(prefers-color-scheme: dark)');
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
+      let pendingGo = false;
+      let goTimer;
+
+      function applyTheme(choice) {
+        root.dataset.themeChoice = choice;
+        root.dataset.theme = choice === 'system' ? (darkMode.matches ? 'dark' : 'light') : choice;
+        themeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.themeChoice === choice)));
+      }
+
+      function setProfile(open) {
+        profileMenu.hidden = !open;
+        profileTrigger.setAttribute('aria-expanded', String(open));
+      }
+
+      function openDialog(dialog, focusSelector) {
+        setProfile(false);
+        dialog.showModal();
+        if (focusSelector) requestAnimationFrame(() => dialog.querySelector(focusSelector)?.focus());
+      }
+
+      const requestedTheme = new URLSearchParams(location.search).get('theme');
+      applyTheme(requestedTheme || localStorage.getItem('fin-poc-theme') || 'light');
+      themeButtons.forEach(button => button.addEventListener('click', () => { localStorage.setItem('fin-poc-theme', button.dataset.themeChoice); applyTheme(button.dataset.themeChoice); }));
+      darkMode.addEventListener('change', () => { if (root.dataset.themeChoice === 'system') applyTheme('system'); });
+      profileTrigger.addEventListener('click', () => setProfile(profileMenu.hidden));
+      document.addEventListener('click', event => { if (!profileMenu.hidden && !event.target.closest('.profile-wrap')) setProfile(false); });
+      document.querySelectorAll('[data-open-shortcuts]').forEach(button => button.addEventListener('click', () => openDialog(shortcutDialog)));
+      document.querySelectorAll('[data-open-reporting]').forEach(button => button.addEventListener('click', () => openDialog(reportingDialog, 'select')));
+      document.querySelectorAll('[data-open-transaction]').forEach(button => button.addEventListener('click', () => openDialog(transactionDialog, 'input')));
+      document.querySelector('[data-open-affordability]').addEventListener('click', event => { event.preventDefault(); openDialog(affordabilityDialog, 'input'); });
+      document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+      document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); }));
+      document.querySelectorAll('form').forEach(form => form.addEventListener('submit', event => { event.preventDefault(); form.closest('dialog').close(); }));
+      document.querySelectorAll('.interactive-row').forEach(row => row.addEventListener('click', event => {
+        if (event.target instanceof Element && event.target.closest('a')) return;
+        row.querySelector('.row-link')?.click();
+      }));
+
+      let transactionPage = 1;
+      const transactionRows = [...document.querySelectorAll('[data-paginated-list] [data-page]')];
+      const pageRange = document.querySelector('[data-page-range]');
+      const pageButtons = [...document.querySelectorAll('[data-page-direction]')];
+      function renderTransactionPage() {
+        transactionRows.forEach(row => { row.hidden = Number(row.dataset.page) !== transactionPage; });
+        pageRange.textContent = transactionPage === 1 ? '1–5 of 10' : '6–10 of 10';
+        pageButtons.forEach(button => { button.disabled = button.dataset.pageDirection === 'prev' ? transactionPage === 1 : transactionPage === 2; });
+      }
+      pageButtons.forEach(button => button.addEventListener('click', () => {
+        transactionPage = button.dataset.pageDirection === 'next' ? 2 : 1;
+        renderTransactionPage();
+      }));
+
+      let accountPage = 1;
+      const accountRows = [...document.querySelectorAll('[data-account-page]')];
+      const accountRange = document.querySelector('[data-account-range]');
+      const accountButtons = [...document.querySelectorAll('[data-account-direction]')];
+      function renderAccountPage() {
+        accountRows.forEach(row => { row.hidden = Number(row.dataset.accountPage) !== accountPage; });
+        accountRange.textContent = accountPage === 1 ? '1–5 of 8 accounts' : '6–8 of 8 accounts';
+        accountButtons.forEach(button => { button.disabled = button.dataset.accountDirection === 'prev' ? accountPage === 1 : accountPage === 2; });
+      }
+      accountButtons.forEach(button => button.addEventListener('click', () => {
+        accountPage = button.dataset.accountDirection === 'next' ? 2 : 1;
+        renderAccountPage();
+      }));
+
+      const chartPaths = {
+        '1m': ['M55 256 L80 232 L105 206 L130 184 L155 169 L180 155 L205 148 L230 156 L255 143 L280 162 L305 171 L330 166 L355 159 L380 166 L405 169 L430 134 L455 105 L480 91 L505 90 L530 88 L555 69 L580 104 L605 91 L630 87 L655 76 L680 49 L705 64 L730 63 L740 47', 'Financial position during May 2025'],
+        '3m': ['M55 242 L80 229 L105 234 L130 215 L155 219 L180 198 L205 204 L230 182 L255 190 L280 173 L305 179 L330 152 L355 165 L380 144 L405 150 L430 132 L455 140 L480 111 L505 119 L530 102 L555 113 L580 91 L605 97 L630 78 L655 86 L680 67 L705 72 L730 51 L740 47', 'Financial position over three months'],
+        '6m': ['M55 245 L80 251 L105 232 L130 237 L155 213 L180 220 L205 199 L230 208 L255 182 L280 191 L305 174 L330 184 L355 160 L380 171 L405 145 L430 154 L455 132 L480 141 L505 115 L530 124 L555 103 L580 112 L605 88 L630 96 L655 72 L680 81 L705 61 L730 68 L740 47', 'Financial position over six months'],
+        'ytd': ['M55 254 L80 244 L105 231 L130 220 L155 210 L180 197 L205 188 L230 176 L255 168 L280 157 L305 148 L330 137 L355 143 L380 131 L405 119 L430 126 L455 111 L480 101 L505 109 L530 91 L555 83 L580 92 L605 76 L630 69 L655 77 L680 61 L705 54 L730 58 L740 47', 'Financial position year to date'],
+        '1y': ['M55 260 L80 249 L105 237 L130 243 L155 222 L180 229 L205 207 L230 216 L255 193 L280 201 L305 180 L330 188 L355 169 L380 176 L405 154 L430 162 L455 139 L480 147 L505 124 L530 131 L555 108 L580 116 L605 94 L630 101 L655 78 L680 86 L705 64 L730 70 L740 47', 'Financial position over one year']
+      };
+      document.querySelectorAll('[data-chart-period]').forEach(button => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-chart-period]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+        const [line, label] = chartPaths[button.dataset.chartPeriod];
+        document.querySelector('[data-chart-line]').setAttribute('d', line);
+        document.querySelector('[data-chart-area]').setAttribute('d', `${line} L740 265 L55 265 Z`);
+        document.querySelector('#chart-svg-title').textContent = label;
+      }));
+
+      document.addEventListener('keydown', event => {
+        const editing = event.target instanceof Element && (event.target.matches('input, select, textarea') || event.target.isContentEditable);
+        if (event.key === 'Escape' && !profileMenu.hidden) { setProfile(false); profileTrigger.focus(); return; }
+        if (editing || event.metaKey || event.ctrlKey || event.altKey) return;
+        const key = event.key.toLowerCase();
+        if (event.key === '?') { event.preventDefault(); if (!shortcutDialog.open) openDialog(shortcutDialog); return; }
+        if (key === 'n') { event.preventDefault(); openDialog(transactionDialog, 'input'); return; }
+        if (key === '/') { event.preventDefault(); openDialog(searchDialog, 'input'); return; }
+        if (key === 'g') { pendingGo = true; clearTimeout(goTimer); goTimer = setTimeout(() => { pendingGo = false; }, 1200); return; }
+        if (!pendingGo) return;
+        const targets = { a: '#accounts', t: '#trends' };
+        pendingGo = false;
+        clearTimeout(goTimer);
+        if (targets[key]) { event.preventDefault(); document.querySelector(targets[key])?.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' }); }
+      });
+    })();
+  </script>
+</body>
+</html>

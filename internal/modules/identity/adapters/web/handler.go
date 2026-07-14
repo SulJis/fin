@@ -36,8 +36,10 @@ type Handler struct {
 }
 
 type formData struct {
-	Email string
-	Error string
+	Email         string
+	Error         string
+	EmailError    string
+	PasswordError string
 }
 
 func NewHandler(commands Commands, queries Queries, ttl time.Duration, secure bool) *Handler {
@@ -140,15 +142,18 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		r.Context(), email, r.FormValue("password"), r.UserAgent(), clientIP(r),
 	)
 	if err != nil {
-		message := "Enter a valid email and a password of at least 12 characters."
-		if errors.Is(err, identity.ErrEmailExists) {
-			message = "An account with that email already exists."
-		} else if !errors.Is(err, identity.ErrInvalidEmail) &&
-			!errors.Is(err, identity.ErrInvalidPassword) {
+		data := formData{Email: email}
+		switch {
+		case errors.Is(err, identity.ErrEmailExists):
+			data.EmailError = "An account with that email already exists."
+		case errors.Is(err, identity.ErrInvalidEmail):
+			data.EmailError = "Enter a valid email address."
+		case errors.Is(err, identity.ErrInvalidPassword):
+			data.PasswordError = "Use 8 to 72 characters."
+		default:
 			h.writeError(w, r)
 			return
 		}
-		data := formData{Email: email, Error: message}
 		h.render(w, r, http.StatusUnprocessableEntity, registerPage(data), registerForm(data))
 		return
 	}
@@ -227,4 +232,18 @@ func clientIP(r *http.Request) string {
 		return host
 	}
 	return r.RemoteAddr
+}
+
+func validationState(message string) string {
+	if message != "" {
+		return "true"
+	}
+	return "false"
+}
+
+func errorReference(id, message string) string {
+	if message != "" {
+		return id
+	}
+	return ""
 }

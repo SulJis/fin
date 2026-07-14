@@ -28,6 +28,7 @@ type Commands interface {
 	Delete(context.Context, uuid.UUID, uuid.UUID) error
 }
 type Queries interface {
+	Get(context.Context, uuid.UUID, uuid.UUID) (transactions.View, error)
 	List(context.Context, uuid.UUID, transactions.Filter, pagination.Page) (pagination.Result[transactions.View], error)
 }
 type AccountQueries interface {
@@ -36,29 +37,40 @@ type AccountQueries interface {
 type CategoryQueries interface {
 	List(context.Context, uuid.UUID, pagination.Page) (pagination.Result[categories.Category], error)
 }
+
 type Handler struct {
 	commands   Commands
 	queries    Queries
 	accounts   AccountQueries
 	categories CategoryQueries
 }
-type (
-	formData struct{ AccountID, CategoryID, Type, Amount, OccurredAt, Description string }
-	pageData struct {
-		Transactions                                                    []transactions.View
-		Accounts                                                        []accounts.AccountView
-		Categories                                                      []categories.Category
-		Form                                                            formData
-		Error                                                           string
-		FilterAccount, FilterCategory, FilterType, FilterFrom, FilterTo string
-		Page                                                            int
-		PreviousURL, NextURL                                            string
-	}
-	queryResult[T any] struct {
-		value T
-		err   error
-	}
-)
+
+type pageData struct {
+	Transactions                                                    []transactions.View
+	Accounts                                                        []accounts.AccountView
+	Categories                                                      []categories.Category
+	FilterAccount, FilterCategory, FilterType, FilterFrom, FilterTo string
+	Page                                                            int
+	PreviousURL, NextURL                                            string
+}
+
+type transactionFormData struct {
+	Title, Intro, Action, SubmitLabel                                         string
+	AccountID, CategoryID, Type, Amount, OccurredAt, OccurredUTC, Description string
+	TimezoneOffset, Error                                                     string
+	ActiveAccounts                                                            []accounts.AccountView
+	Categories                                                                []categories.Category
+	Edit, PreserveLocal                                                       bool
+}
+
+type referenceData struct {
+	Accounts, ActiveAccounts []accounts.AccountView
+	Categories               []categories.Category
+}
+type queryResult[T any] struct {
+	value T
+	err   error
+}
 
 func NewHandler(commands Commands, queries Queries, accountQueries AccountQueries, categoryQueries CategoryQueries) *Handler {
 	return &Handler{commands: commands, queries: queries, accounts: accountQueries, categories: categoryQueries}
@@ -66,13 +78,56 @@ func NewHandler(commands Commands, queries Queries, accountQueries AccountQuerie
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /transactions", h.list)
+	mux.HandleFunc("GET /transactions/new", h.newForm)
 	mux.HandleFunc("POST /transactions", h.create)
+	mux.HandleFunc("GET /transactions/{uuid}/edit", h.editForm)
 	mux.HandleFunc("POST /transactions/{uuid}/update", h.update)
 	mux.HandleFunc("POST /transactions/{uuid}/delete", h.delete)
 }
 
-func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	h.show(w, r, formData{OccurredAt: time.Now().Format("2006-01-02T15:04")}, "", 200)
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) { h.showList(w, r, http.StatusOK) }
+
+func (h *Handler) newForm(w http.ResponseWriter, r *http.Request) {
+	userID, ok := principal(r)
+	if !ok {
+		h.status(w, r, http.StatusUnauthorized, "Authentication required.")
+		return
+	}
+	references, err := h.references(r.Context(), userID)
+	if err != nil {
+		h.status(w, r, 500, "An unexpected error occurred.")
+		return
+	}
+	form := newTransactionForm(references, time.Now().UTC())
+	h.renderForm(w, r, http.StatusOK, form, false)
+}
+
+func (h *Handler) editForm(w http.ResponseWriter, r *http.Request) {
+	userID, id, ok := ids(r)
+	if !ok {
+		h.status(w, r, 404, "Transaction not found.")
+		return
+	}
+	itemResult := make(chan queryResult[transactions.View], 1)
+	referenceResult := make(chan queryResult[referenceData], 1)
+	go func() {
+		value, err := h.queries.Get(r.Context(), userID, id)
+		itemResult <- queryResult[transactions.View]{value, err}
+	}()
+	go func() {
+		value, err := h.references(r.Context(), userID)
+		referenceResult <- queryResult[referenceData]{value, err}
+	}()
+	item, refs := <-itemResult, <-referenceResult
+	if errors.Is(item.err, transactions.ErrNotFound) {
+		h.status(w, r, 404, "Transaction not found.")
+		return
+	}
+	if item.err != nil || refs.err != nil {
+		h.status(w, r, 500, "An unexpected error occurred.")
+		return
+	}
+	h.renderForm(w, r, http.StatusOK, editTransactionForm(item.value, refs.value), false)
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -81,13 +136,13 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		h.status(w, r, 401, "Authentication required.")
 		return
 	}
-	form := readForm(r)
+	form := readForm(r, false)
 	input, err := parseInput(form)
 	if err == nil {
 		_, err = h.commands.Create(r.Context(), userID, input)
 	}
 	if err != nil {
-		h.failure(w, r, form, err)
+		h.formFailure(w, r, userID, form, err)
 		return
 	}
 	h.success(w, r)
@@ -99,13 +154,14 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		h.status(w, r, 404, "Transaction not found.")
 		return
 	}
-	form := readForm(r)
+	form := readForm(r, true)
+	form.Action = "/transactions/" + id.String() + "/update"
 	input, err := parseInput(form)
 	if err == nil {
 		err = h.commands.Update(r.Context(), userID, id, input)
 	}
 	if err != nil {
-		h.failure(w, r, formData{OccurredAt: time.Now().Format("2006-01-02T15:04")}, err)
+		h.formFailure(w, r, userID, form, err)
 		return
 	}
 	h.success(w, r)
@@ -118,13 +174,17 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.commands.Delete(r.Context(), userID, id); err != nil {
-		h.failure(w, r, formData{}, err)
+		if errors.Is(err, transactions.ErrNotFound) {
+			h.status(w, r, 404, "Transaction not found.")
+			return
+		}
+		h.status(w, r, 500, "An unexpected error occurred.")
 		return
 	}
 	h.success(w, r)
 }
 
-func (h *Handler) show(w http.ResponseWriter, r *http.Request, form formData, message string, status int) {
+func (h *Handler) showList(w http.ResponseWriter, r *http.Request, status int) {
 	userID, ok := principal(r)
 	if !ok {
 		h.status(w, r, 401, "Authentication required.")
@@ -138,28 +198,23 @@ func (h *Handler) show(w http.ResponseWriter, r *http.Request, form formData, me
 	number, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	page := pagination.New(number, pageSize)
 	transactionsResult := make(chan queryResult[pagination.Result[transactions.View]], 1)
-	accountsResult := make(chan queryResult[pagination.Result[accounts.AccountView]], 1)
-	categoriesResult := make(chan queryResult[pagination.Result[categories.Category]], 1)
+	referenceResult := make(chan queryResult[referenceData], 1)
 	go func() {
 		value, queryErr := h.queries.List(r.Context(), userID, filter, page)
 		transactionsResult <- queryResult[pagination.Result[transactions.View]]{value, queryErr}
 	}()
 	go func() {
-		value, queryErr := h.accounts.List(r.Context(), pagination.New(1, pagination.MaxPageSize))
-		accountsResult <- queryResult[pagination.Result[accounts.AccountView]]{value, queryErr}
+		value, queryErr := h.references(r.Context(), userID)
+		referenceResult <- queryResult[referenceData]{value, queryErr}
 	}()
-	go func() {
-		value, queryErr := h.categories.List(r.Context(), userID, pagination.New(1, pagination.MaxPageSize))
-		categoriesResult <- queryResult[pagination.Result[categories.Category]]{value, queryErr}
-	}()
-	transactionQuery, accountQuery, categoryQuery := <-transactionsResult, <-accountsResult, <-categoriesResult
-	if transactionQuery.err != nil || accountQuery.err != nil || categoryQuery.err != nil {
+	transactionQuery, references := <-transactionsResult, <-referenceResult
+	if transactionQuery.err != nil || references.err != nil {
 		h.status(w, r, 500, "An unexpected error occurred.")
 		return
 	}
-	list, accountList, categoryList := transactionQuery.value, accountQuery.value, categoryQuery.value
+	list := transactionQuery.value
 	data := pageData{
-		Transactions: list.Items, Accounts: accountList.Items, Categories: categoryList.Items, Form: form, Error: message,
+		Transactions: list.Items, Accounts: references.value.Accounts, Categories: references.value.Categories,
 		FilterAccount: r.URL.Query().Get("account_id"), FilterCategory: r.URL.Query().Get("category_id"), FilterType: r.URL.Query().Get("type"), FilterFrom: r.URL.Query().Get("occurred_from"), FilterTo: r.URL.Query().Get("occurred_to"), Page: page.Number,
 	}
 	if page.Number > 1 {
@@ -169,37 +224,115 @@ func (h *Handler) show(w http.ResponseWriter, r *http.Request, form formData, me
 		data.NextURL = pageURL(r.URL.Query(), page.Number+1)
 	}
 	component := templ.Component(transactionsPage(data))
-	if r.Header.Get("HX-Request") == "true" {
+	if isHTMX(r) {
 		component = transactionsContent(data)
 	}
 	render(w, r, status, component)
 }
 
-func (h *Handler) failure(w http.ResponseWriter, r *http.Request, form formData, err error) {
+func (h *Handler) references(ctx context.Context, userID uuid.UUID) (referenceData, error) {
+	accountsResult := make(chan queryResult[pagination.Result[accounts.AccountView]], 1)
+	categoriesResult := make(chan queryResult[pagination.Result[categories.Category]], 1)
+	go func() {
+		value, err := h.accounts.List(ctx, pagination.New(1, pagination.MaxPageSize))
+		accountsResult <- queryResult[pagination.Result[accounts.AccountView]]{value, err}
+	}()
+	go func() {
+		value, err := h.categories.List(ctx, userID, pagination.New(1, pagination.MaxPageSize))
+		categoriesResult <- queryResult[pagination.Result[categories.Category]]{value, err}
+	}()
+	accountList, categoryList := <-accountsResult, <-categoriesResult
+	if accountList.err != nil {
+		return referenceData{}, accountList.err
+	}
+	if categoryList.err != nil {
+		return referenceData{}, categoryList.err
+	}
+	data := referenceData{Accounts: accountList.value.Items, Categories: categoryList.value.Items}
+	for _, account := range data.Accounts {
+		if !account.Archived {
+			data.ActiveAccounts = append(data.ActiveAccounts, account)
+		}
+	}
+	return data, nil
+}
+
+func (h *Handler) formFailure(w http.ResponseWriter, r *http.Request, userID uuid.UUID, form transactionFormData, err error) {
 	if errors.Is(err, transactions.ErrNotFound) {
 		h.status(w, r, 404, "Transaction not found.")
 		return
 	}
-	if !errors.Is(err, transactions.ErrInvalidInput) && !errors.Is(err, transactions.ErrInvalidType) && !errors.Is(err, transactions.ErrCategoryType) && !errors.Is(err, transactions.ErrAccountNotFound) && !errors.Is(err, transactions.ErrCategoryNotFound) && !errors.Is(err, money.ErrInvalidAmount) {
+	if !isTransactionValidationError(err) {
 		h.status(w, r, 500, "An unexpected error occurred.")
 		return
 	}
-	h.show(w, r, form, err.Error(), 422)
+	references, referenceErr := h.references(r.Context(), userID)
+	if referenceErr != nil {
+		h.status(w, r, 500, "An unexpected error occurred.")
+		return
+	}
+	form.ActiveAccounts, form.Categories = entryAccounts(references, form.AccountID), references.Categories
+	form.Error, form.PreserveLocal = transactionValidationMessage(err), true
+	h.renderForm(w, r, http.StatusUnprocessableEntity, form, true)
+}
+
+func (h *Handler) renderForm(w http.ResponseWriter, r *http.Request, status int, form transactionFormData, retarget bool) {
+	component := templ.Component(transactionFormPage(form))
+	if isHTMX(r) {
+		component = transactionForm(form)
+		if retarget {
+			w.Header().Set("HX-Retarget", "#form-drawer-content")
+			w.Header().Set("HX-Reswap", "innerHTML")
+		}
+	}
+	render(w, r, status, component)
 }
 
 func (h *Handler) success(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("HX-Request") != "true" {
+	if !isHTMX(r) {
 		http.Redirect(w, r, "/transactions", http.StatusSeeOther)
 		return
 	}
-	h.show(w, r, formData{OccurredAt: time.Now().Format("2006-01-02T15:04")}, "", 200)
+	h.showList(w, r, http.StatusOK)
 }
 
-func readForm(r *http.Request) formData {
-	return formData{AccountID: r.FormValue("account_id"), CategoryID: r.FormValue("category_id"), Type: r.FormValue("type"), Amount: r.FormValue("amount"), OccurredAt: r.FormValue("occurred_at"), Description: r.FormValue("description")}
+func newTransactionForm(refs referenceData, now time.Time) transactionFormData {
+	data := transactionFormData{Title: "Add transaction", Intro: "Record one movement with the minimum detail needed to recognize it later.", Action: "/transactions", SubmitLabel: "Add transaction", Type: "expense", OccurredAt: now.Format("2006-01-02T15:04"), OccurredUTC: now.Format(time.RFC3339), ActiveAccounts: refs.ActiveAccounts, Categories: refs.Categories}
+	if len(refs.ActiveAccounts) == 1 {
+		data.AccountID = refs.ActiveAccounts[0].UUID.String()
+	}
+	return data
 }
 
-func parseInput(form formData) (transactions.Input, error) {
+func editTransactionForm(item transactions.View, refs referenceData) transactionFormData {
+	accountID := item.AccountID.String()
+	return transactionFormData{Title: "Edit transaction", Intro: "Correct the recorded movement while keeping its account currency visible.", Action: "/transactions/" + item.ID.String() + "/update", SubmitLabel: "Save transaction", AccountID: accountID, CategoryID: item.CategoryID.String(), Type: string(item.Type), Amount: amount(item.AmountCents), OccurredAt: item.OccurredAt.UTC().Format("2006-01-02T15:04"), OccurredUTC: item.OccurredAt.UTC().Format(time.RFC3339), Description: item.Description, ActiveAccounts: entryAccounts(refs, accountID), Categories: refs.Categories, Edit: true}
+}
+
+func entryAccounts(refs referenceData, selected string) []accounts.AccountView {
+	result := append([]accounts.AccountView(nil), refs.ActiveAccounts...)
+	for _, account := range result {
+		if account.UUID.String() == selected {
+			return result
+		}
+	}
+	for _, account := range refs.Accounts {
+		if account.UUID.String() == selected {
+			return append(result, account)
+		}
+	}
+	return result
+}
+
+func readForm(r *http.Request, edit bool) transactionFormData {
+	title, intro, action, submit := "Add transaction", "Record one movement with the minimum detail needed to recognize it later.", "/transactions", "Add transaction"
+	if edit {
+		title, intro, submit = "Edit transaction", "Correct the recorded movement while keeping its account currency visible.", "Save transaction"
+	}
+	return transactionFormData{Title: title, Intro: intro, Action: action, SubmitLabel: submit, AccountID: r.FormValue("account_id"), CategoryID: r.FormValue("category_id"), Type: r.FormValue("type"), Amount: r.FormValue("amount"), OccurredAt: r.FormValue("occurred_at"), Description: r.FormValue("description"), TimezoneOffset: r.FormValue("timezone_offset_minutes"), Edit: edit, PreserveLocal: true}
+}
+
+func parseInput(form transactionFormData) (transactions.Input, error) {
 	accountID, err := uuid.Parse(form.AccountID)
 	if err != nil {
 		return transactions.Input{}, transactions.ErrInvalidInput
@@ -208,11 +341,19 @@ func parseInput(form formData) (transactions.Input, error) {
 	if err != nil {
 		return transactions.Input{}, transactions.ErrInvalidInput
 	}
-	occurredAt, err := time.ParseInLocation("2006-01-02T15:04", form.OccurredAt, time.UTC)
+	location := time.UTC
+	if form.TimezoneOffset != "" {
+		offset, parseErr := strconv.Atoi(form.TimezoneOffset)
+		if parseErr != nil || offset < -840 || offset > 840 {
+			return transactions.Input{}, transactions.ErrInvalidInput
+		}
+		location = time.FixedZone("browser", -offset*60)
+	}
+	occurredAt, err := time.ParseInLocation("2006-01-02T15:04", form.OccurredAt, location)
 	if err != nil {
 		return transactions.Input{}, transactions.ErrInvalidInput
 	}
-	return transactions.Input{AccountID: accountID, CategoryID: categoryID, Type: form.Type, Amount: form.Amount, OccurredAt: occurredAt, Description: form.Description}, nil
+	return transactions.Input{AccountID: accountID, CategoryID: categoryID, Type: form.Type, Amount: form.Amount, OccurredAt: occurredAt.UTC(), Description: form.Description}, nil
 }
 
 func parseFilter(values url.Values) (transactions.Filter, error) {
@@ -256,6 +397,27 @@ func parseFilter(values url.Values) (transactions.Filter, error) {
 	return filter, nil
 }
 
+func isTransactionValidationError(err error) bool {
+	return errors.Is(err, transactions.ErrInvalidInput) || errors.Is(err, transactions.ErrInvalidType) || errors.Is(err, transactions.ErrCategoryType) || errors.Is(err, transactions.ErrAccountNotFound) || errors.Is(err, transactions.ErrCategoryNotFound) || errors.Is(err, money.ErrInvalidAmount)
+}
+
+func transactionValidationMessage(err error) string {
+	switch {
+	case errors.Is(err, transactions.ErrCategoryType):
+		return "Choose a category that matches the transaction type."
+	case errors.Is(err, transactions.ErrAccountNotFound):
+		return "Choose an active account."
+	case errors.Is(err, transactions.ErrCategoryNotFound):
+		return "Choose an available category."
+	case errors.Is(err, money.ErrInvalidAmount):
+		return "Enter a positive amount with no more than two decimal places."
+	case errors.Is(err, transactions.ErrInvalidType):
+		return "Choose income or expense."
+	default:
+		return "Check the transaction details."
+	}
+}
+
 func pageURL(values url.Values, page int) string {
 	copyValues := url.Values{}
 	for key, list := range values {
@@ -264,8 +426,23 @@ func pageURL(values url.Values, page int) string {
 	copyValues.Set("page", strconv.Itoa(page))
 	return "/transactions?" + copyValues.Encode()
 }
-func amount(cents int64) string       { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
-func occurred(value time.Time) string { return value.UTC().Format("2006-01-02T15:04") }
+func amount(cents int64) string              { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+func occurredDisplay(value time.Time) string { return value.UTC().Format("02 Jan 2006 15:04 UTC") }
+func signedAmount(item transactions.View) string {
+	sign := "−"
+	if item.Type == transactions.Income {
+		sign = "+"
+	}
+	return sign + item.CurrencySymbol + amount(item.AmountCents) + " " + item.CurrencyCode
+}
+
+func transactionTone(value transactions.Type) string {
+	if value == transactions.Income {
+		return "text-positive"
+	}
+	return "text-negative"
+}
+
 func principal(r *http.Request) (uuid.UUID, bool) {
 	p, ok := identity.PrincipalFromContext(r.Context())
 	return p.UserID, ok
@@ -281,7 +458,11 @@ func ids(r *http.Request) (uuid.UUID, uuid.UUID, bool) {
 }
 
 func (h *Handler) status(w http.ResponseWriter, r *http.Request, status int, message string) {
-	render(w, r, status, statusPage(status, message))
+	component := templ.Component(statusPage(status, message))
+	if isHTMX(r) {
+		component = statusContent(status, message)
+	}
+	render(w, r, status, component)
 }
 
 func render(w http.ResponseWriter, r *http.Request, status int, component templ.Component) {
@@ -289,3 +470,4 @@ func render(w http.ResponseWriter, r *http.Request, status int, component templ.
 	w.WriteHeader(status)
 	_ = component.Render(r.Context(), w)
 }
+func isHTMX(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }

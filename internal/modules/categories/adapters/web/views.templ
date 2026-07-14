@@ -2,38 +2,73 @@ package web
 
 import (
 	"fmt"
+	"github.com/suljis/fin/internal/delivery/http/webui"
 	"github.com/suljis/fin/internal/modules/categories"
 )
 
-templ document(title string, content templ.Component) { <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ title }</title><script src="/assets/htmx.min.js" defer></script></head><body>@content</body></html> }
-templ categoriesPage(data pageData) { @document("Categories — Fin", categoriesContent(data)) }
-templ typeSelect(selected categories.Type) { <select name="type" required><option value="income" selected?={ selected == categories.Income }>Income</option><option value="expense" selected?={ selected == categories.Expense }>Expense</option></select> }
-templ categoriesContent(data pageData) {
-	<main id="categories-content"><nav><a href="/accounts">Accounts</a> · <a href="/currencies">Currencies</a> · <a href="/transactions">Transactions</a></nav><h1>Categories</h1>
-	if data.Error != "" {
-		<p role="alert">{ data.Error }</p>
-	}
-	<form method="post" action="/categories" hx-post="/categories" hx-target="#categories-content" hx-swap="outerHTML"><fieldset><legend>Create category</legend><label>Name <input name="name" value={ data.Name } required/></label><label>Type
-	@typeSelect(categories.Type(data.Type))
-</label><button>Create</button></fieldset></form>
-	if len(data.Categories) == 0 {
-		<p>No categories.</p>
-	} else {
-		<table><thead><tr><th>Category</th><th>Actions</th></tr></thead><tbody>
-		for _, category := range data.Categories {
-			<tr><td><form method="post" action={ templ.SafeURL("/categories/" + category.ID.String() + "/update") } hx-post={ "/categories/" + category.ID.String() + "/update" } hx-target="#categories-content" hx-swap="outerHTML"><input aria-label="Name" name="name" value={ category.Name } required/>@typeSelect(category.Type)<button>Save</button></form></td><td><form method="post" action={ templ.SafeURL("/categories/" + category.ID.String() + "/delete") } hx-post={ "/categories/" + category.ID.String() + "/delete" } hx-target="#categories-content" hx-swap="outerHTML" hx-confirm="Delete this category?"><button>Delete</button></form></td></tr>
-		}
-		</tbody></table>
-	}
-	<nav>
-		if data.Page > 1 {
-			<a href={ templ.SafeURL(fmt.Sprintf("/categories?page=%d", data.Page-1)) }>Previous</a>
-		}
-		<span>Page { fmt.Sprint(data.Page) }</span>
-		if data.HasNext {
-			<a href={ templ.SafeURL(fmt.Sprintf("/categories?page=%d", data.Page+1)) }>Next</a>
-		}
-	</nav></main>
+templ categoriesPage(data pageData) { @webui.AppPage("Categories — Fin", webui.NavigationCategories, categoriesContent(data)) }
+
+templ typeSelect(selected categories.Type) {
+	<select name="type" aria-label="Type" required>
+		<option value="income" selected?={ selected == categories.Income }>Income</option>
+		<option value="expense" selected?={ selected == categories.Expense }>Expense</option>
+	</select>
 }
-templ statusPage(status int, message string) { @document(fmt.Sprintf("%d — Fin", status), statusContent(status, message)) }
-templ statusContent(status int, message string) { <main><h1>{ fmt.Sprint(status) }</h1><p>{ message }</p></main> }
+
+templ categoriesContent(data pageData) {
+	<main id="categories-content" class="page">
+		@webui.PageHeader("Ledger / classification", "Categories", nil)
+		<div class="content-grid">
+			@webui.Panel("create-category", "Create category", nil, categoryForm(data))
+			@webui.Panel("category-list", "All categories", nil, categoryList(data))
+		</div>
+	</main>
+}
+
+templ categoryForm(data pageData) {
+	@webui.Alert(data.Error)
+	<form method="post" action="/categories" hx-post="/categories" hx-target="#categories-content" hx-swap="outerHTML">
+		<div class="form-grid form-grid--single">
+			<label class="field">Name<input name="name" value={ data.Name } required/></label>
+			<label class="field">Type
+				@typeSelect(categories.Type(data.Type))
+			</label>
+			<div class="form-actions"><button type="submit">Create category</button></div>
+		</div>
+	</form>
+}
+
+templ categoryList(data pageData) {
+	if len(data.Categories) == 0 {
+		@webui.EmptyState("No categories yet.")
+	} else {
+		<div class="data-region">
+			<table class="data-table">
+				<thead><tr><th scope="col">Category</th><th scope="col">Actions</th></tr></thead>
+				<tbody>
+					for _, category := range data.Categories {
+						<tr>
+							<td>
+								<form class="inline-form" method="post" action={ templ.SafeURL("/categories/" + category.ID.String() + "/update") } hx-post={ "/categories/" + category.ID.String() + "/update" } hx-target="#categories-content" hx-swap="outerHTML">
+									<label class="field"><span class="visually-hidden">Name</span><input aria-label="Name" name="name" value={ category.Name } required/></label>
+									<label class="field"><span class="visually-hidden">Type</span>
+										@typeSelect(category.Type)
+									</label>
+									<button type="submit">Save</button>
+								</form>
+							</td>
+							<td class="row-actions"><form method="post" action={ templ.SafeURL("/categories/" + category.ID.String() + "/delete") } hx-post={ "/categories/" + category.ID.String() + "/delete" } hx-target="#categories-content" hx-swap="outerHTML" hx-confirm="Delete this category?"><button class="button--danger" type="submit">Delete</button></form></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+	@webui.Pagination("Category pages", categoryPageURL(data.Page > 1, data.Page - 1), data.Page, categoryPageURL(data.HasNext, data.Page + 1), "#categories-content")
+}
+
+templ statusPage(status int, message string) { @webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationCategories, statusContent(status, message)) }
+templ statusContent(status int, message string) {
+	<main class="page page--narrow">@webui.PageHeader("Request error", fmt.Sprint(status), nil)@webui.Panel("category-error", "Unable to complete request", nil, categoryErrorMessage(message))</main>
+}
+templ categoryErrorMessage(message string) { <p>{ message }</p> }

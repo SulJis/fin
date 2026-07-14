@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -153,4 +154,11 @@ func render(w http.ResponseWriter, r *http.Request, status int, component templ.
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_ = component.Render(r.Context(), w)
+}
+
+func categoryPageURL(show bool, page int) string {
+	if !show {
+		return ""
+	}
+	return fmt.Sprintf("/categories?page=%d", page)
 }

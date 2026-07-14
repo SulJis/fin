@@ -120,3 +120,55 @@ func TestInvalidCredentialsRenderSafeFragment(t *testing.T) {
 		t.Fatalf("unexpected error fragment: %d %s", response.Code, response.Body.String())
 	}
 }
+
+func TestRegistrationValidationRendersFieldErrorsForHTMX(t *testing.T) {
+	tests := []struct {
+		name, message string
+		err           error
+	}{
+		{name: "email", err: identity.ErrInvalidEmail, message: "Enter a valid email address."},
+		{name: "duplicate", err: identity.ErrEmailExists, message: "An account with that email already exists."},
+		{name: "password", err: identity.ErrInvalidPassword, message: "Use 8 to 72 characters."},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			handler := identityweb.NewHandler(
+				serviceFake{err: test.err}, serviceFake{}, time.Hour, false,
+			)
+			mux := http.NewServeMux()
+			handler.RegisterRoutes(mux)
+			form := url.Values{
+				"email": {"person@example.com"}, "password": {"password"},
+			}.Encode()
+			request := httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(form))
+			request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			request.Header.Set("HX-Request", "true")
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, request)
+
+			if response.Code != http.StatusUnprocessableEntity ||
+				strings.Contains(response.Body.String(), "<!doctype html>") ||
+				!strings.Contains(response.Body.String(), `id="identity-content"`) ||
+				!strings.Contains(response.Body.String(), `value="person@example.com"`) ||
+				!strings.Contains(response.Body.String(), test.message) {
+				t.Fatalf("unexpected validation fragment: %d %s", response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestRegisterPageUsesSimplifiedPasswordRule(t *testing.T) {
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	request := httptest.NewRequest(http.MethodGet, "/register", nil)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK ||
+		!strings.Contains(response.Body.String(), `minlength="8"`) ||
+		!strings.Contains(response.Body.String(), `maxlength="72"`) ||
+		strings.Contains(response.Body.String(), "at least 12") {
+		t.Fatalf("unexpected registration form: %d %s", response.Code, response.Body.String())
+	}
+}

@@ -42,7 +42,7 @@ func TestCategoriesPageRendersTypeSelector(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", response.Code, response.Body.String())
 	}
-	for _, value := range []string{`<select name="type" required>`, `value="income"`, `value="expense"`, "Food"} {
+	for _, value := range []string{`<select name="type"`, `value="income"`, `value="expense"`, "Food"} {
 		if !strings.Contains(response.Body.String(), value) {
 			t.Fatalf("page missing %q: %s", value, response.Body.String())
 		}

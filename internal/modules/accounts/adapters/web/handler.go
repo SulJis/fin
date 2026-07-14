@@ -2,8 +2,8 @@ package web
 
 import (
 	"context"
-	_ "embed"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -16,9 +16,6 @@ import (
 )
 
 const pageSize = 10
-
-//go:embed assets/htmx.min.js
-var htmx []byte
 
 type CommandService interface {
 	Create(context.Context, string, string) (uuid.UUID, error)
@@ -44,19 +41,21 @@ type Handler struct {
 }
 
 type accountsPageData struct {
-	Accounts     []accounts.AccountView
-	Currencies   []currencies.CurrencyView
-	Name         string
-	CurrencyCode string
-	FormError    string
-	Page         int
-	HasNext      bool
+	Accounts []accounts.AccountView
+	Page     int
+	HasNext  bool
 }
 
 type accountPageData struct {
-	Account   accounts.AccountView
-	Name      string
-	FormError string
+	Account accounts.AccountView
+}
+
+type accountFormData struct {
+	Title, Intro, Action, SubmitLabel string
+	AccountID, Name, CurrencyCode     string
+	Origin, Target, Error             string
+	Currencies                        []currencies.CurrencyView
+	Edit                              bool
 }
 
 func NewHandler(
@@ -68,24 +67,19 @@ func NewHandler(
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /assets/htmx.min.js", h.asset)
 	mux.HandleFunc("GET /accounts", h.list)
+	mux.HandleFunc("GET /accounts/new", h.newForm)
 	mux.HandleFunc("POST /accounts", h.create)
 	mux.HandleFunc("GET /accounts/{uuid}", h.get)
+	mux.HandleFunc("GET /accounts/{uuid}/edit", h.editForm)
 	mux.HandleFunc("POST /accounts/{uuid}/rename", h.rename)
 	mux.HandleFunc("POST /accounts/{uuid}/archive", h.archive)
 	mux.HandleFunc("POST /accounts/{uuid}/unarchive", h.unarchive)
 	mux.HandleFunc("POST /accounts/{uuid}/delete", h.delete)
 }
 
-func (h *Handler) asset(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	_, _ = w.Write(htmx)
-}
-
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	data, err := h.listData(r, "", "", "")
+	data, err := h.listData(r)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -97,21 +91,40 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	render(w, r, http.StatusOK, accountsPage(data))
 }
 
+func (h *Handler) newForm(w http.ResponseWriter, r *http.Request) {
+	data, err := h.newAccountForm(r.Context())
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	h.renderAccountForm(w, r, http.StatusOK, data, false)
+}
+
+func (h *Handler) editForm(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.parseID(w, r)
+	if !ok {
+		return
+	}
+	account, err := h.accounts.Get(r.Context(), id)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	h.renderAccountForm(w, r, http.StatusOK, editAccountForm(account, normalizedOrigin(r.URL.Query().Get("origin"))), false)
+}
+
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	name, currencyCode := r.FormValue("name"), r.FormValue("currency_code")
 	_, err := h.commands.Create(r.Context(), name, currencyCode)
 	if err != nil {
 		if isValidationError(err) {
-			data, dataErr := h.listData(r, name, currencyCode, validationMessage(err))
+			data, dataErr := h.newAccountForm(r.Context())
 			if dataErr != nil {
 				h.writeError(w, r, dataErr)
 				return
 			}
-			component := templ.Component(accountsPage(data))
-			if isHTMX(r) {
-				component = accountsContent(data)
-			}
-			render(w, r, http.StatusUnprocessableEntity, component)
+			data.Name, data.CurrencyCode, data.Error = name, currencyCode, validationMessage(err)
+			h.renderAccountForm(w, r, http.StatusUnprocessableEntity, data, true)
 			return
 		}
 		h.writeError(w, r, err)
@@ -121,7 +134,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/accounts", http.StatusSeeOther)
 		return
 	}
-	data, err := h.listData(r, "", "", "")
+	data, err := h.listData(r)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -139,7 +152,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err)
 		return
 	}
-	data := accountPageData{Account: account, Name: account.Name}
+	data := accountPageData{Account: account}
 	if isHTMX(r) {
 		render(w, r, http.StatusOK, accountContent(data))
 		return
@@ -153,6 +166,7 @@ func (h *Handler) rename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.FormValue("name")
+	origin := normalizedOrigin(r.FormValue("origin"))
 	if err := h.commands.Rename(r.Context(), id, name); err != nil {
 		if isValidationError(err) {
 			account, getErr := h.accounts.Get(r.Context(), id)
@@ -160,18 +174,15 @@ func (h *Handler) rename(w http.ResponseWriter, r *http.Request) {
 				h.writeError(w, r, getErr)
 				return
 			}
-			data := accountPageData{Account: account, Name: name, FormError: validationMessage(err)}
-			component := templ.Component(accountPage(data))
-			if isHTMX(r) {
-				component = accountContent(data)
-			}
-			render(w, r, http.StatusUnprocessableEntity, component)
+			data := editAccountForm(account, origin)
+			data.Name, data.Error = name, validationMessage(err)
+			h.renderAccountForm(w, r, http.StatusUnprocessableEntity, data, true)
 			return
 		}
 		h.writeError(w, r, err)
 		return
 	}
-	h.renderMutation(w, r, id)
+	h.renderRenameSuccess(w, r, id, origin)
 }
 
 func (h *Handler) archive(w http.ResponseWriter, r *http.Request) {
@@ -225,29 +236,92 @@ func (h *Handler) renderMutation(w http.ResponseWriter, r *http.Request, id uuid
 		h.writeError(w, r, err)
 		return
 	}
-	render(w, r, http.StatusOK, accountContent(accountPageData{Account: account, Name: account.Name}))
+	render(w, r, http.StatusOK, accountContent(accountPageData{Account: account}))
 }
 
-func (h *Handler) listData(
-	r *http.Request,
-	name, currencyCode, formError string,
-) (accountsPageData, error) {
+func (h *Handler) renderRenameSuccess(w http.ResponseWriter, r *http.Request, id uuid.UUID, origin string) {
+	if !isHTMX(r) {
+		if origin == "detail" {
+			http.Redirect(w, r, "/accounts/"+id.String(), http.StatusSeeOther)
+		} else {
+			http.Redirect(w, r, "/accounts", http.StatusSeeOther)
+		}
+		return
+	}
+	if origin == "detail" {
+		account, err := h.accounts.Get(r.Context(), id)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		render(w, r, http.StatusOK, accountContent(accountPageData{Account: account}))
+		return
+	}
+	data, err := h.listData(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	render(w, r, http.StatusOK, accountsContent(data))
+}
+
+func (h *Handler) newAccountForm(ctx context.Context) (accountFormData, error) {
+	list, err := h.currencies.List(ctx, pagination.New(1, pagination.MaxPageSize))
+	if err != nil {
+		return accountFormData{}, err
+	}
+	data := accountFormData{
+		Title: "Add account", Intro: "Name the place where money is held and choose its permanent currency.",
+		Action: "/accounts", SubmitLabel: "Add account", Origin: "list", Target: "#accounts-content",
+		Currencies: list.Items,
+	}
+	if len(list.Items) == 1 {
+		data.CurrencyCode = list.Items[0].Code
+	}
+	return data, nil
+}
+
+func editAccountForm(account accounts.AccountView, origin string) accountFormData {
+	target := "#accounts-content"
+	if origin == "detail" {
+		target = "#account-content"
+	}
+	return accountFormData{
+		Title: "Rename account", Intro: "Use a short, recognizable name that scans well in the ledger.",
+		Action: "/accounts/" + account.UUID.String() + "/rename", SubmitLabel: "Save name",
+		AccountID: account.UUID.String(), Name: account.Name, CurrencyCode: account.Currency.Code,
+		Origin: origin, Target: target, Edit: true,
+	}
+}
+
+func (h *Handler) renderAccountForm(w http.ResponseWriter, r *http.Request, status int, data accountFormData, retarget bool) {
+	component := templ.Component(accountFormPage(data))
+	if isHTMX(r) {
+		component = accountForm(data)
+		if retarget {
+			w.Header().Set("HX-Retarget", "#form-drawer-content")
+			w.Header().Set("HX-Reswap", "innerHTML")
+		}
+	}
+	render(w, r, status, component)
+}
+
+func normalizedOrigin(value string) string {
+	if value == "detail" {
+		return "detail"
+	}
+	return "list"
+}
+
+func (h *Handler) listData(r *http.Request) (accountsPageData, error) {
 	pageNumber, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	page := pagination.New(pageNumber, pageSize)
 	accountList, err := h.accounts.List(r.Context(), page)
 	if err != nil {
 		return accountsPageData{}, err
 	}
-	currencyList, err := h.currencies.List(
-		r.Context(), pagination.New(1, pagination.MaxPageSize),
-	)
-	if err != nil {
-		return accountsPageData{}, err
-	}
 	return accountsPageData{
-		Accounts: accountList.Items, Currencies: currencyList.Items,
-		Name: name, CurrencyCode: currencyCode, FormError: formError,
-		Page:    accountList.Page.Number,
+		Accounts: accountList.Items, Page: accountList.Page.Number,
 		HasNext: accountList.Page.Offset()+len(accountList.Items) < accountList.Total,
 	}, nil
 }
@@ -309,9 +383,9 @@ func validationMessage(err error) string {
 	}
 }
 
-func status(archived bool) string {
-	if archived {
-		return "Archived"
+func accountPageURL(show bool, page int) string {
+	if !show {
+		return ""
 	}
-	return "Active"
+	return fmt.Sprintf("/accounts?page=%d", page)
 }

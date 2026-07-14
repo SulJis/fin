@@ -21,21 +21,28 @@ import (
 
 type transactionServiceFake struct {
 	created transactions.Input
+	items   []transactions.View
+	item    transactions.View
+	err     error
 }
 
 func (f *transactionServiceFake) Create(_ context.Context, _ uuid.UUID, input transactions.Input) (uuid.UUID, error) {
 	f.created = input
-	return uuid.New(), nil
+	return uuid.New(), f.err
 }
 
-func (*transactionServiceFake) List(context.Context, uuid.UUID, transactions.Filter, pagination.Page) (pagination.Result[transactions.View], error) {
-	return pagination.Result[transactions.View]{Page: pagination.New(1, 10)}, nil
+func (f *transactionServiceFake) Get(context.Context, uuid.UUID, uuid.UUID) (transactions.View, error) {
+	return f.item, f.err
 }
 
-func (*transactionServiceFake) Update(context.Context, uuid.UUID, uuid.UUID, transactions.Input) error {
-	return nil
+func (f *transactionServiceFake) List(context.Context, uuid.UUID, transactions.Filter, pagination.Page) (pagination.Result[transactions.View], error) {
+	return pagination.Result[transactions.View]{Items: f.items, Page: pagination.New(1, 10), Total: len(f.items)}, f.err
 }
-func (*transactionServiceFake) Delete(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+
+func (f *transactionServiceFake) Update(context.Context, uuid.UUID, uuid.UUID, transactions.Input) error {
+	return f.err
+}
+func (f *transactionServiceFake) Delete(context.Context, uuid.UUID, uuid.UUID) error { return f.err }
 
 type accountQueriesFake struct{ accounts []accounts.AccountView }
 
@@ -49,23 +56,24 @@ func (f categoryQueriesFake) List(_ context.Context, _ uuid.UUID, _ pagination.P
 	return pagination.Result[categories.Category]{Items: f.categories, Page: pagination.New(1, pagination.MaxPageSize)}, nil
 }
 
-func TestTransactionsPageRendersAccountSelector(t *testing.T) {
+func TestNewTransactionFormRendersSafeDefaultsAndSelectors(t *testing.T) {
 	accountID := uuid.New()
 	categoryID := uuid.New()
 	mux := newTransactionsMux(&transactionServiceFake{}, []accounts.AccountView{{
 		UUID: accountID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"},
 	}}, []categories.Category{{ID: categoryID, Name: "Food", Type: categories.Expense}})
 
-	response := serveTransaction(mux, http.MethodGet, "/transactions", "")
+	response := serveTransaction(mux, http.MethodGet, "/transactions/new", "")
 	if response.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", response.Code, response.Body.String())
 	}
 	for _, value := range []string{
-		`<select name="account_id" required>`,
+		`<select name="account_id"`,
 		`value="` + accountID.String() + `"`,
-		`<select name="category_id" required>`,
+		`<select name="category_id"`,
 		`value="` + categoryID.String() + `"`,
-		`<select name="type" required>`,
+		`name="type" value="expense" checked`,
+		`data-timezone-offset`,
 	} {
 		if !strings.Contains(response.Body.String(), value) {
 			t.Fatalf("page missing %q: %s", value, response.Body.String())
@@ -73,6 +81,26 @@ func TestTransactionsPageRendersAccountSelector(t *testing.T) {
 	}
 	if strings.Contains(response.Body.String(), "@accountSelect") {
 		t.Fatalf("page contains an unrendered account selector: %s", response.Body.String())
+	}
+}
+
+func TestTransactionsPageRendersReadOnlyLedgerTable(t *testing.T) {
+	accountID, categoryID, transactionID := uuid.New(), uuid.New(), uuid.New()
+	service := &transactionServiceFake{items: []transactions.View{{
+		Transaction: transactions.Transaction{ID: transactionID, AccountID: accountID, CategoryID: categoryID, Type: transactions.Expense, AmountCents: 8246, OccurredAt: time.Date(2026, 7, 13, 9, 30, 0, 0, time.UTC), Description: "Market"},
+		AccountName: "Cash", CategoryName: "Food", CurrencyCode: "USD", CurrencySymbol: "$",
+	}}}
+	mux := newTransactionsMux(service, []accounts.AccountView{{UUID: accountID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"}}}, []categories.Category{{ID: categoryID, Name: "Food", Type: categories.Expense}})
+
+	response := serveTransaction(mux, http.MethodGet, "/transactions", "")
+	body := response.Body.String()
+	for _, value := range []string{"Transaction ledger", "Market", "Food", "Cash", "−$82.46 USD", `datetime="2026-07-13T09:30:00Z"`} {
+		if !strings.Contains(body, value) {
+			t.Fatalf("ledger missing %q: %s", value, body)
+		}
+	}
+	if strings.Contains(body, `action="/transactions/`+transactionID.String()+`/update"`) || strings.Contains(body, `value="82.46"`) {
+		t.Fatalf("saved row rendered editable controls: %s", body)
 	}
 }
 
@@ -102,6 +130,59 @@ func TestCreateTransactionUsesSelectedAccount(t *testing.T) {
 	}
 }
 
+func TestCreateTransactionConvertsBrowserLocalTimeToUTC(t *testing.T) {
+	service := &transactionServiceFake{}
+	mux := newTransactionsMux(service, nil, nil)
+	form := url.Values{
+		"account_id": {uuid.NewString()}, "category_id": {uuid.NewString()}, "type": {"expense"},
+		"amount": {"12.34"}, "occurred_at": {"2026-07-12T14:30"}, "timezone_offset_minutes": {"-180"},
+	}.Encode()
+
+	response := serveTransaction(mux, http.MethodPost, "/transactions", form)
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("expected redirect, got %d: %s", response.Code, response.Body.String())
+	}
+	want := time.Date(2026, 7, 12, 11, 30, 0, 0, time.UTC)
+	if !service.created.OccurredAt.Equal(want) {
+		t.Fatalf("expected %s, got %s", want, service.created.OccurredAt)
+	}
+}
+
+func TestTransactionValidationRetargetsDrawerAndPreservesLocalTime(t *testing.T) {
+	accountID, categoryID := uuid.New(), uuid.New()
+	service := &transactionServiceFake{err: transactions.ErrInvalidInput}
+	mux := newTransactionsMux(service, []accounts.AccountView{{UUID: accountID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"}}}, []categories.Category{{ID: categoryID, Name: "Food", Type: categories.Expense}})
+	form := url.Values{
+		"account_id": {accountID.String()}, "category_id": {categoryID.String()}, "type": {"expense"},
+		"amount": {"bad"}, "occurred_at": {"2026-07-12T14:30"}, "timezone_offset_minutes": {"-180"},
+	}.Encode()
+
+	response := serveTransactionHTMX(mux, http.MethodPost, "/transactions", form)
+	if response.Code != http.StatusUnprocessableEntity || response.Header().Get("HX-Retarget") != "#form-drawer-content" {
+		t.Fatalf("unexpected validation response: %d %v", response.Code, response.Header())
+	}
+	for _, value := range []string{`value="bad"`, `value="2026-07-12T14:30"`, `data-preserve-local`, "Check the transaction details."} {
+		if !strings.Contains(response.Body.String(), value) {
+			t.Fatalf("validation response missing %q: %s", value, response.Body.String())
+		}
+	}
+}
+
+func TestEditTransactionKeepsItsArchivedAccountAvailable(t *testing.T) {
+	accountID, categoryID, transactionID := uuid.New(), uuid.New(), uuid.New()
+	service := &transactionServiceFake{item: transactions.View{Transaction: transactions.Transaction{
+		ID: transactionID, AccountID: accountID, CategoryID: categoryID, Type: transactions.Expense,
+		AmountCents: 1200, OccurredAt: time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC),
+	}}}
+	mux := newTransactionsMux(service, []accounts.AccountView{{UUID: accountID, Name: "Old cash", Archived: true, Currency: accounts.CurrencyView{Code: "USD"}}}, []categories.Category{{ID: categoryID, Name: "Food", Type: categories.Expense}})
+
+	response := serveTransactionHTMX(mux, http.MethodGet, "/transactions/"+transactionID.String()+"/edit", "")
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `value="`+accountID.String()+`" selected`) ||
+		!strings.Contains(response.Body.String(), "Old cash — USD") {
+		t.Fatalf("archived account missing from edit form: %d %s", response.Code, response.Body.String())
+	}
+}
+
 func newTransactionsMux(service *transactionServiceFake, accountList []accounts.AccountView, categoryList []categories.Category) *http.ServeMux {
 	mux := http.NewServeMux()
 	transactionsweb.NewHandler(service, service, accountQueriesFake{accounts: accountList}, categoryQueriesFake{categories: categoryList}).RegisterRoutes(mux)
@@ -113,6 +194,18 @@ func serveTransaction(handler http.Handler, method, target, body string) *httpte
 	if body != "" {
 		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
+	request = request.WithContext(identity.WithPrincipal(request.Context(), identity.Principal{UserID: uuid.New()}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	return response
+}
+
+func serveTransactionHTMX(handler http.Handler, method, target, body string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, target, strings.NewReader(body))
+	if body != "" {
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	request.Header.Set("HX-Request", "true")
 	request = request.WithContext(identity.WithPrincipal(request.Context(), identity.Principal{UserID: uuid.New()}))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)

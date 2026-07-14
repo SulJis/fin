@@ -118,6 +118,17 @@ func TestRegisterRejectsInvalidInputAndDuplicateEmail(t *testing.T) {
 	}
 }
 
+func TestRegisterAcceptsEightCharacterPassword(t *testing.T) {
+	service := NewService(
+		&repositoryFake{}, &txFake{}, passwordFake{}, tokenFake{}, time.Hour,
+	)
+	if _, err := service.Register(
+		context.Background(), "user@example.com", "12345678", "", "",
+	); err != nil {
+		t.Fatalf("expected eight-character password to be accepted, got %v", err)
+	}
+}
+
 func TestLoginDoesNotRevealWhetherEmailOrPasswordFailed(t *testing.T) {
 	for _, repository := range []*repositoryFake{
 		{},

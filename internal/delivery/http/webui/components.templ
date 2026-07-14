@@ -1,0 +1,203 @@
+package webui
+
+import "fmt"
+
+templ Document(title string, bodyClass string, content templ.Component) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="color-scheme" content="light dark"/>
+			<title>{ title }</title>
+			<link rel="stylesheet" href="/assets/app.css"/>
+			<script src="/assets/htmx.min.js" defer></script>
+			<script src="/assets/app.js" defer></script>
+		</head>
+		<body class={ bodyClass }>
+			@content
+		</body>
+	</html>
+}
+
+templ AppPage(title string, active Navigation, content templ.Component) {
+	@Document(title, "app-page", AppShell(active, content))
+}
+
+templ PublicPage(title string, content templ.Component) {
+	@Document(title, "public-page", PublicShell(content))
+}
+
+templ AppShell(active Navigation, content templ.Component) {
+	<div class="app-shell">
+		<header class="topbar">
+			<a class="brand" href="/accounts" aria-label="Fin accounts">
+				<span class="brand-mark" aria-hidden="true">F</span>
+				<span class="brand-name">FIN</span>
+			</a>
+			<div class="topbar-main">
+				<span class="location">workspace: personal / <strong>{ string(active) }</strong></span>
+				if active == NavigationProfile {
+					<a class="button button--quiet" href="/profile" aria-current="page">Profile</a>
+				} else {
+					<a class="button button--quiet" href="/profile">Profile</a>
+				}
+			</div>
+		</header>
+		<aside class="sidebar" aria-label="Primary navigation">
+			<span class="nav-label">Ledger</span>
+			<nav class="primary-nav">
+				@NavLink("AC", "Accounts", "/accounts", NavigationAccounts, active)
+				@NavLink("TX", "Transactions", "/transactions", NavigationTransactions, active)
+				@NavLink("CT", "Categories", "/categories", NavigationCategories, active)
+			</nav>
+			<span class="nav-label">Settings</span>
+			<nav class="primary-nav">
+				@NavLink("FX", "Currencies", "/currencies", NavigationCurrencies, active)
+				@NavLink("PR", "Profile", "/profile", NavigationProfile, active)
+			</nav>
+			<footer class="sidebar-status">
+				<span class="system-state">Local ledger</span>
+				<small>Server-owned financial data</small>
+			</footer>
+		</aside>
+		<div class="app-content">
+			@content
+		</div>
+		<nav class="mobile-nav" aria-label="Mobile navigation">
+			@MobileNavLink("Accounts", "/accounts", NavigationAccounts, active)
+			@MobileNavLink("Ledger", "/transactions", NavigationTransactions, active)
+			@MobileNavLink("Categories", "/categories", NavigationCategories, active)
+			@MobileNavLink("Currencies", "/currencies", NavigationCurrencies, active)
+		</nav>
+	</div>
+}
+
+templ PublicShell(content templ.Component) {
+	<div class="public-shell">
+		<header class="public-header">
+			<a class="brand" href="/" aria-label="Fin home">
+				<span class="brand-mark" aria-hidden="true">F</span>
+				<span class="brand-name">FIN</span>
+			</a>
+		</header>
+		<div class="public-content">
+			@content
+		</div>
+	</div>
+}
+
+templ NavLink(code string, label string, href string, item Navigation, active Navigation) {
+	if item == active {
+		<a href={ templ.SafeURL(href) } aria-current="page">
+			<span class="nav-code" aria-hidden="true">{ code }</span>
+			<span>{ label }</span>
+		</a>
+	} else {
+		<a href={ templ.SafeURL(href) }>
+			<span class="nav-code" aria-hidden="true">{ code }</span>
+			<span>{ label }</span>
+		</a>
+	}
+}
+
+templ MobileNavLink(label string, href string, item Navigation, active Navigation) {
+	if item == active {
+		<a href={ templ.SafeURL(href) } aria-current="page">{ label }</a>
+	} else {
+		<a href={ templ.SafeURL(href) }>{ label }</a>
+	}
+}
+
+templ PageHeader(overline string, title string, actions templ.Component) {
+	<header class="page-header">
+		<div>
+			if overline != "" {
+				<p class="overline">{ overline }</p>
+			}
+			<h1>{ title }</h1>
+		</div>
+		if actions != nil {
+			<div class="page-actions">@actions</div>
+		}
+	</header>
+}
+
+templ Panel(id string, title string, actions templ.Component, content templ.Component) {
+	<section id={ id } class="panel" aria-labelledby={ id + "-heading" }>
+		<header class="panel-header">
+			<h2 id={ id + "-heading" }>{ title }</h2>
+			if actions != nil {
+				<div class="panel-actions">@actions</div>
+			}
+		</header>
+		<div class="panel-body">@content</div>
+	</section>
+}
+
+templ Drawer(title string) {
+	<dialog id="form-drawer" class="form-drawer" aria-labelledby="form-drawer-title">
+		<div class="drawer-surface">
+			<header class="drawer-header">
+				<div>
+					<p class="overline">Focused entry</p>
+					<h2 id="form-drawer-title">{ title }</h2>
+				</div>
+				<button class="button--quiet drawer-close" type="button" aria-label="Close form" data-drawer-close>Close</button>
+			</header>
+			<div id="form-drawer-content" class="drawer-content"></div>
+		</div>
+	</dialog>
+}
+
+templ DrawerLink(label string, href string, primary bool) {
+	if primary {
+		<a class="button button--primary" href={ templ.SafeURL(href) } hx-get={ href } hx-target="#form-drawer-content" hx-swap="innerHTML" data-drawer-open>{ label }</a>
+	} else {
+		<a class="button button--quiet" href={ templ.SafeURL(href) } hx-get={ href } hx-target="#form-drawer-content" hx-swap="innerHTML" data-drawer-open>{ label }</a>
+	}
+}
+
+templ Alert(message string) {
+	if message != "" {
+		<p class="alert alert--error" role="alert">{ message }</p>
+	}
+}
+
+templ FieldError(id string, message string) {
+	if message != "" {
+		<small id={ id } class="field-error">{ message }</small>
+	}
+}
+
+templ EmptyState(message string) {
+	<div class="empty-state"><p>{ message }</p></div>
+}
+
+templ StatusBadge(label string, tone string) {
+	<span class={ "badge badge--" + tone }>{ label }</span>
+}
+
+templ Pagination(label string, previousURL string, page int, nextURL string, target string) {
+	<nav class="pagination" aria-label={ label }>
+		if previousURL != "" {
+			@PaginationLink("Previous", previousURL, target)
+		} else {
+			<span aria-hidden="true"></span>
+		}
+		<span class="pagination-page">Page { fmt.Sprint(page) }</span>
+		if nextURL != "" {
+			@PaginationLink("Next", nextURL, target)
+		} else {
+			<span aria-hidden="true"></span>
+		}
+	</nav>
+}
+
+templ PaginationLink(label string, href string, target string) {
+	if target != "" {
+		<a class="button button--quiet" href={ templ.SafeURL(href) } hx-get={ href } hx-target={ target } hx-swap="outerHTML">{ label }</a>
+	} else {
+		<a class="button button--quiet" href={ templ.SafeURL(href) }>{ label }</a>
+	}
+}

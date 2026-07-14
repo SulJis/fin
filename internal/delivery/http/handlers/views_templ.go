@@ -8,6 +8,8 @@ package handlers
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import "github.com/suljis/fin/internal/delivery/http/webui"
+
 func indexPage() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -29,7 +31,36 @@ func indexPage() templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Fin</title></head><body><main><h1>Fin</h1><p>Personal finance tracking.</p><table><caption>Navigation</caption> <thead><tr><th scope=\"col\">Area</th><th scope=\"col\">Description</th><th scope=\"col\">Open</th></tr></thead> <tbody><tr><th scope=\"row\">Accounts</th><td>Manage your accounts and currencies.</td><td><a href=\"/accounts\">Accounts</a></td></tr><tr><th scope=\"row\">Transactions</th><td>Record and review income and expenses.</td><td><a href=\"/transactions\">Transactions</a></td></tr><tr><th scope=\"row\">Categories</th><td>Manage income and expense categories.</td><td><a href=\"/categories\">Categories</a></td></tr><tr><th scope=\"row\">Currencies</th><td>Manage the currency catalog.</td><td><a href=\"/currencies\">Currencies</a></td></tr><tr><th scope=\"row\">Profile</th><td>Update your profile or sign out.</td><td><a href=\"/profile\">Profile</a></td></tr></tbody></table><p><a href=\"/login\">Sign in</a> · <a href=\"/register\">Create account</a></p></main></body></html>")
+		templ_7745c5c3_Err = webui.PublicPage("Fin", indexContent()).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func indexContent() templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		templ_7745c5c3_Var2 := templ.GetChildren(ctx)
+		if templ_7745c5c3_Var2 == nil {
+			templ_7745c5c3_Var2 = templ.NopComponent
+		}
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"landing\"><header class=\"landing-header\"><p class=\"overline\">Personal finance / structured ledger</p><h1>Know where your money stands.</h1><p>Fin keeps accounts, transactions, categories, and currencies in one focused workspace.</p></header><nav class=\"landing-grid\" aria-label=\"Fin areas\"><a class=\"landing-card\" href=\"/accounts\"><span class=\"landing-card-code\">AC</span><strong>Accounts</strong><span>Manage accounts and their currencies.</span></a> <a class=\"landing-card\" href=\"/transactions\"><span class=\"landing-card-code\">TX</span><strong>Transactions</strong><span>Record and review income and expenses.</span></a> <a class=\"landing-card\" href=\"/categories\"><span class=\"landing-card-code\">CT</span><strong>Categories</strong><span>Organize income and expense activity.</span></a> <a class=\"landing-card\" href=\"/currencies\"><span class=\"landing-card-code\">FX</span><strong>Currencies</strong><span>Maintain the currency catalog.</span></a></nav><div class=\"action-row\"><a class=\"button button--primary\" href=\"/login\">Sign in</a> <a class=\"button button--quiet\" href=\"/register\">Create account</a></div></main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

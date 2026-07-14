@@ -1,40 +1,52 @@
 package web
 
-import "fmt"
-
-templ document(title string, content templ.Component) {
-<!DOCTYPE html>
-<html lang="en">
-	<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ title }</title><script src="/assets/htmx.min.js" defer></script>
-</head>
-	<body>@content
-</body>
-	</html>
-}
+import (
+	"fmt"
+	"github.com/suljis/fin/internal/delivery/http/webui"
+)
 
 templ profilePage(data pageData) {
-	@document("Profile — Fin", profileContent(data))
+	@webui.AppPage("Profile — Fin", webui.NavigationProfile, profileContent(data))
 }
 
 templ profileContent(data pageData) {
-	<main id="profile-content">
-		<p><a href="/accounts">Accounts</a></p>
-		<h1>Profile</h1>
-		<p>{ data.Profile.Email }</p>
-		<form method="post" action="/profile" hx-post="/profile" hx-target="#profile-content" hx-swap="outerHTML">
-			if data.Error != "" {
-				<p role="alert">{ data.Error }</p>
-			}
-			<p><label for="first-name">First name</label><input id="first-name" name="first_name" value={ data.Profile.FirstName }/></p>
-			<p><label for="last-name">Last name</label><input id="last-name" name="last_name" value={ data.Profile.LastName }/></p>
-			<p><label for="display-name">Display name</label><input id="display-name" name="display_name" value={ data.Profile.DisplayName }/></p>
-			<p><label for="avatar-url">Avatar URL</label><input id="avatar-url" name="avatar_url" type="url" value={ data.Profile.AvatarURL }/></p>
-			<button type="submit">Save profile</button>
-		</form>
-		<form method="post" action="/logout" hx-post="/logout"><button type="submit">Sign out</button></form>
+	<main id="profile-content" class="page page--narrow">
+		@webui.PageHeader("Workspace / preferences", "Profile", nil)
+		<div class="content-stack">
+			@webui.Panel("profile-details", "Personal details", nil, profileForm(data))
+			@webui.Panel("profile-session", "Current session", nil, sessionActions(data))
+		</div>
 	</main>
 }
 
-templ statusContent(status int, message string) {
-	<main><h1>{ fmt.Sprint(status) }</h1><p>{ message }</p></main>
+templ profileForm(data pageData) {
+	@webui.Alert(data.Error)
+	<p class="muted">Signed in as <strong>{ data.Profile.Email }</strong></p>
+	<form method="post" action="/profile" hx-post="/profile" hx-target="#profile-content" hx-swap="outerHTML">
+		<div class="form-grid">
+			<label class="field" for="first-name">First name<input id="first-name" name="first_name" value={ data.Profile.FirstName }/></label>
+			<label class="field" for="last-name">Last name<input id="last-name" name="last_name" value={ data.Profile.LastName }/></label>
+			<label class="field" for="display-name">Display name<input id="display-name" name="display_name" value={ data.Profile.DisplayName }/></label>
+			<label class="field" for="avatar-url">Avatar URL<input id="avatar-url" name="avatar_url" type="url" value={ data.Profile.AvatarURL }/></label>
+			<div class="form-actions"><button type="submit">Save profile</button></div>
+		</div>
+	</form>
 }
+
+templ sessionActions(data pageData) {
+	<p class="muted">End the browser session for { data.Profile.Email }.</p>
+	<form method="post" action="/logout" hx-post="/logout"><button class="button--danger" type="submit">Sign out</button></form>
+}
+
+templ statusContent(status int, message string) {
+	<main class="page page--narrow">
+		@webui.PageHeader("Request error", fmt.Sprint(status), nil)
+		@webui.Panel("profile-error", "Unable to complete request", nil, profileErrorMessage(message))
+	</main>
+}
+
+templ statusPage(status int, message string) {
+	@webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationProfile, statusContent(status, message))
+}
+
+templ profileErrorMessage(message string) { <p>{ message }</p> }

@@ -43,7 +43,7 @@ func (s *Service) Register(
 	if err != nil {
 		return "", err
 	}
-	if len(password) < 12 || len(password) > 72 {
+	if len(password) < 8 || len(password) > 72 {
 		return "", identity.ErrInvalidPassword
 	}
 	passwordHash, err := s.passwords.Hash(ctx, password)

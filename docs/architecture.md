@@ -152,9 +152,24 @@ The web application is the primary interface for general users.
 - Maintain a small shared, framework-independent web UI layer for the application shell, semantic
   design tokens, reusable templ components, and local assets. Feature screens compose it through
   display-ready view models and retain ownership of feature-specific markup.
+- The shared layer lives under `internal/delivery/http/webui`. It owns the document and application
+  shells, active navigation, embedded `/assets/app.css` and `/assets/htmx.min.js`, and small
+  presentation components. Feature templates preserve their own form fields, HTMX roots, and
+  feature-specific tables.
 - Support themes through semantic CSS tokens and progressively enhance server-owned workflows; do
   not couple the UI system to a client-side component framework.
-- Use HTMX for partial updates, filters, pagination, modal forms, and inline editing.
+- Light and dark colors follow `prefers-color-scheme`; there is no client-side theme state. The
+  canonical visual direction is `docs/design/07-structured-signal-spending.html`, while
+  `docs/design/ui-system.html` showcases only production primitives against the production CSS.
+- The local UI script allows HTMX to swap `409 Conflict` and `422 Unprocessable Entity` form
+  fragments so actionable errors remain visible without weakening normal HTTP status semantics.
+- Create and edit workflows use GET-backed slide-over dialogs. The same routes render full pages
+  without HTMX, validation fragments preserve submitted values, and saved ledger records remain
+  read-only until the user explicitly opens an edit form.
+- Transaction date/time controls use the browser's current offset when JavaScript is available and
+  convert the submitted wall time to UTC. The normal-form fallback is explicitly labelled and parsed
+  as UTC; no timezone preference is persisted yet.
+- Use HTMX for partial updates, filters, pagination, focused forms, and explicit inline editing.
 - Use small JavaScript modules or Alpine.js for local UI state.
 - Use a focused chart library for finance visualizations.
 - Keep root-level HTML routes separate from JSON routes under `/api/v1/...`.

@@ -1,37 +1,93 @@
 package web
 
-import "fmt"
+import (
+	"fmt"
+	"github.com/suljis/fin/internal/delivery/http/webui"
+)
 
-templ document(title string, content templ.Component) {
-	<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ title }</title><script src="/assets/htmx.min.js" defer></script></head><body>@content</body></html>
-}
-templ currenciesPage(data pageData) { @document("Currencies — Fin", currenciesContent(data)) }
+templ currenciesPage(data pageData) { @webui.AppPage("Currencies — Fin", webui.NavigationCurrencies, currenciesContent(data)) }
+
 templ currenciesContent(data pageData) {
-	<main id="currencies-content">
-		<nav><a href="/accounts">Accounts</a> · <a href="/categories">Categories</a> · <a href="/transactions">Transactions</a></nav><h1>Currencies</h1>
-		if data.Error != "" {
-			<p role="alert">{ data.Error }</p>
-		}
-		<form method="post" action="/currencies" hx-post="/currencies" hx-target="#currencies-content" hx-swap="outerHTML"><fieldset><legend>Create currency</legend><label>Code <input name="code" value={ data.Code } required/></label><label>Name <input name="name" value={ data.Name } required/></label><label>Symbol <input name="symbol" value={ data.Symbol }/></label><button>Create</button></fieldset></form>
-		if len(data.Currencies) == 0 {
-			<p>No currencies.</p>
-		} else {
-			<table><thead><tr><th>Currency</th><th>Actions</th></tr></thead><tbody>
-			for _, currency := range data.Currencies {
-				<tr><td><form method="post" action={ templ.SafeURL("/currencies/" + currency.Code + "/update") } hx-post={ "/currencies/" + currency.Code + "/update" } hx-target="#currencies-content" hx-swap="outerHTML"><input aria-label="Code" name="code" value={ currency.Code } required/><input aria-label="Name" name="name" value={ currency.Name } required/><input aria-label="Symbol" name="symbol" value={ currency.Symbol }/><button>Save</button></form></td><td><form method="post" action={ templ.SafeURL("/currencies/" + currency.Code + "/delete") } hx-post={ "/currencies/" + currency.Code + "/delete" } hx-target="#currencies-content" hx-swap="outerHTML" hx-confirm="Delete this currency?"><button>Delete</button></form></td></tr>
-			}
-			</tbody></table>
-		}
-		<nav aria-label="Currency pages">
-			if data.Page > 1 {
-				<a href={ templ.SafeURL(fmt.Sprintf("/currencies?page=%d", data.Page-1)) }>Previous</a>
-			}
-			<span>Page { fmt.Sprint(data.Page) }</span>
-			if data.HasNext {
-				<a href={ templ.SafeURL(fmt.Sprintf("/currencies?page=%d", data.Page+1)) }>Next</a>
-			}
-		</nav>
+	<main id="currencies-content" class="page">
+		@webui.PageHeader("Settings / monetary units", "Currencies", currencyPageActions())
+		@webui.Panel("currency-list", "Currency catalog", nil, currencyList(data))
+		@webui.Drawer("Currency")
 	</main>
 }
-templ statusPage(status int, message string) { @document(fmt.Sprintf("%d — Fin", status), statusContent(status, message)) }
-templ statusContent(status int, message string) { <main><h1>{ fmt.Sprint(status) }</h1><p>{ message }</p></main> }
+
+templ currencyPageActions() { @webui.DrawerLink("Add currency", "/currencies/new", true) }
+
+templ currencyList(data pageData) {
+	if len(data.Currencies) == 0 {
+		<div class="empty-state empty-state--action"><div><p>No currencies yet.</p><p><a href="/currencies/new">Add the first currency</a> to start creating accounts.</p></div></div>
+	} else {
+		<div class="data-region">
+			<table class="data-table currency-table">
+				<thead><tr><th scope="col">Code</th><th scope="col">Currency</th><th scope="col">Symbol</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+				<tbody>
+					for _, currency := range data.Currencies {
+						<tr>
+							<th scope="row" class="number">{ currency.Code }</th>
+							<td>{ currency.Name }</td>
+							<td class="number">{ currency.Symbol }</td>
+							<td class="row-actions"><div class="row-actions-group">
+								@webui.DrawerLink("Edit", "/currencies/" + currency.Code + "/edit", false)
+								<form method="post" action={ templ.SafeURL("/currencies/" + currency.Code + "/delete") } hx-post={ "/currencies/" + currency.Code + "/delete" } hx-target="#currencies-content" hx-swap="outerHTML" hx-confirm="Delete this currency?"><button class="button--danger" type="submit" aria-label={ "Delete " + currency.Code }>Delete</button></form>
+							</div></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+	@webui.Pagination("Currency pages", currencyPageURL(data.Page > 1, data.Page - 1), data.Page, currencyPageURL(data.HasNext, data.Page + 1), "#currencies-content")
+}
+
+templ currencyFormPage(data currencyFormData) {
+	@webui.AppPage(data.Title + " — Fin", webui.NavigationCurrencies, currencyFormPageContent(data))
+}
+
+templ currencyFormPageContent(data currencyFormData) {
+	<main class="page page--narrow">
+		@webui.PageHeader("Currencies / entry", data.Title, currencyBackAction())
+		@webui.Panel("currency-form", data.Title, nil, currencyForm(data))
+	</main>
+}
+
+templ currencyBackAction() { <a class="button button--quiet" href="/currencies">Back to currencies</a> }
+
+templ currencyForm(data currencyFormData) {
+	@webui.Alert(data.Error)
+	<p class="drawer-intro">{ data.Intro }</p>
+	<form class="drawer-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } hx-target="#currencies-content" hx-swap="outerHTML">
+		if !data.Edit {
+			<fieldset class="drawer-section">
+				<legend>Choose a currency</legend>
+				<label class="field" for="currency-preset">Common currency
+					<select id="currency-preset" name="preset_code" data-currency-preset>
+						<option value="">Select a preset</option>
+						for _, preset := range currencyPresets {
+							<option value={ preset.Code } selected?={ data.PresetCode == preset.Code } data-name={ preset.Name } data-symbol={ preset.Symbol }>{ preset.Code } — { preset.Name } ({ preset.Symbol })</option>
+						}
+						<option value="custom" selected?={ data.PresetCode == "custom" }>Custom currency</option>
+					</select>
+				</label>
+			</fieldset>
+		}
+		<fieldset class="drawer-section" data-custom-currency>
+			<legend>Currency details</legend>
+			<div class="form-grid">
+				<label class="field">Code<input name="code" value={ data.Code } autocomplete="off" autocapitalize="characters" required?={ data.Edit || data.PresetCode == "custom" }/></label>
+				<label class="field">Symbol<input name="symbol" value={ data.Symbol } autocomplete="off"/></label>
+				<label class="field field--wide">Name<input name="name" value={ data.Name } autocomplete="off" required?={ data.Edit || data.PresetCode == "custom" }/></label>
+			</div>
+		</fieldset>
+		<div class="form-actions"><button type="submit">{ data.SubmitLabel }</button><a class="button button--quiet" href="/currencies" data-drawer-close>Cancel</a></div>
+	</form>
+}
+
+templ statusPage(status int, message string) { @webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationCurrencies, statusContent(status, message)) }
+templ statusContent(status int, message string) {
+	<main class="page page--narrow">@webui.PageHeader("Request error", fmt.Sprint(status), nil)@webui.Panel("currency-error", "Unable to complete request", nil, currencyErrorMessage(message))</main>
+}
+templ currencyErrorMessage(message string) { <p>{ message }</p> }

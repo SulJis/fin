@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Fin — Structured Signal, Spending Detail</title>
+  <style>
+    :root {
+      --bg: #f1eee7;
+      --panel: #fffdf8;
+      --panel-2: #e8e2d7;
+      --ink: #24231f;
+      --muted: #706a60;
+      --line: #d1cabd;
+      --line-strong: #948b7e;
+      --nav: #252420;
+      --nav-ink: #f4f1e9;
+      --nav-muted: #aaa49a;
+      --brand: #3e5f73;
+      --brand-soft: #dce5e8;
+      --positive: #39704a;
+      --positive-soft: #dce8df;
+      --negative: #a44b43;
+      --negative-soft: #eedfdb;
+      --warning: #9a6a27;
+      --warning-soft: #eee4d3;
+      --control: #e8e4dc;
+      --control-hi: #fffef9;
+      --control-edge: #777166;
+      --control-shadow: #aaa398;
+      --focus: #3e5f73;
+      --grid: rgb(72 67 59 / .045);
+      --radius-control: 2px;
+      --radius-overlay: 4px;
+      --border-hairline: 1px;
+      --border-container: 1px;
+      --border-focus: 2px;
+    }
+    html[data-theme="dark"] {
+      --bg: #12110f;
+      --panel: #1b1916;
+      --panel-2: #29251f;
+      --ink: #eee9df;
+      --muted: #aaa196;
+      --line: #3b352e;
+      --line-strong: #665d51;
+      --nav: #090806;
+      --nav-ink: #f0e9de;
+      --nav-muted: #9b9185;
+      --brand: #7fa4b8;
+      --brand-soft: #263b46;
+      --positive: #82bc8f;
+      --positive-soft: #203729;
+      --negative: #e08a82;
+      --negative-soft: #402724;
+      --warning: #d3a45d;
+      --warning-soft: #3d3120;
+      --control: #342f29;
+      --control-hi: #554d43;
+      --control-edge: #817568;
+      --control-shadow: #050403;
+      --focus: #8db3c6;
+      --grid: rgb(196 179 155 / .04);
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+      font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, select { font: inherit; }
+    button, select, a { -webkit-tap-highlight-color: transparent; }
+    a { color: inherit; }
+    :focus-visible { outline: var(--border-focus) solid var(--focus); outline-offset: 2px; }
+    .num { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-variant-numeric: tabular-nums slashed-zero; letter-spacing: -.035em; }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 216px minmax(0, 1fr); grid-template-rows: 58px 1fr; }
+    .top { grid-column: 1 / -1; position: sticky; z-index: 10; top: 0; display: grid; grid-template-columns: 216px 1fr; background: var(--nav); color: var(--nav-ink); border-bottom: var(--border-hairline) solid #514a41; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-right: var(--border-hairline) solid #514a41; text-decoration: none; font-weight: 800; letter-spacing: -.03em; }
+    .brand-mark { width: 26px; height: 26px; display: grid; place-items: center; border: var(--border-container) solid var(--nav-muted); box-shadow: inset 1px 1px 0 #776d62; color: #dce5e8; font: 700 11px ui-monospace, monospace; }
+    .top-main { min-width: 0; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .location { color: var(--nav-muted); font: 10px ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; }
+    .location strong { color: var(--nav-ink); }
+    .top-actions, .head-controls { display: flex; align-items: center; gap: 9px; }
+    .top-actions { margin-left: auto; }
+    .btn, .mini-btn, .view-select, .profile-trigger, .menu-item, .dialog-close {
+      min-height: 30px;
+      border: var(--border-container) solid var(--control-edge);
+      border-radius: var(--radius-control);
+      background: var(--control);
+      color: var(--ink);
+      box-shadow: inset 0 1px 0 var(--control-hi), 2px 2px 0 var(--control-shadow);
+      cursor: pointer;
+    }
+    .btn:hover, .mini-btn:hover, .profile-trigger:hover, .dialog-close:hover { filter: brightness(1.035); }
+    .btn:active, .mini-btn:active, .profile-trigger:active, .dialog-close:active { transform: translate(1px, 1px); box-shadow: inset 1px 1px 0 var(--control-shadow); }
+    .btn { padding: 6px 11px; display: inline-flex; align-items: center; text-decoration: none; font: 750 10px ui-monospace, monospace; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+    .btn.primary { padding-inline: 15px; border-color: color-mix(in srgb, var(--brand) 72%, var(--control-edge)); background: var(--brand); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 3px 3px 0 var(--control-shadow); }
+    .profile-wrap { position: relative; }
+    .profile-trigger { min-width: 32px; padding: 5px 8px; font: 750 10px ui-monospace, monospace; }
+    .profile-menu { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: 246px; padding: 6px; border: var(--border-container) solid var(--line-strong); border-radius: var(--radius-overlay); background: var(--panel); color: var(--ink); box-shadow: 5px 5px 0 rgb(0 0 0 / .28); }
+    .profile-menu[hidden] { display: none; }
+    .profile-summary { padding: 9px 9px 11px; border-bottom: var(--border-hairline) solid var(--line); }
+    .profile-summary strong, .profile-summary span { display: block; }
+    .profile-summary strong { font-size: 12px; }
+    .profile-summary span { margin-top: 2px; color: var(--muted); font: 10px ui-monospace, monospace; }
+    .menu-list { display: grid; gap: 2px; padding-top: 5px; }
+    .menu-item { width: 100%; min-height: 34px; padding: 6px 8px; border-color: transparent; background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 12px; }
+    .menu-item:hover { border-color: var(--line); background: var(--panel-2); }
+    .menu-item .menu-code { color: var(--muted); font: 10px ui-monospace, monospace; }
+    .appearance { margin-top: 5px; padding-top: 5px; border-top: var(--border-hairline) solid var(--line); }
+    .appearance-label { padding: 5px 8px; color: var(--muted); font: 10px ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+    .theme-options { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .theme-options button { min-height: 30px; margin-left: -1px; border: var(--border-hairline) solid var(--line); border-radius: 0; background: var(--panel); color: var(--muted); font: 10px ui-monospace, monospace; cursor: pointer; }
+    .theme-options button:first-child { margin-left: 0; border-radius: var(--radius-control) 0 0 var(--radius-control); }
+    .theme-options button:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+    .theme-options button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--brand); background: var(--brand-soft); color: var(--ink); }
+    .sidebar { grid-row: 2; position: sticky; top: 58px; height: calc(100vh - 58px); padding: 16px 12px 48px; border-right: var(--border-hairline) solid var(--line); background: color-mix(in srgb, var(--panel) 94%, transparent); display: flex; flex-direction: column; }
+    .nav-label, .overline, .metric-label, .flow-stats small, .portfolio-total small { font: 10px ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }
+    .nav-label { padding: 10px 9px 6px; color: var(--muted); }
+    .sidebar nav { display: grid; gap: 2px; }
+    .sidebar nav a { min-height: 36px; display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: center; padding: 7px 9px; border: var(--border-container) solid transparent; color: var(--muted); text-decoration: none; font-size: 13px; }
+    .sidebar nav a:hover { border-color: var(--line); background: var(--panel); color: var(--ink); }
+    .sidebar nav a[aria-current="page"] { border-color: var(--line-strong); background: var(--panel); color: var(--ink); box-shadow: inset 3px 0 0 var(--brand); }
+    .nav-code { font: 10px ui-monospace, monospace; }
+    .nav-code { color: var(--brand); }
+    .sidebar-status { margin-top: auto; padding: 14px 9px 0; border-top: var(--border-hairline) solid var(--line); }
+    .system-state { margin: 0 0 13px; display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 650; }
+    .system-state::before { content: ""; width: 7px; height: 7px; flex: 0 0 auto; background: var(--positive); }
+    .system-meta { margin: 0; display: grid; gap: 10px; }
+    .system-meta div { display: grid; gap: 2px; }
+    .system-meta dt, .system-meta dd { margin: 0; }
+    .system-meta dt { color: var(--muted); font-size: 10px; }
+    .system-meta dd { color: var(--ink); font: 10px ui-monospace, monospace; }
+    .main { width: 100%; max-width: 1680px; min-width: 0; margin-inline: auto; padding: 22px 24px 58px; }
+    .page-head { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding: 3px 0 18px; }
+    .overline { margin: 0 0 5px; color: var(--brand); }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.1; letter-spacing: -.04em; }
+    .selector { position: relative; min-width: 0; }
+    .selector::after { content: "▾"; position: absolute; right: 9px; top: 50%; transform: translateY(-52%); color: var(--muted); font-size: 10px; pointer-events: none; }
+    .view-select { min-height: 32px; padding: 6px 29px 6px 9px; appearance: none; font: 10px ui-monospace, monospace; text-transform: uppercase; }
+    .currency-select { min-width: 78px; }
+    .period-select { min-width: 120px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); border: var(--border-container) solid var(--line-strong); background: var(--panel); }
+    .metric { min-height: 116px; padding: 15px; border-right: var(--border-hairline) solid var(--line); position: relative; }
+    .metric:last-child { border-right: 0; }
+    .metric-label { color: var(--muted); }
+    .metric-value { display: block; margin-top: 17px; font-size: clamp(19px, 2.1vw, 27px); }
+    .metric-foot { display: block; margin-top: 9px; color: var(--muted); font-size: 11px; }
+    .favorable { color: var(--positive); }
+    .unfavorable { color: var(--negative); }
+    .upper-grid, .lower-grid { display: grid; gap: 12px; margin-top: 12px; }
+    .upper-grid { grid-template-columns: minmax(0, 1.55fr) minmax(310px, .65fr); }
+    .lower-grid { grid-template-columns: minmax(360px, .85fr) minmax(440px, 1.15fr); }
+    .panel { min-width: 0; border: var(--border-container) solid var(--line-strong); background: var(--panel); }
+    .panel-head { min-height: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: var(--border-hairline) solid var(--line); }
+    .panel-head h2 { margin: 0; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+    .mini-btn { padding: 5px 8px; display: inline-flex; align-items: center; text-decoration: none; font: 10px ui-monospace, monospace; letter-spacing: .03em; text-transform: uppercase; }
+    .flow-stats { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 30px; padding: 13px 14px 0; }
+    .flow-stats small, .flow-stats strong { display: block; }
+    .flow-stats small { color: var(--muted); }
+    .flow-stats strong { margin-top: 3px; font-size: 14px; }
+    .chart-legend { margin-left: auto; display: flex; align-items: center; gap: 14px; color: var(--muted); font: 10px ui-monospace, monospace; text-transform: uppercase; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-line { width: 18px; height: 2px; background: var(--positive); }
+    .legend-bar { width: 8px; height: 8px; background: var(--negative); opacity: .72; }
+    .chart { height: 240px; padding: 2px 11px 10px; }
+    .chart svg, .portfolio-chart svg { width: 100%; height: 100%; }
+    .chart-grid { stroke: var(--line); stroke-width: 1; }
+    .income-area { fill: var(--positive-soft); opacity: .85; }
+    .income-line { fill: none; stroke: var(--positive); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+    .portfolio-line { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+    .expense-bar { fill: var(--negative); opacity: .68; }
+    .chart-label { fill: var(--muted); font: 10px ui-monospace, monospace; }
+    .accounts-panel { display: flex; flex-direction: column; }
+    .account { display: grid; grid-template-columns: 30px 1fr auto; gap: 9px; align-items: center; padding: 11px 12px; border-bottom: var(--border-hairline) solid var(--line); }
+    .account-code { padding: 4px 3px; border: var(--border-hairline) solid var(--line); background: var(--panel-2); text-align: center; font: 10px ui-monospace, monospace; }
+    .account-copy strong, .account-copy span { display: block; }
+    .account-copy strong { font-size: 12px; }
+    .account-copy span { color: var(--muted); font: 11px ui-monospace, monospace; }
+    .account > .num { font-size: 13px; font-weight: 750; }
+    .account-summary { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; background: var(--panel-2); }
+    .account-stat { min-height: 61px; padding: 10px 12px; border-top: var(--border-hairline) solid var(--line); }
+    .account-stat:nth-child(odd) { border-right: var(--border-hairline) solid var(--line); }
+    .account-stat small, .account-stat strong, .account-stat span { display: block; }
+    .account-stat small { color: var(--muted); font: 10px ui-monospace, monospace; text-transform: uppercase; }
+    .account-stat strong { margin-top: 5px; font-size: 14px; }
+    .account-stat span { margin-top: 4px; color: var(--muted); font: 10px ui-monospace, monospace; }
+    .rate-info { border: 0; padding: 0; background: transparent; color: var(--brand); font: inherit; cursor: help; }
+    .account-alerts { grid-column: 1 / -1; display: grid; gap: 6px; padding: 8px; border-top: var(--border-hairline) solid var(--line); background: var(--panel); }
+    .account-alert { min-height: 34px; padding: 6px 8px; display: flex; align-items: center; gap: 8px; border: var(--border-container) solid color-mix(in srgb, var(--warning) 45%, var(--line)); background: var(--warning-soft); color: var(--ink); text-decoration: none; font-size: 12px; }
+    .account-alert::before { content: ""; width: 7px; height: 7px; flex: 0 0 auto; background: var(--warning); }
+    .account-alert strong { margin-left: auto; color: var(--warning); font: 750 11px ui-monospace, monospace; }
+    .spending-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .spending-panel { display: flex; flex-direction: column; }
+    .spending-total { color: var(--ink); font-size: 14px; }
+    .spending-row { padding: 11px 14px 13px; display: flex; flex: 1; flex-direction: column; justify-content: center; border-bottom: var(--border-hairline) solid var(--line); }
+    .spending-row:last-child { border-bottom: 0; }
+    .spending-copy { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+    .spending-rank { color: var(--muted); font: 10px ui-monospace, monospace; }
+    .spending-name { font-size: 12px; font-weight: 650; }
+    .spending-share { color: var(--muted); font: 10px ui-monospace, monospace; }
+    .spending-amount { min-width: 72px; text-align: right; font-size: 13px; }
+    .spending-track { position: relative; height: 11px; overflow: hidden; background: var(--panel-2); -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 5px), transparent calc(5% - 5px) 5%); mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 5px), transparent calc(5% - 5px) 5%); }
+    .spending-track::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: color-mix(in srgb, var(--ink) 62%, var(--panel)); }
+    .insights-panel { display: flex; flex-direction: column; }
+    .insight-hero { padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; border-bottom: var(--border-hairline) solid var(--line); background: var(--panel-2); }
+    .insight-hero small, .insight-hero strong, .insight-hero span { display: block; }
+    .insight-hero small { color: var(--muted); font: 10px ui-monospace, monospace; text-transform: uppercase; }
+    .insight-hero strong { margin-top: 5px; font-size: 25px; }
+    .insight-hero span { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .insight-hero > .num { color: var(--ink); font-size: 14px; }
+    .insight-list { margin: 0; display: grid; flex: 1; }
+    .insight-list div { min-height: 48px; padding: 9px 13px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; border-bottom: var(--border-hairline) solid var(--line); }
+    .insight-list div:last-child { border-bottom: 0; }
+    .insight-list dt, .insight-list dd { margin: 0; }
+    .insight-list dt { font-size: 12px; }
+    .insight-list dt span { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .insight-list dd { text-align: right; font: 750 12px ui-monospace, monospace; }
+    .transaction-list { padding: 0 12px; }
+    .transaction { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: var(--border-hairline) solid var(--line); }
+    .transaction:last-child { border-bottom: 0; }
+    .transaction strong, .transaction span { display: block; }
+    .transaction strong { font-size: 12px; }
+    .transaction .meta { margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .transaction > .num { text-align: right; font-size: 13px; font-weight: 750; }
+    .portfolio-top { display: grid; grid-template-columns: 1fr 1.1fr; border-bottom: var(--border-hairline) solid var(--line); }
+    .portfolio-total { padding: 14px; border-right: var(--border-hairline) solid var(--line); }
+    .portfolio-total small, .portfolio-total strong, .portfolio-total span { display: block; }
+    .portfolio-total small { color: var(--muted); }
+    .portfolio-total strong { margin-top: 5px; font-size: 21px; }
+    .portfolio-total span { margin-top: 7px; color: var(--positive); font: 11px ui-monospace, monospace; }
+    .portfolio-chart { height: 96px; padding: 10px; }
+    .holding { display: grid; grid-template-columns: 44px minmax(70px, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 13px; border-bottom: var(--border-hairline) solid var(--line); }
+    .holding:last-child { border-bottom: 0; }
+    .symbol { font: 750 11px ui-monospace, monospace; }
+    .allocation { height: 6px; background: var(--panel-2); }
+    .allocation i { display: block; height: 100%; background: var(--ink); }
+    .holding .num { text-align: right; font-size: 12px; font-weight: 700; }
+    .holding .share { min-width: 38px; color: var(--muted); }
+    .shortcut-dock { position: fixed; z-index: 8; left: 216px; right: 0; bottom: 0; height: 38px; padding: 0 24px; border-top: var(--border-container) solid var(--line-strong); background: color-mix(in srgb, var(--panel) 95%, transparent); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: space-between; color: var(--muted); font: 10px ui-monospace, monospace; text-transform: uppercase; }
+    .shortcut-set { display: flex; align-items: center; gap: 18px; }
+    .shortcut-dock a, .shortcut-dock button { color: inherit; text-decoration: none; }
+    .shortcut-dock button { border: 0; padding: 0; background: transparent; cursor: pointer; font: inherit; text-transform: inherit; }
+    kbd { display: inline-block; min-width: 22px; margin-right: 4px; padding: 2px 5px; border: var(--border-container) solid var(--control-edge); border-radius: var(--radius-control); background: var(--control); color: var(--ink); box-shadow: inset 0 1px 0 var(--control-hi), 1px 1px 0 var(--control-shadow); text-align: center; font: 10px ui-monospace, monospace; }
+    .mobile-nav { display: none; }
+    dialog { width: min(430px, calc(100vw - 28px)); padding: 0; border: var(--border-container) solid var(--line-strong); border-radius: var(--radius-overlay); background: var(--panel); color: var(--ink); box-shadow: 5px 5px 0 rgb(0 0 0 / .35); }
+    dialog::backdrop { background: rgb(15 12 10 / .55); }
+    .dialog-head { min-height: 46px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: var(--border-hairline) solid var(--line); }
+    .dialog-head h2 { margin: 0; font-size: 11px; text-transform: uppercase; }
+    .dialog-close { padding: 4px 8px; font: 10px ui-monospace, monospace; text-transform: uppercase; }
+    .shortcut-list { margin: 0; padding: 6px 13px 13px; }
+    .shortcut-list div { display: grid; grid-template-columns: 88px 1fr; align-items: center; padding: 9px 0; border-bottom: var(--border-hairline) solid var(--line); }
+    .shortcut-list div:last-child { border-bottom: 0; }
+    .shortcut-list dt, .shortcut-list dd { margin: 0; }
+    .shortcut-list dd { color: var(--muted); font-size: 12px; }
+    @media (max-width: 1080px) {
+      .app, .top { grid-template-columns: 70px minmax(0, 1fr); }
+      .brand { padding: 0; justify-content: center; }
+      .brand-name { display: none; }
+      .sidebar { padding-inline: 8px; }
+      .sidebar nav a { grid-template-columns: 1fr; text-align: center; padding: 9px 4px; }
+      .sidebar nav a span:not(.nav-code), .nav-label, .sidebar-status { display: none; }
+      .upper-grid, .lower-grid { grid-template-columns: 1fr; }
+      .accounts-panel { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .accounts-panel .panel-head, .account-summary { grid-column: 1 / -1; }
+      .account { border-right: var(--border-hairline) solid var(--line); }
+      .account:nth-child(4) { border-right: 0; }
+      .shortcut-dock { left: 70px; }
+    }
+    @media (max-width: 720px) {
+      .app { display: block; }
+      .top { height: 58px; grid-template-columns: 50px 1fr; }
+      .brand { border-right: 0; }
+      .location, .sidebar { display: none; }
+      .top-main { padding-inline: 10px; }
+      .top-actions .btn.primary { display: none; }
+      .main { padding: 15px 13px 72px; }
+      .page-head { align-items: start; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric { min-height: 110px; padding: 12px; }
+      .metric:nth-child(2) { border-right: 0; }
+      .metric:nth-child(n+3) { border-top: var(--border-hairline) solid var(--line); }
+      .metric:nth-child(3) { border-right: var(--border-hairline) solid var(--line); }
+      .metric-value { font-size: clamp(16px, 5vw, 21px); }
+      .accounts-panel { display: block; }
+      .spending-grid { grid-template-columns: 1fr; }
+      .account { border-right: 0; }
+      .portfolio-top { grid-template-columns: 1fr 1fr; }
+      .holding { grid-template-columns: 42px minmax(60px, 1fr) auto; }
+      .holding .share { display: none; }
+      .shortcut-dock { display: none; }
+      .mobile-nav { position: fixed; z-index: 8; inset: auto 0 0; height: 58px; display: flex; align-items: center; justify-content: space-around; border-top: var(--border-container) solid var(--line-strong); background: var(--panel); }
+      .mobile-nav a { color: var(--muted); text-decoration: none; font: 10px ui-monospace, monospace; text-transform: uppercase; }
+      .mobile-nav .mobile-add { min-width: 58px; min-height: 36px; display: grid; place-items: center; border: var(--border-container) solid color-mix(in srgb, var(--brand) 72%, var(--control-edge)); border-radius: var(--radius-control); background: var(--brand); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 2px 2px 0 var(--control-shadow); font-weight: 750; transform: translateY(-3px); }
+    }
+    @media (max-width: 520px) {
+      .page-head { display: block; }
+      .head-controls { margin-top: 13px; }
+      .selector { flex: 1; }
+      .view-select { width: 100%; }
+      .portfolio-top { display: block; }
+      .portfolio-total { border-right: 0; border-bottom: var(--border-hairline) solid var(--line); }
+      .profile-menu { position: fixed; top: 64px; right: 8px; left: 8px; width: auto; }
+      .spending-copy { grid-template-columns: 24px minmax(0, 1fr) auto; }
+      .spending-share { display: none; }
+    }
+    @media (max-width: 390px) {
+      .top-actions { gap: 6px; }
+      .metric-foot { font-size: 10px; }
+      .account-summary { grid-template-columns: 1fr; }
+      .account-alerts { grid-column: 1; }
+      .account-stat:nth-child(odd) { border-right: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <a class="brand" href="#"><span class="brand-mark">F</span><span class="brand-name">FIN</span></a>
+      <div class="top-main">
+        <span class="location">workspace: personal / <strong>overview</strong></span>
+        <div class="top-actions">
+          <a class="btn primary" id="new-transaction" href="#transactions" aria-keyshortcuts="N" data-new-transaction>+ Add transaction</a>
+          <div class="profile-wrap">
+            <button class="profile-trigger" type="button" aria-label="Open profile and preferences" aria-expanded="false" aria-controls="profile-menu" data-profile-trigger>SK ▾</button>
+            <div class="profile-menu" id="profile-menu" hidden>
+              <div class="profile-summary"><strong>Suljis K.</strong><span>PERSONAL WORKSPACE</span></div>
+              <div class="menu-list">
+                <button class="menu-item" type="button"><span>Profile</span><span class="menu-code">PR</span></button>
+                <button class="menu-item" type="button"><span>Workspace settings</span><span class="menu-code">WS</span></button>
+                <button class="menu-item" type="button"><span>Currencies</span><span class="menu-code">FX</span></button>
+                <button class="menu-item" type="button" data-open-shortcuts><span>Keyboard shortcuts</span><span class="menu-code">?</span></button>
+              </div>
+              <div class="appearance"><div class="appearance-label">Appearance</div><div class="theme-options" role="group" aria-label="Color theme"><button type="button" data-set-theme="light" aria-pressed="true">Light</button><button type="button" data-set-theme="dark" aria-pressed="false">Dark</button><button type="button" data-set-theme="system" aria-pressed="false">System</button></div></div>
+              <div class="menu-list"><button class="menu-item" type="button"><span>Sign out</span><span class="menu-code">⇥</span></button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <aside class="sidebar" aria-label="Primary navigation">
+      <span class="nav-label">Ledger</span>
+      <nav><a aria-current="page" href="#"><span class="nav-code">OV</span><span>Overview</span></a><a href="#accounts"><span class="nav-code">AC</span><span>Accounts</span></a><a href="#transactions"><span class="nav-code">TX</span><span>Transactions</span></a><a href="#"><span class="nav-code">CT</span><span>Categories</span></a></nav>
+      <span class="nav-label">Wealth</span>
+      <nav><a href="#portfolio"><span class="nav-code">IN</span><span>Investments</span></a></nav>
+      <span class="nav-label">Data</span>
+      <nav><a href="#"><span class="nav-code">CN</span><span>Connections</span></a></nav>
+      <footer class="sidebar-status" aria-label="System information">
+        <p class="system-state">All systems operational</p>
+        <dl class="system-meta">
+          <div><dt>Last sync</dt><dd class="num">09:42</dd></div>
+          <div><dt>Exchange rates</dt><dd class="num">TODAY</dd></div>
+          <div><dt>Version</dt><dd class="num">0.0.1</dd></div>
+        </dl>
+      </footer>
+    </aside>
+    <main class="main">
+      <div class="page-head">
+        <div><p class="overline">13 Jul 2026 · Reporting snapshot</p><h1>Financial overview</h1></div>
+        <div class="head-controls">
+          <label class="selector"><span hidden>Reporting currency</span><select class="view-select currency-select" aria-label="Reporting currency"><option>$ USD</option><option>€ EUR</option><option>₴ UAH</option></select></label>
+          <label class="selector"><span hidden>Reporting period</span><select class="view-select period-select" aria-label="Reporting period"><option>JUL 2026</option><option>JUN 2026</option><option>YTD 2026</option></select></label>
+        </div>
+      </div>
+      <section class="metrics" aria-label="Financial summary">
+        <article class="metric"><span class="metric-label">Net worth</span><strong class="metric-value num">$42,580.24</strong><span class="metric-foot"><b class="favorable num">+3.8%</b> / previous month</span></article>
+        <article class="metric"><span class="metric-label">Income</span><strong class="metric-value num">$6,840.00</strong><span class="metric-foot"><b class="favorable num">+$420.00</b> / June</span></article>
+        <article class="metric"><span class="metric-label">Expenses</span><strong class="metric-value num">$3,214.68</strong><span class="metric-foot"><b class="unfavorable num">+6.2%</b> / above June</span></article>
+        <article class="metric"><span class="metric-label">Savings rate</span><strong class="metric-value num">53.0%</strong><span class="metric-foot"><b class="favorable num">+2.4 pts</b> / current</span></article>
+      </section>
+      <div class="upper-grid">
+        <section class="panel" aria-labelledby="flow-title"><div class="panel-head"><h2 id="flow-title">Cash flow / 6M</h2><a class="mini-btn" href="#">Inspect report</a></div><div class="flow-stats"><span><small>Income sum</small><strong class="num">$37,240</strong></span><span><small>Expense sum</small><strong class="num">$19,806</strong></span><span><small>Net cash flow</small><strong class="num favorable">+$17,434</strong></span><div class="chart-legend" aria-label="Chart legend"><span class="legend-item"><i class="legend-line"></i>Income</span><span class="legend-item"><i class="legend-bar"></i>Expenses</span></div></div><div class="chart"><svg viewBox="0 0 680 200" role="img" aria-label="Income and expense trends from February to July">
+          <g><line class="chart-grid" x1="38" y1="22" x2="655" y2="22"/><line class="chart-grid" x1="38" y1="68" x2="655" y2="68"/><line class="chart-grid" x1="38" y1="114" x2="655" y2="114"/><line class="chart-grid" x1="38" y1="160" x2="655" y2="160"/></g><g class="chart-label"><text x="2" y="26">$8K</text><text x="10" y="164">$0</text></g>
+          <polygon class="income-area" points="30,82 150,62 265,50 380,54 495,39 655,24 655,160 30,160"/><polyline class="income-line" points="30,82 150,62 265,50 380,54 495,39 655,24"/>
+          <g><rect class="expense-bar" x="62" y="121" width="24" height="39"/><rect class="expense-bar" x="182" y="110" width="24" height="50"/><rect class="expense-bar" x="302" y="115" width="24" height="45"/><rect class="expense-bar" x="422" y="100" width="24" height="60"/><rect class="expense-bar" x="542" y="106" width="24" height="54"/><rect class="expense-bar" x="622" y="92" width="24" height="68"/></g>
+          <g class="chart-label"><text x="30" y="190">FEB</text><text x="150" y="190">MAR</text><text x="270" y="190">APR</text><text x="390" y="190">MAY</text><text x="510" y="190">JUN</text><text x="630" y="190">JUL</text></g>
+        </svg></div></section>
+        <section class="panel accounts-panel" id="accounts" aria-labelledby="accounts-title"><div class="panel-head"><h2 id="accounts-title">Accounts / 03</h2><a class="mini-btn" href="#">Manage</a></div>
+          <div class="account"><span class="account-code">DB</span><span class="account-copy"><strong>Daily banking</strong><span>CHECKING · USD</span></span><b class="num">$8,420.16</b></div>
+          <div class="account"><span class="account-code">SV</span><span class="account-copy"><strong>Rainy day</strong><span>SAVINGS · USD</span></span><b class="num">$24,600.00</b></div>
+          <div class="account"><span class="account-code">EU</span><span class="account-copy"><strong>Travel</strong><span>CURRENT · EUR</span></span><b class="num">€3,420.08</b></div>
+          <div class="account-summary" aria-label="Account status summary">
+            <div class="account-stat"><small>Liquid total / USD</small><strong class="num">$36,754.40</strong><span>Converted using ECB <button class="rate-info" type="button" title="ECB reference rates · converted 13 Jul 2026 at 09:42 EEST" aria-label="Exchange-rate source and conversion time">ⓘ</button> · TODAY 09:42</span></div>
+            <div class="account-stat"><small>Native balances</small><strong class="num">02 USD · 01 EUR</strong><span>Before currency conversion</span></div>
+            <div class="account-alerts" aria-label="Items requiring attention"><a class="account-alert" href="#">Account needs review<strong>01</strong></a><a class="account-alert" href="#transactions">Uncategorized transactions<strong>07</strong></a></div>
+          </div>
+        </section>
+      </div>
+      <div class="spending-grid">
+      <section class="panel spending-panel" aria-labelledby="spending-title">
+        <div class="panel-head"><h2 id="spending-title">Top spending</h2><strong class="spending-total num">$3,214.68</strong></div>
+        <div class="spending-row">
+          <div class="spending-copy"><span class="spending-rank">01</span><span class="spending-name">Housing</span><span class="spending-share num">38.6% OF TOTAL</span><strong class="spending-amount num">$1,240.00</strong></div>
+          <div class="spending-track" style="--fill:38.6%" role="img" aria-label="Housing represents 38.6 percent of total spending"></div>
+        </div>
+        <div class="spending-row">
+          <div class="spending-copy"><span class="spending-rank">02</span><span class="spending-name">Food &amp; dining</span><span class="spending-share num">21.3% OF TOTAL</span><strong class="spending-amount num">$684.00</strong></div>
+          <div class="spending-track" style="--fill:21.3%" role="img" aria-label="Food and dining represents 21.3 percent of total spending"></div>
+        </div>
+        <div class="spending-row">
+          <div class="spending-copy"><span class="spending-rank">03</span><span class="spending-name">Transport</span><span class="spending-share num">12.7% OF TOTAL</span><strong class="spending-amount num">$408.00</strong></div>
+          <div class="spending-track" style="--fill:12.7%" role="img" aria-label="Transport represents 12.7 percent of total spending"></div>
+        </div>
+      </section>
+      <section class="panel insights-panel" aria-labelledby="insights-title">
+        <div class="panel-head"><h2 id="insights-title">Spending insights</h2><span class="num">JUL 2026</span></div>
+        <div class="insight-hero"><div><small>Top three share</small><strong class="num">72.5%</strong><span>Housing, food and transport</span></div><strong class="num">$2,332.00</strong></div>
+        <dl class="insight-list">
+          <div><dt>Largest category<span>Housing · 38.6% of total</span></dt><dd>$1,240.00</dd></div>
+          <div><dt>Month over month<span>Expenses compared with June</span></dt><dd class="unfavorable">+6.2%</dd></div>
+          <div><dt>Remaining categories<span>27.5% outside the top three</span></dt><dd>$882.68</dd></div>
+        </dl>
+      </section>
+      </div>
+      <div class="lower-grid">
+        <section class="panel" id="transactions" aria-labelledby="transactions-title"><div class="panel-head"><h2 id="transactions-title">Recent transactions / 05</h2><a class="mini-btn" href="#">Open ledger</a></div><div class="transaction-list">
+          <div class="transaction"><span><strong>Silpo Market</strong><span class="meta">Groceries · <span class="num">13 JUL</span></span></span><b class="num">−$82.46</b></div>
+          <div class="transaction"><span><strong>Acme Studio</strong><span class="meta">Salary · <span class="num">12 JUL</span></span></span><b class="num favorable">+$3,420.00</b></div>
+          <div class="transaction"><span><strong>Kyiv Digital</strong><span class="meta">Transport · <span class="num">11 JUL</span></span></span><b class="num">−$24.00</b></div>
+          <div class="transaction"><span><strong>Home rent</strong><span class="meta">Housing · <span class="num">08 JUL</span></span></span><b class="num">−$1,240.00</b></div>
+          <div class="transaction"><span><strong>Figma</strong><span class="meta">Software · <span class="num">06 JUL</span></span></span><b class="num">−$15.00</b></div>
+        </div></section>
+        <section class="panel" id="portfolio" aria-labelledby="portfolio-title"><div class="panel-head"><h2 id="portfolio-title">Portfolio / 03</h2><a class="mini-btn" href="#">Open investments</a></div>
+          <div class="portfolio-top"><div class="portfolio-total"><small>Market value</small><strong class="num">$9,540.00</strong><span class="num">+$820.40 · 9.4%</span></div><div class="portfolio-chart"><svg viewBox="0 0 320 90" role="img" aria-label="Portfolio performance over six months"><line class="chart-grid" x1="8" y1="72" x2="312" y2="72"/><polyline class="portfolio-line" points="8,66 62,58 116,61 170,43 224,47 278,27 312,20"/></svg></div></div>
+          <div class="holding"><span class="symbol">VWCE</span><span class="allocation" aria-label="VWCE allocation 54 percent"><i style="width:54%"></i></span><b class="num">$5,151.60</b><span class="num share">54.0%</span></div>
+          <div class="holding"><span class="symbol">AAPL</span><span class="allocation" aria-label="Apple allocation 28 percent"><i style="width:28%"></i></span><b class="num">$2,671.20</b><span class="num share">28.0%</span></div>
+          <div class="holding"><span class="symbol">CASH</span><span class="allocation" aria-label="Cash allocation 18 percent"><i style="width:18%"></i></span><b class="num">$1,717.20</b><span class="num share">18.0%</span></div>
+        </section>
+      </div>
+    </main>
+    <footer class="shortcut-dock" aria-label="Common keyboard shortcuts"><span>Keyboard</span><span class="shortcut-set"><a href="#new-transaction"><kbd>N</kbd>New transaction</a><a href="#accounts"><kbd>G A</kbd>Accounts</a><a href="#portfolio"><kbd>G I</kbd>Investments</a><button type="button" data-open-shortcuts><kbd>?</kbd>All shortcuts</button></span></footer>
+    <nav class="mobile-nav" aria-label="Mobile navigation"><a href="#">Overview</a><a href="#accounts">Accounts</a><a class="mobile-add" href="#transactions" aria-label="Add transaction" data-new-transaction>+ TX</a><a href="#portfolio">Portfolio</a><a href="#transactions">Ledger</a></nav>
+  </div>
+  <dialog id="shortcut-help" aria-labelledby="shortcut-title"><div class="dialog-head"><h2 id="shortcut-title">Keyboard shortcuts</h2><button class="dialog-close" type="button" data-close-shortcuts><kbd>Esc</kbd> Close</button></div><dl class="shortcut-list"><div><dt><kbd>N</kbd></dt><dd>Focus new transaction</dd></div><div><dt><kbd>G</kbd> <kbd>A</kbd></dt><dd>Go to accounts</dd></div><div><dt><kbd>G</kbd> <kbd>I</kbd></dt><dd>Go to investments</dd></div><div><dt><kbd>G</kbd> <kbd>T</kbd></dt><dd>Go to transactions</dd></div><div><dt><kbd>?</kbd></dt><dd>Show this shortcut reference</dd></div></dl></dialog>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const darkMode = matchMedia('(prefers-color-scheme: dark)');
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const themeButtons = [...document.querySelectorAll('[data-set-theme]')];
+      const profileTrigger = document.querySelector('[data-profile-trigger]');
+      const profileMenu = document.querySelector('#profile-menu');
+      const savedTheme = localStorage.getItem('fin-brainstorm-theme') || 'system';
+      function applyTheme(choice) {
+        root.dataset.theme = choice === 'system' ? (darkMode.matches ? 'dark' : 'light') : choice;
+        root.dataset.themeChoice = choice;
+        themeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.setTheme === choice)));
+      }
+      function setProfileMenu(open) {
+        profileMenu.hidden = !open;
+        profileTrigger.setAttribute('aria-expanded', String(open));
+      }
+      profileTrigger.addEventListener('click', () => setProfileMenu(profileMenu.hidden));
+      document.addEventListener('click', event => { if (!profileMenu.hidden && !event.target.closest('.profile-wrap')) setProfileMenu(false); });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape' && !profileMenu.hidden) { setProfileMenu(false); profileTrigger.focus(); } });
+      themeButtons.forEach(button => button.addEventListener('click', () => { localStorage.setItem('fin-brainstorm-theme', button.dataset.setTheme); applyTheme(button.dataset.setTheme); }));
+      darkMode.addEventListener('change', () => { if (root.dataset.themeChoice === 'system') applyTheme('system'); });
+      applyTheme(savedTheme);
+
+      const help = document.querySelector('#shortcut-help');
+      document.querySelectorAll('[data-open-shortcuts]').forEach(button => button.addEventListener('click', () => { setProfileMenu(false); help.showModal(); }));
+      document.querySelector('[data-close-shortcuts]').addEventListener('click', () => help.close());
+      help.addEventListener('click', event => { if (event.target === help) help.close(); });
+      let awaitingGo = false;
+      let goTimer;
+      document.addEventListener('keydown', event => {
+        const editing = event.target instanceof Element && (event.target.matches('input, select, textarea') || event.target.isContentEditable);
+        if (editing || event.metaKey || event.ctrlKey || event.altKey) return;
+        const key = event.key.toLowerCase();
+        if (event.key === '?') { event.preventDefault(); if (!help.open) help.showModal(); return; }
+        if (help.open) return;
+        if (key === 'n') { event.preventDefault(); const action = [...document.querySelectorAll('[data-new-transaction]')].find(element => element.getClientRects().length) || document.querySelector('#new-transaction'); action.focus(); return; }
+        if (key === 'g') { awaitingGo = true; clearTimeout(goTimer); goTimer = setTimeout(() => { awaitingGo = false; }, 1200); return; }
+        if (!awaitingGo) return;
+        const targets = { a: '#accounts', i: '#portfolio', t: '#transactions' };
+        awaitingGo = false; clearTimeout(goTimer);
+        if (targets[key]) { event.preventDefault(); document.querySelector(targets[key]).scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' }); }
+      });
+    })();
+  </script>
+</body>
+</html>

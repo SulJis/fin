@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-13T00:00:00Z",
+  "title": "Design System: Fin",
+  "extensions": {
+    "colorMeta": {
+      "paper-ground": { "role": "neutral", "displayName": "Paper Ground", "canonical": "#f1eee7", "tonalRamp": ["#24231f", "#454139", "#676158", "#8c8478", "#b4ada1", "#d1cabd", "#e8e2d7", "#fffdf8"] },
+      "ledger-ink": { "role": "neutral", "displayName": "Ledger Ink", "canonical": "#24231f", "tonalRamp": ["#12110f", "#24231f", "#4b4841", "#706a60", "#948b7e", "#d1cabd", "#e8e2d7", "#fffdf8"] },
+      "signal-slate": { "role": "primary", "displayName": "Signal Slate", "canonical": "#3e5f73", "tonalRamp": ["#0f1d25", "#1d3543", "#294b5d", "#3e5f73", "#66879a", "#91afbd", "#c1d3db", "#edf5f7"] },
+      "positive": { "role": "tertiary", "displayName": "Positive", "canonical": "#39704a", "tonalRamp": ["#102218", "#1d3b28", "#28583a", "#39704a", "#649377", "#91b59c", "#bed4c4", "#edf5ef"] },
+      "negative": { "role": "tertiary", "displayName": "Negative", "canonical": "#a44b43", "tonalRamp": ["#2d1210", "#51221f", "#77342f", "#a44b43", "#c37269", "#dd9d96", "#edc6c1", "#f9efed"] },
+      "warning": { "role": "tertiary", "displayName": "Warning", "canonical": "#9a6a27", "tonalRamp": ["#291b08", "#4a3010", "#704b19", "#9a6a27", "#bc8d4d", "#d5b17a", "#e8d2aa", "#f7f0df"] }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Page purpose and major financial conclusions." },
+      "body": { "displayName": "Body", "purpose": "Task guidance and explanatory copy." },
+      "label": { "displayName": "Instrument Label", "purpose": "Compact controls, dates, codes, and data labels." }
+    },
+    "shadows": [
+      { "name": "tactile-control", "value": "inset 0 1px 0 var(--color-control-highlight), 2px 2px 0 var(--color-control-shadow)", "purpose": "Makes resting controls feel pressable." },
+      { "name": "overlay-separation", "value": "-8px 0 24px rgb(0 0 0 / 22%)", "purpose": "Separates the modal form drawer from the underlying page." }
+    ],
+    "motion": [
+      { "name": "state-response", "value": "150–250ms ease-out", "purpose": "Reserved for state changes and interaction feedback." },
+      { "name": "reduced-motion", "value": "none", "purpose": "Removes nonessential transitions when reduced motion is requested." }
+    ],
+    "breakpoints": [
+      { "name": "compact-sidebar", "value": "1080px" },
+      { "name": "mobile-shell", "value": "720px" },
+      { "name": "narrow-mobile", "value": "420px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The primary action for a focused task.",
+      "html": "<button class=\"ds-button-primary\">SAVE TRANSACTION</button>",
+      "css": ".ds-button-primary{min-height:2rem;padding:.42rem .7rem;border:1px solid var(--color-control-edge);border-radius:var(--radius-control);background:var(--color-brand);color:#fff;box-shadow:var(--shadow-control);font:750 .66rem var(--font-mono);letter-spacing:.03em;text-transform:uppercase}.ds-button-primary:hover{filter:brightness(1.04)}.ds-button-primary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.ds-button-primary:active{transform:translate(1px,1px);box-shadow:inset 1px 1px 0 var(--color-control-shadow)}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "A secondary action that stays subordinate to the task.",
+      "html": "<button class=\"ds-button-quiet\">CANCEL</button>",
+      "css": ".ds-button-quiet{min-height:2rem;padding:.42rem .7rem;border:1px solid var(--color-control-edge);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-text);font:750 .66rem var(--font-mono);letter-spacing:.03em;text-transform:uppercase}.ds-button-quiet:hover{filter:brightness(1.04)}.ds-button-quiet:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.ds-button-quiet:active{transform:translate(1px,1px)}"
+    },
+    {
+      "name": "Financial Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "A tactile input with an explicit label and visible focus.",
+      "html": "<label class=\"ds-field\">AMOUNT<input inputmode=\"decimal\" value=\"824.60\"></label>",
+      "css": ".ds-field{display:grid;gap:.35rem;color:var(--color-muted);font-size:.78rem;font-weight:650}.ds-field input{min-height:2.25rem;padding:.45rem .55rem;border:1px solid var(--color-control-edge);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-text);box-shadow:inset 1px 1px 0 color-mix(in srgb,var(--color-control-shadow) 55%,transparent);font-family:var(--font-mono);font-variant-numeric:tabular-nums}.ds-field input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}"
+    },
+    {
+      "name": "Active Navigation Item",
+      "kind": "nav",
+      "description": "The current module, identified through multiple visual and semantic cues.",
+      "html": "<a class=\"ds-nav-active\" href=\"#\" aria-current=\"page\"><span>OV</span>Overview</a>",
+      "css": ".ds-nav-active{min-height:36px;display:grid;grid-template-columns:24px 1fr;gap:.5rem;align-items:center;padding:.45rem .55rem;border:1px solid var(--color-line-strong);background:var(--color-surface);color:var(--color-text);box-shadow:inset 3px 0 0 var(--color-brand);text-decoration:none}.ds-nav-active span{color:var(--color-brand);font:.64rem var(--font-mono)}.ds-nav-active:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}"
+    },
+    {
+      "name": "Positive Status",
+      "kind": "chip",
+      "description": "A compact semantic status with text and shape beyond hue.",
+      "html": "<span class=\"ds-badge-positive\">ACTIVE</span>",
+      "css": ".ds-badge-positive{display:inline-flex;align-items:center;gap:.35rem;padding:.22rem .4rem;border:1px solid var(--color-line);background:var(--color-positive-soft);color:var(--color-positive);font:.64rem var(--font-mono);text-transform:uppercase}.ds-badge-positive:before{content:\"\";width:6px;height:6px;background:currentColor}"
+    },
+    {
+      "name": "Working Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "A structurally flat region for related financial information.",
+      "html": "<section class=\"ds-panel\"><h2>CASH FLOW</h2><div>Financial content</div></section>",
+      "css": ".ds-panel{border:1px solid var(--color-line-strong);background:var(--color-surface);color:var(--color-text)}.ds-panel h2{margin:0;padding:.75rem;border-bottom:1px solid var(--color-line);font:.75rem var(--font-sans);letter-spacing:.06em;text-transform:uppercase}.ds-panel div{padding:1rem}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Household Observatory",
+    "overview": "Fin should feel like a quiet place from which a household can observe its financial position with the confidence of a calibrated instrument. Information is dense enough to explain reality, but hierarchy, alignment, and restrained color keep the interface calm. The system is precise and tactile: controls visibly respond, numbers align, boundaries are purposeful, and the product never hides uncertainty behind decorative polish.",
+    "keyCharacteristics": ["Dense but breathable financial information", "Strong alignment and tabular numerals", "Restrained semantic color", "Precise, tactile controls", "Responsive structures rather than shrunken desktop layouts", "Light, near-black, and future custom themes driven by semantic tokens"],
+    "rules": [
+      { "name": "The Signal Rule", "body": "Accent color is reserved for primary action, selection, focus, and data meaning; if it does not help a user act or interpret, remove it.", "section": "colors" },
+      { "name": "The Theme Contract", "body": "Components consume semantic roles. Light, near-black, and custom themes change token values, never component markup.", "section": "colors" },
+      { "name": "The Instrument, Not Terminal Rule", "body": "Monospace clarifies financial data and compact controls. It must never turn prose or the entire product into terminal cosplay.", "section": "typography" },
+      { "name": "The Structural Flatness Rule", "body": "Panels and tables use borders or tonal change, never decorative floating-card shadows.", "section": "elevation" }
+    ],
+    "dos": ["Do answer the current financial position before exposing secondary controls.", "Do explain why totals changed through labels, comparisons, and inspectable underlying records.", "Do preserve precise financial alignment with tabular numerals and stable currency notation.", "Do make keyboard focus visible, keep touch targets usable, and honor reduced motion."],
+    "donts": ["Don't use gamification, streaks, confetti, shame, or artificial urgency.", "Don't resemble a generic tracker assembled from interchangeable metric cards and dashboard templates.", "Don't imitate a banking app or use promotional gloss to imply institutional authority.", "Don't position Fin as a ‘YNAB killer’ in copy or visual rhetoric.", "Don't turn Japanese paper into a costume through decorative grids, simulated grain, or parchment clichés."]
+  }
+}

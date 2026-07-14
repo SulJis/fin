@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Fin UI system showcase</title>
+  <link rel="stylesheet" href="../../internal/delivery/http/webui/assets/app.css">
+</head>
+<body class="public-page">
+  <div class="public-shell">
+    <header class="public-header">
+      <a class="brand" href="#"><span class="brand-mark">F</span><span class="brand-name">FIN</span></a>
+    </header>
+    <main class="public-content content-stack">
+      <header class="page-header">
+        <div><p class="overline">Design reference / production primitives</p><h1>Fin UI system</h1></div>
+        <div class="page-actions"><a class="button button--primary" href="#drawer-form">Open focused form</a><a class="button button--quiet" href="#">Quiet action</a></div>
+      </header>
+      <section class="panel" aria-labelledby="feedback-heading">
+        <header class="panel-header"><h2 id="feedback-heading">Feedback and status</h2></header>
+        <div class="panel-body">
+          <p class="alert alert--error" role="alert">Correct the highlighted form information.</p>
+          <div class="action-row"><span class="badge badge--positive">Active</span><span class="badge badge--muted">Archived</span><strong class="number">$12,480.50</strong></div>
+        </div>
+      </section>
+      <div class="content-grid">
+        <section class="panel" aria-labelledby="form-heading">
+          <header class="panel-header"><h2 id="form-heading">Form</h2></header>
+          <div class="panel-body">
+            <form><div class="form-grid form-grid--single"><label class="field">Name<input value="Daily banking"></label><label class="field">Currency<select><option>USD — US Dollar</option></select></label><div class="form-actions"><button type="button">Save</button></div></div></form>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="table-heading">
+          <header class="panel-header"><h2 id="table-heading">Data table</h2></header>
+          <div class="panel-body"><div class="data-region"><table class="data-table"><thead><tr><th>Account</th><th>Currency</th><th>Status</th></tr></thead><tbody><tr><th>Daily banking</th><td class="number">USD</td><td><span class="badge badge--positive">Active</span></td></tr><tr><th>Travel</th><td class="number">EUR</td><td><span class="badge badge--muted">Archived</span></td></tr></tbody></table></div></div>
+        </section>
+      </div>
+      <section class="panel" aria-labelledby="empty-heading"><header class="panel-header"><h2 id="empty-heading">Empty state</h2></header><div class="panel-body"><div class="empty-state"><p>No records yet.</p></div></div></section>
+      <section class="panel" id="drawer-form" aria-labelledby="drawer-form-heading"><header class="panel-header"><h2 id="drawer-form-heading">Slide-over form content</h2></header><div class="panel-body"><p class="drawer-intro">Focused forms use this hierarchy inside the shared responsive drawer.</p><form class="drawer-form"><fieldset class="drawer-section"><legend>Primary information</legend><div class="form-grid form-grid--single"><label class="field">Description<input value="Groceries"></label><label class="field field--amount">Amount<div class="input-affix"><input value="82.46"><span>USD</span></div></label></div></fieldset><div class="form-actions"><button type="button">Save</button><button class="button--quiet" type="button">Cancel</button></div></form></div></section>
+    </main>
+  </div>
+</body>
+</html>

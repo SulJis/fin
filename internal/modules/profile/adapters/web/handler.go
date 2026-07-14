@@ -90,9 +90,13 @@ func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 }
 
 func (h *Handler) writeStatus(w http.ResponseWriter, r *http.Request, status int, message string) {
+	component := templ.Component(statusPage(status, message))
+	if r.Header.Get("HX-Request") == "true" {
+		component = statusContent(status, message)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	_ = statusContent(status, message).Render(r.Context(), w)
+	_ = component.Render(r.Context(), w)
 }
 
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, data pageData) {

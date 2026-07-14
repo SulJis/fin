@@ -1,51 +1,55 @@
 package web
 
-templ document(title string, content templ.Component) {
-	<!doctype html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1"/>
-			<title>{ title }</title>
-			<script src="/assets/htmx.min.js" defer></script>
-		</head>
-		<body>@content</body>
-	</html>
-}
+import "github.com/suljis/fin/internal/delivery/http/webui"
 
-templ loginPage(data formData) { @document("Sign in — Fin", loginForm(data)) }
+templ loginPage(data formData) { @webui.PublicPage("Sign in — Fin", loginForm(data)) }
 
 templ loginForm(data formData) {
-	<main id="identity-content">
-		<h1>Sign in</h1>
-		<form method="post" action="/login" hx-post="/login" hx-target="#identity-content" hx-swap="outerHTML">
-			if data.Error != "" {
-				<p role="alert">{ data.Error }</p>
-			}
-			<p><label for="login-email">Email</label><input id="login-email" name="email" type="email" autocomplete="email" value={ data.Email } required/></p>
-			<p><label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required/></p>
-			<button type="submit">Sign in</button>
-		</form>
-		<p>New to Fin? <a href="/register">Create an account</a>.</p>
+	<main id="identity-content" class="auth-card">
+		@webui.Panel("identity-panel", "Sign in", nil, loginFields(data))
+		<p class="auth-links">New to Fin? <a href="/register">Create an account</a>.</p>
 	</main>
 }
 
-templ registerPage(data formData) { @document("Create account — Fin", registerForm(data)) }
+templ loginFields(data formData) {
+	@webui.Alert(data.Error)
+	<form method="post" action="/login" hx-post="/login" hx-target="#identity-content" hx-swap="outerHTML">
+		<div class="form-grid form-grid--single">
+			<label class="field" for="login-email">Email<input id="login-email" name="email" type="email" autocomplete="email" value={ data.Email } required/></label>
+			<label class="field" for="login-password">Password<input id="login-password" name="password" type="password" autocomplete="current-password" required/></label>
+			<div class="form-actions"><button type="submit">Sign in</button></div>
+		</div>
+	</form>
+}
+
+templ registerPage(data formData) { @webui.PublicPage("Create account — Fin", registerForm(data)) }
 
 templ registerForm(data formData) {
-	<main id="identity-content">
-		<h1>Create account</h1>
-		<form method="post" action="/register" hx-post="/register" hx-target="#identity-content" hx-swap="outerHTML">
-			if data.Error != "" {
-				<p role="alert">{ data.Error }</p>
-			}
-			<p><label for="register-email">Email</label><input id="register-email" name="email" type="email" autocomplete="email" value={ data.Email } required/></p>
-			<p><label for="register-password">Password</label><input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" required/><small>Use at least 12 characters.</small></p>
-			<button type="submit">Create account</button>
-		</form>
-		<p>Already registered? <a href="/login">Sign in</a>.</p>
+	<main id="identity-content" class="auth-card">
+		@webui.Panel("identity-panel", "Create account", nil, registerFields(data))
+		<p class="auth-links">Already registered? <a href="/login">Sign in</a>.</p>
 	</main>
 }
 
-templ errorPage() { @document("Error — Fin", errorContent()) }
-templ errorContent() { <main id="identity-content"><h1>Something went wrong</h1><p>Please try again.</p></main> }
+templ registerFields(data formData) {
+	@webui.Alert(data.Error)
+	<form method="post" action="/register" hx-post="/register" hx-target="#identity-content" hx-swap="outerHTML">
+		<div class="form-grid form-grid--single">
+			<label class="field" for="register-email">Email<input id="register-email" name="email" type="email" autocomplete="email" value={ data.Email } required aria-invalid={ validationState(data.EmailError) } aria-describedby={ errorReference("register-email-error", data.EmailError) }/>
+				@webui.FieldError("register-email-error", data.EmailError)
+			</label>
+			<label class="field" for="register-password">Password<input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-invalid={ validationState(data.PasswordError) } aria-describedby={ errorReference("register-password-error", data.PasswordError) }/>
+				@webui.FieldError("register-password-error", data.PasswordError)
+			</label>
+			<div class="form-actions"><button type="submit">Create account</button></div>
+		</div>
+	</form>
+}
+
+templ errorPage() { @webui.PublicPage("Error — Fin", errorContent()) }
+templ errorContent() {
+	<main id="identity-content" class="auth-card">
+		@webui.Panel("identity-error", "Something went wrong", nil, identityErrorMessage())
+	</main>
+}
+templ identityErrorMessage() { <p>Please try again.</p> }

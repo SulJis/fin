@@ -77,7 +77,7 @@ func TestListRendersDocumentAndHTMXFragment(t *testing.T) {
 
 	full := serve(mux, http.MethodGet, "/accounts", "", false)
 	if full.Code != http.StatusOK || !strings.Contains(full.Body.String(), "<!doctype html>") ||
-		!strings.Contains(full.Body.String(), "Create account") ||
+		!strings.Contains(full.Body.String(), "Add account") ||
 		!strings.Contains(full.Body.String(), "Next") {
 		t.Fatalf("unexpected full page: %d %s", full.Code, full.Body.String())
 	}
@@ -104,6 +104,27 @@ func TestCreateValidationPreservesValues(t *testing.T) {
 		if !strings.Contains(response.Body.String(), value) {
 			t.Fatalf("response missing %q: %s", value, response.Body.String())
 		}
+	}
+}
+
+func TestAccountFormRoutesRenderFocusedFragments(t *testing.T) {
+	id := uuid.New()
+	mux := newMux(commandFake{}, accountQueryFake{account: accounts.AccountView{
+		UUID: id, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD", Name: "US Dollar"},
+	}})
+
+	create := serve(mux, http.MethodGet, "/accounts/new", "", true)
+	if create.Code != http.StatusOK || strings.Contains(create.Body.String(), "<!doctype html>") ||
+		!strings.Contains(create.Body.String(), `value="USD" selected`) ||
+		!strings.Contains(create.Body.String(), `hx-target="#accounts-content"`) {
+		t.Fatalf("unexpected create fragment: %d %s", create.Code, create.Body.String())
+	}
+
+	rename := serve(mux, http.MethodGet, "/accounts/"+id.String()+"/edit?origin=detail", "", true)
+	if rename.Code != http.StatusOK || !strings.Contains(rename.Body.String(), `value="Cash"`) ||
+		!strings.Contains(rename.Body.String(), `name="origin" value="detail"`) ||
+		!strings.Contains(rename.Body.String(), `hx-target="#account-content"`) {
+		t.Fatalf("unexpected rename fragment: %d %s", rename.Code, rename.Body.String())
 	}
 }
 
@@ -143,7 +164,7 @@ func TestDeleteRedirectsBothClients(t *testing.T) {
 	}
 }
 
-func TestErrorsAndAssetUseHTMLContracts(t *testing.T) {
+func TestErrorsUseHTMLContracts(t *testing.T) {
 	mux := newMux(commandFake{}, accountQueryFake{err: errors.New("database secret")})
 
 	failure := serve(mux, http.MethodGet, "/accounts/"+uuid.NewString(), "", false)
@@ -151,12 +172,6 @@ func TestErrorsAndAssetUseHTMLContracts(t *testing.T) {
 		strings.Contains(failure.Body.String(), "database secret") ||
 		!strings.Contains(failure.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("unsafe error response: %d %s", failure.Code, failure.Body.String())
-	}
-
-	asset := serve(mux, http.MethodGet, "/assets/htmx.min.js", "", false)
-	if asset.Code != http.StatusOK || !strings.Contains(asset.Body.String(), "htmx") ||
-		!strings.Contains(asset.Header().Get("Content-Type"), "text/javascript") {
-		t.Fatalf("unexpected asset: %d %v", asset.Code, asset.Header())
 	}
 }
 
