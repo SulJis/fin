@@ -10,14 +10,14 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/currency"
 	"github.com/suljis/fin/internal/modules/accounts"
-	currencies "github.com/suljis/fin/internal/modules/currencies/queries"
 	"github.com/suljis/fin/internal/pagination"
 )
 
 const pageSize = 10
 
-type CommandService interface {
+type Commands interface {
 	Create(context.Context, string, string) (uuid.UUID, error)
 	Rename(context.Context, uuid.UUID, string) error
 	Archive(context.Context, uuid.UUID) error
@@ -25,19 +25,19 @@ type CommandService interface {
 	Delete(context.Context, uuid.UUID) error
 }
 
-type AccountQueries interface {
+type Queries interface {
 	Get(context.Context, uuid.UUID) (accounts.AccountView, error)
 	List(context.Context, pagination.Page) (pagination.Result[accounts.AccountView], error)
 }
 
 type CurrencyQueries interface {
-	List(context.Context, pagination.Page) (pagination.Result[currencies.CurrencyView], error)
+	List(context.Context, pagination.Page) (pagination.Result[currency.View], error)
 }
 
 type Handler struct {
-	commands   CommandService
-	accounts   AccountQueries
-	currencies CurrencyQueries
+	commands        Commands
+	queries         Queries
+	currencyQueries CurrencyQueries
 }
 
 type accountsPageData struct {
@@ -54,16 +54,16 @@ type accountFormData struct {
 	Title, Intro, Action, SubmitLabel string
 	AccountID, Name, CurrencyCode     string
 	Origin, Target, Error             string
-	Currencies                        []currencies.CurrencyView
+	Currencies                        []currency.View
 	Edit                              bool
 }
 
 func NewHandler(
-	commands CommandService,
-	accountQueries AccountQueries,
+	commands Commands,
+	queries Queries,
 	currencyQueries CurrencyQueries,
 ) *Handler {
-	return &Handler{commands: commands, accounts: accountQueries, currencies: currencyQueries}
+	return &Handler{commands: commands, queries: queries, currencyQueries: currencyQueries}
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
@@ -105,7 +105,7 @@ func (h *Handler) editForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	account, err := h.accounts.Get(r.Context(), id)
+	account, err := h.queries.Get(r.Context(), id)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -147,7 +147,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	account, err := h.accounts.Get(r.Context(), id)
+	account, err := h.queries.Get(r.Context(), id)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -169,7 +169,7 @@ func (h *Handler) rename(w http.ResponseWriter, r *http.Request) {
 	origin := normalizedOrigin(r.FormValue("origin"))
 	if err := h.commands.Rename(r.Context(), id, name); err != nil {
 		if isValidationError(err) {
-			account, getErr := h.accounts.Get(r.Context(), id)
+			account, getErr := h.queries.Get(r.Context(), id)
 			if getErr != nil {
 				h.writeError(w, r, getErr)
 				return
@@ -231,7 +231,7 @@ func (h *Handler) renderMutation(w http.ResponseWriter, r *http.Request, id uuid
 		http.Redirect(w, r, "/accounts/"+id.String(), http.StatusSeeOther)
 		return
 	}
-	account, err := h.accounts.Get(r.Context(), id)
+	account, err := h.queries.Get(r.Context(), id)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -249,7 +249,7 @@ func (h *Handler) renderRenameSuccess(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	if origin == "detail" {
-		account, err := h.accounts.Get(r.Context(), id)
+		account, err := h.queries.Get(r.Context(), id)
 		if err != nil {
 			h.writeError(w, r, err)
 			return
@@ -266,7 +266,7 @@ func (h *Handler) renderRenameSuccess(w http.ResponseWriter, r *http.Request, id
 }
 
 func (h *Handler) newAccountForm(ctx context.Context) (accountFormData, error) {
-	list, err := h.currencies.List(ctx, pagination.New(1, pagination.MaxPageSize))
+	list, err := h.currencyQueries.List(ctx, pagination.New(1, pagination.MaxPageSize))
 	if err != nil {
 		return accountFormData{}, err
 	}
@@ -316,7 +316,7 @@ func normalizedOrigin(value string) string {
 func (h *Handler) listData(r *http.Request) (accountsPageData, error) {
 	pageNumber, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	page := pagination.New(pageNumber, pageSize)
-	accountList, err := h.accounts.List(r.Context(), page)
+	accountList, err := h.queries.List(r.Context(), page)
 	if err != nil {
 		return accountsPageData{}, err
 	}

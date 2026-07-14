@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/currency"
 	"github.com/suljis/fin/internal/pagination"
 )
 
@@ -15,11 +16,7 @@ type Repository interface {
 	Remove(context.Context, Account) error
 }
 
-type CurrencyView struct {
-	Name   string
-	Symbol string
-	Code   string
-}
+type CurrencyView = currency.View
 
 type AccountView struct {
 	UUID     uuid.UUID

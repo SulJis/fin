@@ -10,6 +10,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/suljis/fin/internal/clock"
 	"github.com/suljis/fin/internal/delivery/http/api"
 	"github.com/suljis/fin/internal/modules/identity"
 	identityqueries "github.com/suljis/fin/internal/modules/identity/queries"
@@ -28,11 +29,11 @@ type Queries interface {
 }
 
 type Handler struct {
-	commands  Commands
-	queries   Queries
-	ttl       time.Duration
-	secure    bool
-	cookieNow func() time.Time
+	commands Commands
+	queries  Queries
+	ttl      time.Duration
+	secure   bool
+	clock    clock.Source
 }
 
 type formData struct {
@@ -42,8 +43,8 @@ type formData struct {
 	PasswordError string
 }
 
-func NewHandler(commands Commands, queries Queries, ttl time.Duration, secure bool) *Handler {
-	return &Handler{commands: commands, queries: queries, ttl: ttl, secure: secure, cookieNow: time.Now}
+func NewHandler(commands Commands, queries Queries, ttl time.Duration, secure bool, clock clock.Source) *Handler {
+	return &Handler{commands: commands, queries: queries, ttl: ttl, secure: secure, clock: clock}
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
@@ -175,7 +176,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) setCookie(w http.ResponseWriter, token string) {
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieName, Value: token, Path: "/", HttpOnly: true, Secure: h.secure,
-		SameSite: http.SameSiteLaxMode, Expires: h.cookieNow().UTC().Add(h.ttl),
+		SameSite: http.SameSiteLaxMode, Expires: h.clock.Now().UTC().Add(h.ttl),
 		MaxAge: int(h.ttl.Seconds()),
 	})
 }

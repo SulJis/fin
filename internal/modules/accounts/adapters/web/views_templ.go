@@ -10,7 +10,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 )
 
 func accountsPage(data accountsPageData) templ.Component {
@@ -34,7 +34,7 @@ func accountsPage(data accountsPageData) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage("Accounts — Fin", webui.NavigationAccounts, accountsContent(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage("Accounts — Fin", components.NavigationAccounts, accountsContent(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -67,7 +67,7 @@ func accountsContent(data accountsPageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.BreadcrumbPageHeader("", "", "Accounts", false, accountPageActions()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.BreadcrumbPageHeader("", "", "Accounts", false, accountPageActions()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -75,7 +75,7 @@ func accountsContent(data accountsPageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Drawer("Account").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Drawer("Account").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -108,7 +108,7 @@ func accountPageActions() templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.DrawerLink("New account", "/accounts/new", true).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.DrawerLink("New account", "/accounts/new", true).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -137,7 +137,7 @@ func accountList(data accountsPageData) templ.Component {
 			templ_7745c5c3_Var4 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.Panel("account-list", "All accounts", nil, accountListBody(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("account-list", "All accounts", nil, accountListBody(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -234,12 +234,12 @@ func accountListBody(data accountsPageData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if account.Archived {
-					templ_7745c5c3_Err = webui.StatusBadge("Archived", "muted").Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = components.StatusBadge("Archived", "muted").Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				} else {
-					templ_7745c5c3_Err = webui.StatusBadge("Active", "positive").Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = components.StatusBadge("Active", "positive").Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -248,7 +248,7 @@ func accountListBody(data accountsPageData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = webui.DrawerLink("Rename", "/accounts/"+account.UUID.String()+"/edit?origin=list", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.DrawerLink("Rename", "/accounts/"+account.UUID.String()+"/edit?origin=list", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -275,7 +275,7 @@ func accountListBody(data accountsPageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = webui.Pagination("Account pages", accountPageURL(data.Page > 1, data.Page-1), data.Page, accountPageURL(data.HasNext, data.Page+1), "#account-list").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Pagination("Account pages", accountPageURL(data.Page > 1, data.Page-1), data.Page, accountPageURL(data.HasNext, data.Page+1), "#account-list").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -304,7 +304,7 @@ func accountPage(data accountPageData) templ.Component {
 			templ_7745c5c3_Var11 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage(data.Account.Name+" — Fin", webui.NavigationAccounts, accountContent(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage(data.Account.Name+" — Fin", components.NavigationAccounts, accountContent(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -337,7 +337,7 @@ func accountContent(data accountPageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Breadcrumb("Accounts", "/accounts", data.Account.Name).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Breadcrumb("Accounts", "/accounts", data.Account.Name).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -359,12 +359,12 @@ func accountContent(data accountPageData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if data.Account.Archived {
-			templ_7745c5c3_Err = webui.StatusBadge("Archived", "muted").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.StatusBadge("Archived", "muted").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = webui.StatusBadge("Active", "positive").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.StatusBadge("Active", "positive").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -389,7 +389,7 @@ func accountContent(data accountPageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("account-activity", "Account activity", nil, accountActivity(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("account-activity", "Account activity", nil, accountActivity(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -397,11 +397,11 @@ func accountContent(data accountPageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("account-details", "Account details", nil, accountDetails(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("account-details", "Account details", nil, accountDetails(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("account-status", "Account status", nil, accountStatusActions(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("account-status", "Account status", nil, accountStatusActions(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -435,7 +435,7 @@ func accountContent(data accountPageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Drawer("Rename account").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Drawer("Rename account").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -468,7 +468,7 @@ func accountDetailActions(data accountPageData) templ.Component {
 			templ_7745c5c3_Var16 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.DrawerLink("Edit account", "/accounts/"+data.Account.UUID.String()+"/edit?origin=detail", false).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.DrawerLink("Edit account", "/accounts/"+data.Account.UUID.String()+"/edit?origin=detail", false).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -679,12 +679,12 @@ func accountDetails(data accountPageData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if data.Account.Archived {
-			templ_7745c5c3_Err = webui.StatusBadge("Archived", "muted").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.StatusBadge("Archived", "muted").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = webui.StatusBadge("Active", "positive").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = components.StatusBadge("Active", "positive").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -810,7 +810,7 @@ func accountFormPage(data accountFormData) templ.Component {
 			templ_7745c5c3_Var33 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage(data.Title+" — Fin", webui.NavigationAccounts, accountFormPageContent(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage(data.Title+" — Fin", components.NavigationAccounts, accountFormPageContent(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -843,11 +843,11 @@ func accountFormPageContent(data accountFormData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Accounts / entry", data.Title, accountFormBackAction(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.PageHeader("Accounts / entry", data.Title, accountFormBackAction(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("account-form", data.Title, nil, accountForm(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("account-form", data.Title, nil, accountForm(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -929,7 +929,7 @@ func accountForm(data accountFormData) templ.Component {
 			templ_7745c5c3_Var37 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.Alert(data.Error).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Alert(data.Error).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1164,7 +1164,7 @@ func errorPage(statusCode int, message string) templ.Component {
 			templ_7745c5c3_Var50 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage(fmt.Sprintf("%d — Fin", statusCode), webui.NavigationAccounts, errorContent(statusCode, message)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage(fmt.Sprintf("%d — Fin", statusCode), components.NavigationAccounts, errorContent(statusCode, message)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1197,11 +1197,11 @@ func errorContent(statusCode int, message string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Request error", fmt.Sprint(statusCode), nil).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.PageHeader("Request error", fmt.Sprint(statusCode), nil).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("account-error", "Unable to complete request", nil, errorMessage(message)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("account-error", "Unable to complete request", nil, errorMessage(message)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

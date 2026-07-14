@@ -2,20 +2,20 @@ package web
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 )
 
-templ currenciesPage(data pageData) { @webui.AppPage("Currencies — Fin", webui.NavigationCurrencies, currenciesContent(data)) }
+templ currenciesPage(data pageData) { @components.AppPage("Currencies — Fin", components.NavigationCurrencies, currenciesContent(data)) }
 
 templ currenciesContent(data pageData) {
 	<main id="currencies-content" class="page">
-		@webui.PageHeader("", "Currencies", currencyPageActions())
-		@webui.Panel("currency-list", "Currency catalog", nil, currencyList(data))
-		@webui.Drawer("Currency")
+		@components.PageHeader("", "Currencies", currencyPageActions())
+		@components.Panel("currency-list", "Currency catalog", nil, currencyList(data))
+		@components.Drawer("Currency")
 	</main>
 }
 
-templ currencyPageActions() { @webui.DrawerLink("New currency", "/currencies/new", true) }
+templ currencyPageActions() { @components.DrawerLink("New currency", "/currencies/new", true) }
 
 templ currencyList(data pageData) {
 	if len(data.Currencies) == 0 {
@@ -31,7 +31,7 @@ templ currencyList(data pageData) {
 							<td>{ currency.Name }</td>
 							<td class="number">{ currency.Symbol }</td>
 							<td class="row-actions"><div class="row-actions-group">
-								@webui.DrawerLink("Edit", "/currencies/" + currency.Code + "/edit", false)
+								@components.DrawerLink("Edit", "/currencies/" + currency.Code + "/edit", false)
 								<form method="post" action={ templ.SafeURL("/currencies/" + currency.Code + "/delete") } hx-post={ "/currencies/" + currency.Code + "/delete" } hx-target="#currencies-content" hx-swap="outerHTML" hx-confirm="Delete this currency?"><button class="button--danger" type="submit" aria-label={ "Delete " + currency.Code }>Delete</button></form>
 							</div></td>
 						</tr>
@@ -40,24 +40,24 @@ templ currencyList(data pageData) {
 			</table>
 		</div>
 	}
-	@webui.Pagination("Currency pages", currencyPageURL(data.Page > 1, data.Page - 1), data.Page, currencyPageURL(data.HasNext, data.Page + 1), "#currencies-content")
+	@components.Pagination("Currency pages", currencyPageURL(data.Page > 1, data.Page - 1), data.Page, currencyPageURL(data.HasNext, data.Page + 1), "#currencies-content")
 }
 
 templ currencyFormPage(data currencyFormData) {
-	@webui.AppPage(data.Title + " — Fin", webui.NavigationCurrencies, currencyFormPageContent(data))
+	@components.AppPage(data.Title + " — Fin", components.NavigationCurrencies, currencyFormPageContent(data))
 }
 
 templ currencyFormPageContent(data currencyFormData) {
 	<main class="page page--narrow">
-		@webui.PageHeader("Currencies / entry", data.Title, currencyBackAction())
-		@webui.Panel("currency-form", data.Title, nil, currencyForm(data))
+		@components.PageHeader("Currencies / entry", data.Title, currencyBackAction())
+		@components.Panel("currency-form", data.Title, nil, currencyForm(data))
 	</main>
 }
 
 templ currencyBackAction() { <a class="button button--quiet" href="/currencies">Back to currencies</a> }
 
 templ currencyForm(data currencyFormData) {
-	@webui.Alert(data.Error)
+	@components.Alert(data.Error)
 	<p class="drawer-intro">{ data.Intro }</p>
 	<form class="drawer-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } hx-target="#currencies-content" hx-swap="outerHTML">
 		if !data.Edit {
@@ -86,8 +86,8 @@ templ currencyForm(data currencyFormData) {
 	</form>
 }
 
-templ statusPage(status int, message string) { @webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationCurrencies, statusContent(status, message)) }
+templ statusPage(status int, message string) { @components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationCurrencies, statusContent(status, message)) }
 templ statusContent(status int, message string) {
-	<main class="page page--narrow">@webui.PageHeader("Request error", fmt.Sprint(status), nil)@webui.Panel("currency-error", "Unable to complete request", nil, currencyErrorMessage(message))</main>
+	<main class="page page--narrow">@components.PageHeader("Request error", fmt.Sprint(status), nil)@components.Panel("currency-error", "Unable to complete request", nil, currencyErrorMessage(message))</main>
 }
 templ currencyErrorMessage(message string) { <p>{ message }</p> }

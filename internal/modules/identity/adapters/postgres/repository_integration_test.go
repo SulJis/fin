@@ -12,7 +12,10 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/google/uuid"
+
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	postgrescontainer "github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/suljis/fin/db/migrations"
@@ -77,8 +80,10 @@ func TestIdentitySessionAndProfileLifecycle(t *testing.T) {
 		identitysecurity.BcryptHasher{},
 		identitysecurity.RandomTokenGenerator{},
 		24*time.Hour,
+		id.GeneratorFunc(id.New),
+		clock.SourceFunc(clock.Now),
 	)
-	identityQueries := identityqueries.NewService(identityRepository)
+	identityQueries := identityqueries.NewService(identityRepository, clock.SourceFunc(clock.Now))
 	token, err := identityCommands.Register(
 		ctx, "user@example.com", "correct-horse-battery-staple", "integration-test", "127.0.0.1",
 	)

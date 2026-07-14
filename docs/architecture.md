@@ -131,6 +131,11 @@ This is not full CQRS. Do not add buses, separate read databases, asynchronous p
   `data.items` plus `data.pagination` envelope.
 - Add an interface for a useful boundary, not for every concrete type.
 - Wire concrete implementations explicitly in bootstrap code.
+- Inject `internal/id.Generator` and `internal/clock.Source` where an operation creates an ID or
+	depends on the current time. Bootstrap supplies `id.New` and `clock.Now`; tests supply deterministic fakes.
+- Capture the current time once per application operation and pass it to each related state transition.
+- Put stable cross-feature value vocabulary in focused packages such as `internal/money` and
+	`internal/currency`; do not duplicate currency display models in feature query packages.
 - Cross-module access uses only public command/query APIs, stable identifiers, and DTOs.
 - Avoid generic repositories and `common`, `shared`, or `utils` dumping grounds.
 

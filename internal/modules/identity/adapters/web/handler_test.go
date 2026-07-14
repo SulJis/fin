@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/suljis/fin/internal/clock"
 	"github.com/suljis/fin/internal/modules/identity"
 	identityweb "github.com/suljis/fin/internal/modules/identity/adapters/web"
 )
@@ -19,6 +20,8 @@ type serviceFake struct {
 	principal identity.Principal
 	err       error
 }
+
+var systemClock = clock.SourceFunc(clock.Now)
 
 func (f serviceFake) Register(context.Context, string, string, string, string) (string, error) {
 	return f.token, f.err
@@ -34,7 +37,7 @@ func (f serviceFake) Authenticate(context.Context, string) (identity.Principal, 
 func (f serviceFake) Logout(context.Context, string) error { return f.err }
 
 func TestLoginSetsOpaqueCookieAndRedirectsHTMX(t *testing.T) {
-	handler := identityweb.NewHandler(serviceFake{token: "opaque"}, serviceFake{}, time.Hour, true)
+	handler := identityweb.NewHandler(serviceFake{token: "opaque"}, serviceFake{}, time.Hour, true, systemClock)
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
 	form := url.Values{"email": {"user@example.com"}, "password": {"password"}}.Encode()
@@ -55,7 +58,7 @@ func TestLoginSetsOpaqueCookieAndRedirectsHTMX(t *testing.T) {
 }
 
 func TestAuthenticationMiddlewareProtectsAppRoutes(t *testing.T) {
-	handler := identityweb.NewHandler(serviceFake{}, serviceFake{err: identity.ErrUnauthenticated}, time.Hour, false)
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{err: identity.ErrUnauthenticated}, time.Hour, false, systemClock)
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -76,7 +79,7 @@ func TestAuthenticationMiddlewareProtectsAppRoutes(t *testing.T) {
 }
 
 func TestAuthenticationMiddlewareReturnsJSONProblemForAPI(t *testing.T) {
-	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false)
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false, systemClock)
 	protected := handler.AuthenticationMiddleware(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
 	))
@@ -91,7 +94,7 @@ func TestAuthenticationMiddlewareReturnsJSONProblemForAPI(t *testing.T) {
 }
 
 func TestAuthenticationMiddlewareRejectsCrossSiteMutation(t *testing.T) {
-	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false)
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false, systemClock)
 	protected := handler.AuthenticationMiddleware(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
 	))
@@ -106,7 +109,7 @@ func TestAuthenticationMiddlewareRejectsCrossSiteMutation(t *testing.T) {
 
 func TestInvalidCredentialsRenderSafeFragment(t *testing.T) {
 	handler := identityweb.NewHandler(
-		serviceFake{err: errors.New("database secret")}, serviceFake{}, time.Hour, false,
+		serviceFake{err: errors.New("database secret")}, serviceFake{}, time.Hour, false, systemClock,
 	)
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
@@ -133,7 +136,7 @@ func TestRegistrationValidationRendersFieldErrorsForHTMX(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			handler := identityweb.NewHandler(
-				serviceFake{err: test.err}, serviceFake{}, time.Hour, false,
+				serviceFake{err: test.err}, serviceFake{}, time.Hour, false, systemClock,
 			)
 			mux := http.NewServeMux()
 			handler.RegisterRoutes(mux)
@@ -158,7 +161,7 @@ func TestRegistrationValidationRendersFieldErrorsForHTMX(t *testing.T) {
 }
 
 func TestRegisterPageUsesSimplifiedPasswordRule(t *testing.T) {
-	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false)
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false, systemClock)
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
 	request := httptest.NewRequest(http.MethodGet, "/register", nil)

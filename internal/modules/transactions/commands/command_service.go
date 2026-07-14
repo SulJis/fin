@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	accountqueries "github.com/suljis/fin/internal/modules/accounts/queries"
 	categoryqueries "github.com/suljis/fin/internal/modules/categories/queries"
 	"github.com/suljis/fin/internal/modules/transactions"
@@ -20,8 +22,8 @@ type Service struct {
 	accounts   AccountQueries
 	categories CategoryQueries
 	txManager  transaction.Manager
-	newID      func() uuid.UUID
-	now        func() time.Time
+	ids        id.Generator
+	clock      clock.Source
 }
 
 type AccountQueries interface {
@@ -37,18 +39,20 @@ func NewService(
 	accounts AccountQueries,
 	categories CategoryQueries,
 	txManager transaction.Manager,
+	ids id.Generator,
+	clock clock.Source,
 ) *Service {
 	return &Service{
 		repository: repository, accounts: accounts, categories: categories, txManager: txManager,
-		newID: uuid.New, now: time.Now,
+		ids: ids, clock: clock,
 	}
 }
 
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, input transactions.Input) (uuid.UUID, error) {
+	now := s.clock.Now().UTC()
 	var id uuid.UUID
 	err := s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
-		now := s.now().UTC()
-		tx, err := s.build(txCtx, userID, s.newID(), input, now, now)
+		tx, err := s.build(txCtx, userID, s.ids.New(), input, now, now)
 		if err != nil {
 			return err
 		}
@@ -62,12 +66,13 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, input transactio
 }
 
 func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, input transactions.Input) error {
+	now := s.clock.Now().UTC()
 	return s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		current, err := s.repository.Get(txCtx, userID, id)
 		if err != nil {
 			return err
 		}
-		tx, err := s.build(txCtx, userID, id, input, current.CreatedAt, s.now().UTC())
+		tx, err := s.build(txCtx, userID, id, input, current.CreatedAt, now)
 		if err != nil {
 			return err
 		}
@@ -76,7 +81,8 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, input transa
 }
 
 func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
-	return s.repository.Delete(ctx, userID, id, s.now().UTC())
+	now := s.clock.Now().UTC()
+	return s.repository.Delete(ctx, userID, id, now)
 }
 
 func (s *Service) build(

@@ -9,12 +9,12 @@ type RouteRegistrar interface {
 type Middleware func(http.Handler) http.Handler
 
 type Dependencies struct {
-	features    []RouteRegistrar
+	routes      []RouteRegistrar
 	middlewares []Middleware
 }
 
-func NewDependencies(features ...RouteRegistrar) *Dependencies {
-	return &Dependencies{features: features}
+func NewDependencies(routes ...RouteRegistrar) *Dependencies {
+	return &Dependencies{routes: routes}
 }
 
 func (d *Dependencies) Use(middleware ...Middleware) {

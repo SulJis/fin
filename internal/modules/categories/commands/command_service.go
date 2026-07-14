@@ -2,11 +2,11 @@ package commands
 
 import (
 	"context"
-	"strings"
-	"time"
-
 	"github.com/google/uuid"
+	"strings"
 
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	"github.com/suljis/fin/internal/modules/categories"
 	"github.com/suljis/fin/internal/transaction"
 )
@@ -14,12 +14,12 @@ import (
 type Service struct {
 	repository categories.Repository
 	txManager  transaction.Manager
-	newID      func() uuid.UUID
-	now        func() time.Time
+	ids        id.Generator
+	clock      clock.Source
 }
 
-func NewService(repository categories.Repository, txManager transaction.Manager) *Service {
-	return &Service{repository: repository, txManager: txManager, newID: uuid.New, now: time.Now}
+func NewService(repository categories.Repository, txManager transaction.Manager, ids id.Generator, clock clock.Source) *Service {
+	return &Service{repository: repository, txManager: txManager, ids: ids, clock: clock}
 }
 
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, name, rawType string) (uuid.UUID, error) {
@@ -31,8 +31,8 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name, rawType st
 	if err != nil {
 		return uuid.Nil, err
 	}
-	now := s.now().UTC()
-	category := categories.Category{ID: s.newID(), UserID: userID, Name: name, Type: t, CreatedAt: now, UpdatedAt: now}
+	now := s.clock.Now().UTC()
+	category := categories.Category{ID: s.ids.New(), UserID: userID, Name: name, Type: t, CreatedAt: now, UpdatedAt: now}
 	if err = s.repository.Create(ctx, category); err != nil {
 		return uuid.Nil, err
 	}
@@ -40,6 +40,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name, rawType st
 }
 
 func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, name, rawType string) error {
+	now := s.clock.Now().UTC()
 	return s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		category, err := s.repository.Get(txCtx, userID, id)
 		if err != nil {
@@ -53,11 +54,12 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, name, rawTyp
 		if err != nil {
 			return err
 		}
-		category.Name, category.Type, category.UpdatedAt = name, t, s.now().UTC()
+		category.Name, category.Type, category.UpdatedAt = name, t, now
 		return s.repository.Update(txCtx, category)
 	})
 }
 
 func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
-	return s.repository.Delete(ctx, userID, id, s.now().UTC())
+	now := s.clock.Now().UTC()
+	return s.repository.Delete(ctx, userID, id, now)
 }

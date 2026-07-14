@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	"github.com/suljis/fin/internal/modules/accounts"
 	accountqueries "github.com/suljis/fin/internal/modules/accounts/queries"
 	"github.com/suljis/fin/internal/modules/categories"
@@ -63,6 +65,8 @@ func TestCreatePersistsExactCentsAndUserScope(t *testing.T) {
 		repository, accountQueriesFake{},
 		categoryQueriesFake{category: categories.Category{Type: categories.Expense}},
 		txManager,
+		id.GeneratorFunc(id.New),
+		clock.SourceFunc(clock.Now),
 	)
 	occurred := time.Date(2026, 7, 12, 12, 0, 0, 0, time.FixedZone("local", 7200))
 	_, err := service.Create(context.Background(), userID, transactions.Input{AccountID: uuid.New(), CategoryID: categoryID, Type: "expense", Amount: "12.34", OccurredAt: occurred, Description: " Lunch "})
@@ -80,6 +84,8 @@ func TestCreateRejectsCategoryTypeMismatch(t *testing.T) {
 		repository, accountQueriesFake{},
 		categoryQueriesFake{category: categories.Category{Type: categories.Income}},
 		&txManagerFake{},
+		id.GeneratorFunc(id.New),
+		clock.SourceFunc(clock.Now),
 	)
 	_, err := service.Create(context.Background(), uuid.New(), transactions.Input{AccountID: uuid.New(), CategoryID: uuid.New(), Type: "expense", Amount: "1.00", OccurredAt: time.Now()})
 	if !errors.Is(err, transactions.ErrCategoryType) {

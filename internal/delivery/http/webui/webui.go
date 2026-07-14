@@ -5,18 +5,6 @@ import (
 	"net/http"
 )
 
-type Navigation string
-
-const (
-	NavigationNone         Navigation = ""
-	NavigationOverview     Navigation = "overview"
-	NavigationAccounts     Navigation = "accounts"
-	NavigationTransactions Navigation = "transactions"
-	NavigationCategories   Navigation = "categories"
-	NavigationCurrencies   Navigation = "currencies"
-	NavigationProfile      Navigation = "profile"
-)
-
 //go:embed assets/*
 var assets embed.FS
 

@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/suljis/fin/internal/currency"
 )
 
 var (
@@ -23,8 +25,4 @@ type Currency struct {
 	UpdatedAt time.Time
 }
 
-type CurrencyView struct {
-	Name   string
-	Symbol string
-	Code   string
-}
+type CurrencyView = currency.View

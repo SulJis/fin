@@ -10,7 +10,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 )
 
 func profilePage(data pageData) templ.Component {
@@ -34,7 +34,7 @@ func profilePage(data pageData) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage("Profile — Fin", webui.NavigationProfile, profileContent(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage("Profile — Fin", components.NavigationProfile, profileContent(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -67,7 +67,7 @@ func profileContent(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Workspace / preferences", "Profile", nil).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.PageHeader("Workspace / preferences", "Profile", nil).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -75,11 +75,11 @@ func profileContent(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("profile-details", "Personal details", nil, profileForm(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("profile-details", "Personal details", nil, profileForm(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("profile-session", "Current session", nil, sessionActions(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("profile-session", "Current session", nil, sessionActions(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -112,7 +112,7 @@ func profileForm(data pageData) templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.Alert(data.Error).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Alert(data.Error).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -256,11 +256,11 @@ func statusContent(status int, message string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Request error", fmt.Sprint(status), nil).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.PageHeader("Request error", fmt.Sprint(status), nil).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("profile-error", "Unable to complete request", nil, profileErrorMessage(message)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("profile-error", "Unable to complete request", nil, profileErrorMessage(message)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -293,7 +293,7 @@ func statusPage(status int, message string) templ.Component {
 			templ_7745c5c3_Var12 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationProfile, statusContent(status, message)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationProfile, statusContent(status, message)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

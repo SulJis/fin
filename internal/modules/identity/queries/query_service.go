@@ -3,8 +3,8 @@ package queries
 import (
 	"context"
 	"strings"
-	"time"
 
+	"github.com/suljis/fin/internal/clock"
 	"github.com/suljis/fin/internal/modules/identity"
 )
 
@@ -23,16 +23,16 @@ func PrincipalFromContext(ctx context.Context) (Principal, bool) {
 
 type Service struct {
 	repository identity.Repository
-	now        func() time.Time
+	clock      clock.Source
 }
 
-func NewService(repository identity.Repository) *Service {
-	return &Service{repository: repository, now: time.Now}
+func NewService(repository identity.Repository, clock clock.Source) *Service {
+	return &Service{repository: repository, clock: clock}
 }
 
 func (s *Service) Authenticate(ctx context.Context, token string) (Principal, error) {
 	if strings.TrimSpace(token) == "" {
 		return Principal{}, identity.ErrUnauthenticated
 	}
-	return s.repository.GetPrincipalBySessionHash(ctx, identity.HashToken(token), s.now().UTC())
+	return s.repository.GetPrincipalBySessionHash(ctx, identity.HashToken(token), s.clock.Now().UTC())
 }

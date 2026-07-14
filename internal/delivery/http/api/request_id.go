@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 
-	"github.com/google/uuid"
+	"github.com/suljis/fin/internal/id"
 )
 
 const HeaderRequestID = "X-Request-ID"
@@ -13,7 +13,7 @@ type contextKey string
 const requestIDContextKey contextKey = "request_id"
 
 func NewRequestID() string {
-	return uuid.NewString()
+	return id.New().String()
 }
 
 func WithRequestID(ctx context.Context, requestID string) context.Context {

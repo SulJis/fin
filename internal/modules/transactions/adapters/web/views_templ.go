@@ -10,7 +10,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 	accounts "github.com/suljis/fin/internal/modules/accounts/queries"
 	categories "github.com/suljis/fin/internal/modules/categories/queries"
 )
@@ -36,7 +36,7 @@ func transactionsPage(data pageData) templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage("Transactions — Fin", webui.NavigationTransactions, transactionsContent(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage("Transactions — Fin", components.NavigationTransactions, transactionsContent(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -69,7 +69,7 @@ func transactionsContent(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("", "Transactions", transactionPageActions()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.PageHeader("", "Transactions", transactionPageActions()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -77,11 +77,11 @@ func transactionsContent(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("transaction-filters", "Ledger filters", nil, transactionFilters(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("transaction-filters", "Ledger filters", nil, transactionFilters(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("transaction-list", "Transaction ledger", nil, transactionList(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("transaction-list", "Transaction ledger", nil, transactionList(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -89,7 +89,7 @@ func transactionsContent(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Drawer("Transaction").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Drawer("Transaction").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -122,7 +122,7 @@ func transactionPageActions() templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.DrawerLink("New transaction", "/transactions/new", true).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.DrawerLink("New transaction", "/transactions/new", true).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -365,7 +365,7 @@ func transactionList(data pageData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = webui.DrawerLink("Edit", "/transactions/"+item.ID.String()+"/edit", false).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = components.DrawerLink("Edit", "/transactions/"+item.ID.String()+"/edit", false).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -418,7 +418,7 @@ func transactionList(data pageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = webui.Pagination("Transaction pages", data.PreviousURL, data.Page, data.NextURL, "#transactions-content").Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Pagination("Transaction pages", data.PreviousURL, data.Page, data.NextURL, "#transactions-content").Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -447,7 +447,7 @@ func transactionFormPage(data transactionFormData) templ.Component {
 			templ_7745c5c3_Var20 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage(data.Title+" — Fin", webui.NavigationTransactions, transactionFormPageContent(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage(data.Title+" — Fin", components.NavigationTransactions, transactionFormPageContent(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -480,11 +480,11 @@ func transactionFormPageContent(data transactionFormData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Transactions / entry", data.Title, transactionBackAction()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.PageHeader("Transactions / entry", data.Title, transactionBackAction()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("transaction-form", data.Title, nil, transactionForm(data)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("transaction-form", data.Title, nil, transactionForm(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -546,7 +546,7 @@ func transactionForm(data transactionFormData) templ.Component {
 			templ_7745c5c3_Var23 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.Alert(data.Error).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Alert(data.Error).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1157,7 +1157,7 @@ func statusPage(status int, message string) templ.Component {
 			templ_7745c5c3_Var49 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationTransactions, statusContent(status, message)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationTransactions, statusContent(status, message)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1190,11 +1190,11 @@ func statusContent(status int, message string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Request error", fmt.Sprint(status), nil).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.PageHeader("Request error", fmt.Sprint(status), nil).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.Panel("transaction-error", "Unable to complete request", nil, transactionErrorMessage(message)).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Panel("transaction-error", "Unable to complete request", nil, transactionErrorMessage(message)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

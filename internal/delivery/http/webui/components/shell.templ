@@ -1,0 +1,106 @@
+package components
+
+type Navigation string
+
+const (
+	NavigationNone         Navigation = ""
+	NavigationOverview     Navigation = "overview"
+	NavigationAccounts     Navigation = "accounts"
+	NavigationTransactions Navigation = "transactions"
+	NavigationCategories   Navigation = "categories"
+	NavigationCurrencies   Navigation = "currencies"
+	NavigationProfile      Navigation = "profile"
+)
+
+templ AppShell(active Navigation, content templ.Component) {
+<div class="app-shell">
+	<aside class="sidebar" aria-label="Primary navigation">
+		<a class="brand" href="/" aria-label="Fin overview">Fin</a>
+		<nav class="primary-nav">
+			@NavLink("overview", "Overview", "/", NavigationOverview, active)
+			@NavLink("accounts", "Accounts", "/accounts", NavigationAccounts, active)
+			@NavLink("transactions", "Transactions", "/transactions", NavigationTransactions, active)
+			@NavLink("categories", "Categories", "/categories", NavigationCategories, active)
+			@NavLink("currencies", "Currencies", "/currencies", NavigationCurrencies, active)
+		</nav>
+		<a class="sidebar-profile" href="/profile" aria-label="Open profile" aria-current?={ active == NavigationProfile }>
+			<span class="profile-avatar" aria-hidden="true">AP</span>
+			<span class="profile-copy"><strong>Profile</strong><small>Personal household</small></span>
+		</a>
+		<footer class="sidebar-status">
+			<span>Fin v0.8.2</span>
+			<span>Local data · Ready <i aria-hidden="true"></i></span>
+		</footer>
+	</aside>
+	<div class="app-content">
+		@content
+	</div>
+	<nav class="mobile-nav" aria-label="Mobile navigation">
+		@MobileNavLink("Overview", "/", NavigationOverview, active)
+		@MobileNavLink("Accounts", "/accounts", NavigationAccounts, active)
+		@MobileNavLink("Transactions", "/transactions", NavigationTransactions, active)
+		@MobileNavLink("Currencies", "/currencies", NavigationCurrencies, active)
+		@MobileNavLink("Profile", "/profile", NavigationProfile, active)
+	</nav>
+	<footer class="shortcut-rail" aria-label="Keyboard shortcuts">
+		<span><kbd>N</kbd> New transaction</span>
+		<span><kbd>/</kbd> Search</span>
+		<span><kbd>G</kbd><kbd>A</kbd> Accounts</span>
+		<span><kbd>G</kbd><kbd>T</kbd> Transactions</span>
+		<span><kbd>?</kbd> Shortcuts</span>
+	</footer>
+</div>
+}
+
+templ PublicShell(content templ.Component) {
+<div class="public-shell">
+	<header class="public-header">
+		<a class="brand" href="/" aria-label="Fin home">Fin</a>
+	</header>
+	<div class="public-content">
+		@content
+	</div>
+</div>
+}
+
+templ NavLink(icon string, label string, href string, item Navigation, active Navigation) {
+if item == active {
+<a href={ templ.SafeURL(href) } aria-current="page">
+	@NavIcon(icon)
+	<span>{ label }</span>
+</a>
+} else {
+<a href={ templ.SafeURL(href) }>
+	@NavIcon(icon)
+	<span>{ label }</span>
+</a>
+}
+}
+
+templ NavIcon(icon string) {
+<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+	if icon == "overview" {
+	<path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4Z"></path>
+	}
+	if icon == "accounts" {
+	<path d="M4 9h16M5 9v9m4-9v9m6-9v9m4-9v9M3 18h18M6 6l6-3 6 3"></path>
+	}
+	if icon == "transactions" {
+	<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path>
+	}
+	if icon == "categories" {
+	<path d="M4 5h6v6H4Zm10 0h6v6h-6ZM4 15h6v4H4Zm10 0h6v4h-6Z"></path>
+	}
+	if icon == "currencies" {
+	<path d="M7 7h10M7 12h7M7 17h10M12 4v16"></path>
+	}
+</svg>
+}
+
+templ MobileNavLink(label string, href string, item Navigation, active Navigation) {
+if item == active {
+<a href={ templ.SafeURL(href) } aria-current="page">{ label }</a>
+} else {
+<a href={ templ.SafeURL(href) }>{ label }</a>
+}
+}

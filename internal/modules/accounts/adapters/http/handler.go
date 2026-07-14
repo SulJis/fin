@@ -12,7 +12,7 @@ import (
 	"github.com/suljis/fin/internal/pagination"
 )
 
-type CommandService interface {
+type Commands interface {
 	Create(context.Context, string, string) (uuid.UUID, error)
 	Rename(context.Context, uuid.UUID, string) error
 	Archive(context.Context, uuid.UUID) error
@@ -20,17 +20,17 @@ type CommandService interface {
 	Delete(context.Context, uuid.UUID) error
 }
 
-type QueryService interface {
+type Queries interface {
 	Get(context.Context, uuid.UUID) (accounts.AccountView, error)
 	List(context.Context, pagination.Page) (pagination.Result[accounts.AccountView], error)
 }
 
 type Handler struct {
-	commands CommandService
-	queries  QueryService
+	commands Commands
+	queries  Queries
 }
 
-func NewHandler(commands CommandService, queries QueryService) *Handler {
+func NewHandler(commands Commands, queries Queries) *Handler {
 	return &Handler{commands: commands, queries: queries}
 }
 

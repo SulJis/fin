@@ -2,10 +2,10 @@ package commands
 
 import (
 	"context"
-	"time"
-
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	"github.com/suljis/fin/internal/modules/accounts"
 	"github.com/suljis/fin/internal/transaction"
 )
@@ -13,36 +13,22 @@ import (
 type CommandService struct {
 	repository accounts.Repository
 	txManager  transaction.Manager
-	newID      func() uuid.UUID
-	now        func() time.Time
-}
-
-type Option func(*CommandService)
-
-func WithIDGenerator(generator func() uuid.UUID) Option {
-	return func(service *CommandService) { service.newID = generator }
-}
-
-func WithClock(clock func() time.Time) Option {
-	return func(service *CommandService) { service.now = clock }
+	ids        id.Generator
+	clock      clock.Source
 }
 
 func NewService(
 	repository accounts.Repository,
 	txManager transaction.Manager,
-	options ...Option,
+	ids id.Generator,
+	clock clock.Source,
 ) *CommandService {
-	service := &CommandService{
-		repository: repository, txManager: txManager, newID: uuid.New, now: time.Now,
-	}
-	for _, option := range options {
-		option(service)
-	}
-	return service
+	return &CommandService{repository: repository, txManager: txManager, ids: ids, clock: clock}
 }
 
 func (s *CommandService) Create(ctx context.Context, name, currencyCode string) (uuid.UUID, error) {
-	account, err := accounts.New(s.newID(), name, currencyCode, s.now())
+	now := s.clock.Now().UTC()
+	account, err := accounts.New(s.ids.New(), name, currencyCode, now)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -54,21 +40,24 @@ func (s *CommandService) Create(ctx context.Context, name, currencyCode string) 
 }
 
 func (s *CommandService) Rename(ctx context.Context, id uuid.UUID, name string) error {
+	now := s.clock.Now().UTC()
 	return s.change(ctx, id, func(account *accounts.Account) error {
-		return account.Rename(name, s.now())
+		return account.Rename(name, now)
 	})
 }
 
 func (s *CommandService) Archive(ctx context.Context, id uuid.UUID) error {
+	now := s.clock.Now().UTC()
 	return s.change(ctx, id, func(account *accounts.Account) error {
-		account.Archive(s.now())
+		account.Archive(now)
 		return nil
 	})
 }
 
 func (s *CommandService) Unarchive(ctx context.Context, id uuid.UUID) error {
+	now := s.clock.Now().UTC()
 	return s.change(ctx, id, func(account *accounts.Account) error {
-		account.Unarchive(s.now())
+		account.Unarchive(now)
 		return nil
 	})
 }

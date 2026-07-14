@@ -9,11 +9,11 @@ import (
 	"github.com/suljis/fin/internal/pagination"
 )
 
+type Service struct{ repository categories.Repository }
+
 type Category = categories.Category
 
 var ErrNotFound = categories.ErrNotFound
-
-type Service struct{ repository categories.Repository }
 
 func NewService(repository categories.Repository) *Service { return &Service{repository: repository} }
 

@@ -1,13 +1,13 @@
 package handlers
 
-import "github.com/suljis/fin/internal/delivery/http/webui"
+import "github.com/suljis/fin/internal/delivery/http/webui/components"
 
 templ indexPage() {
-	@webui.AppPage("Overview — Fin", webui.NavigationOverview, indexContent())
+	@components.AppPage("Overview — Fin", components.NavigationOverview, indexContent())
 }
 
 templ indexContent() {
 	<main class="page overview-canvas" aria-label="Overview">
-		@webui.PageHeader("", "Overview", nil)
+		@components.PageHeader("", "Overview", nil)
 	</main>
 }

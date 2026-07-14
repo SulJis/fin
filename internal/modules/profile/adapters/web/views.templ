@@ -2,25 +2,25 @@ package web
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 )
 
 templ profilePage(data pageData) {
-	@webui.AppPage("Profile — Fin", webui.NavigationProfile, profileContent(data))
+	@components.AppPage("Profile — Fin", components.NavigationProfile, profileContent(data))
 }
 
 templ profileContent(data pageData) {
 	<main id="profile-content" class="page page--narrow">
-		@webui.PageHeader("Workspace / preferences", "Profile", nil)
+		@components.PageHeader("Workspace / preferences", "Profile", nil)
 		<div class="content-stack">
-			@webui.Panel("profile-details", "Personal details", nil, profileForm(data))
-			@webui.Panel("profile-session", "Current session", nil, sessionActions(data))
+			@components.Panel("profile-details", "Personal details", nil, profileForm(data))
+			@components.Panel("profile-session", "Current session", nil, sessionActions(data))
 		</div>
 	</main>
 }
 
 templ profileForm(data pageData) {
-	@webui.Alert(data.Error)
+	@components.Alert(data.Error)
 	<p class="muted">Signed in as <strong>{ data.Profile.Email }</strong></p>
 	<form method="post" action="/profile" hx-post="/profile" hx-target="#profile-content" hx-swap="outerHTML">
 		<div class="form-grid">
@@ -40,13 +40,13 @@ templ sessionActions(data pageData) {
 
 templ statusContent(status int, message string) {
 	<main class="page page--narrow">
-		@webui.PageHeader("Request error", fmt.Sprint(status), nil)
-		@webui.Panel("profile-error", "Unable to complete request", nil, profileErrorMessage(message))
+		@components.PageHeader("Request error", fmt.Sprint(status), nil)
+		@components.Panel("profile-error", "Unable to complete request", nil, profileErrorMessage(message))
 	</main>
 }
 
 templ statusPage(status int, message string) {
-	@webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationProfile, statusContent(status, message))
+	@components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationProfile, statusContent(status, message))
 }
 
 templ profileErrorMessage(message string) { <p>{ message }</p> }

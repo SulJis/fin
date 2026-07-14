@@ -12,6 +12,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/clock"
 	accounts "github.com/suljis/fin/internal/modules/accounts/queries"
 	categories "github.com/suljis/fin/internal/modules/categories/queries"
 	identity "github.com/suljis/fin/internal/modules/identity/queries"
@@ -39,10 +40,10 @@ type CategoryQueries interface {
 }
 
 type Handler struct {
-	commands   Commands
-	queries    Queries
-	accounts   AccountQueries
-	categories CategoryQueries
+	commands        Commands
+	queries         Queries
+	accountQueries  AccountQueries
+	categoryQueries CategoryQueries
 }
 
 type pageData struct {
@@ -73,7 +74,7 @@ type queryResult[T any] struct {
 }
 
 func NewHandler(commands Commands, queries Queries, accountQueries AccountQueries, categoryQueries CategoryQueries) *Handler {
-	return &Handler{commands: commands, queries: queries, accounts: accountQueries, categories: categoryQueries}
+	return &Handler{commands: commands, queries: queries, accountQueries: accountQueries, categoryQueries: categoryQueries}
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
@@ -98,7 +99,7 @@ func (h *Handler) newForm(w http.ResponseWriter, r *http.Request) {
 		h.status(w, r, 500, "An unexpected error occurred.")
 		return
 	}
-	form := newTransactionForm(references, time.Now().UTC())
+	form := newTransactionForm(references, clock.Now().UTC())
 	h.renderForm(w, r, http.StatusOK, form, false)
 }
 
@@ -234,11 +235,11 @@ func (h *Handler) references(ctx context.Context, userID uuid.UUID) (referenceDa
 	accountsResult := make(chan queryResult[pagination.Result[accounts.AccountView]], 1)
 	categoriesResult := make(chan queryResult[pagination.Result[categories.Category]], 1)
 	go func() {
-		value, err := h.accounts.List(ctx, pagination.New(1, pagination.MaxPageSize))
+		value, err := h.accountQueries.List(ctx, pagination.New(1, pagination.MaxPageSize))
 		accountsResult <- queryResult[pagination.Result[accounts.AccountView]]{value, err}
 	}()
 	go func() {
-		value, err := h.categories.List(ctx, userID, pagination.New(1, pagination.MaxPageSize))
+		value, err := h.categoryQueries.List(ctx, userID, pagination.New(1, pagination.MaxPageSize))
 		categoriesResult <- queryResult[pagination.Result[categories.Category]]{value, err}
 	}()
 	accountList, categoryList := <-accountsResult, <-categoriesResult

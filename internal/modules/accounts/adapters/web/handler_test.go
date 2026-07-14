@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/currency"
 	"github.com/suljis/fin/internal/modules/accounts"
 	accountsweb "github.com/suljis/fin/internal/modules/accounts/adapters/web"
-	"github.com/suljis/fin/internal/modules/currencies"
 	"github.com/suljis/fin/internal/pagination"
 )
 
@@ -52,9 +52,9 @@ type currencyQueryFake struct{ err error }
 func (f currencyQueryFake) List(
 	context.Context,
 	pagination.Page,
-) (pagination.Result[currencies.CurrencyView], error) {
-	return pagination.Result[currencies.CurrencyView]{
-		Items: []currencies.CurrencyView{{Code: "USD", Name: "US Dollar", Symbol: "$"}},
+) (pagination.Result[currency.View], error) {
+	return pagination.Result[currency.View]{
+		Items: []currency.View{{Code: "USD", Name: "US Dollar", Symbol: "$"}},
 		Page:  pagination.New(1, pagination.MaxPageSize),
 		Total: 1,
 	}, f.err

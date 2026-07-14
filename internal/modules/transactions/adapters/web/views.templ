@@ -2,25 +2,25 @@ package web
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 	accounts "github.com/suljis/fin/internal/modules/accounts/queries"
 	categories "github.com/suljis/fin/internal/modules/categories/queries"
 )
 
-templ transactionsPage(data pageData) { @webui.AppPage("Transactions — Fin", webui.NavigationTransactions, transactionsContent(data)) }
+templ transactionsPage(data pageData) { @components.AppPage("Transactions — Fin", components.NavigationTransactions, transactionsContent(data)) }
 
 templ transactionsContent(data pageData) {
 	<main id="transactions-content" class="page">
-		@webui.PageHeader("", "Transactions", transactionPageActions())
+		@components.PageHeader("", "Transactions", transactionPageActions())
 		<div class="content-stack">
-			@webui.Panel("transaction-filters", "Ledger filters", nil, transactionFilters(data))
-			@webui.Panel("transaction-list", "Transaction ledger", nil, transactionList(data))
+			@components.Panel("transaction-filters", "Ledger filters", nil, transactionFilters(data))
+			@components.Panel("transaction-list", "Transaction ledger", nil, transactionList(data))
 		</div>
-		@webui.Drawer("Transaction")
+		@components.Drawer("Transaction")
 	</main>
 }
 
-templ transactionPageActions() { @webui.DrawerLink("New transaction", "/transactions/new", true) }
+templ transactionPageActions() { @components.DrawerLink("New transaction", "/transactions/new", true) }
 
 templ transactionFilters(data pageData) {
 	<form class="filter-bar" method="get" action="/transactions" hx-get="/transactions" hx-target="#transactions-content" hx-swap="outerHTML">
@@ -63,7 +63,7 @@ templ transactionList(data pageData) {
 							<td><span>{ item.AccountName }</span><small class="table-meta number">{ item.CurrencyCode }</small></td>
 							<td class={ "amount-column number " + transactionTone(item.Type) }>{ signedAmount(item) }</td>
 							<td class="row-actions"><div class="row-actions-group">
-								@webui.DrawerLink("Edit", "/transactions/" + item.ID.String() + "/edit", false)
+								@components.DrawerLink("Edit", "/transactions/" + item.ID.String() + "/edit", false)
 								<form method="post" action={ templ.SafeURL("/transactions/" + item.ID.String() + "/delete") } hx-post={ "/transactions/" + item.ID.String() + "/delete" } hx-target="#transactions-content" hx-swap="outerHTML" hx-confirm="Delete this transaction?"><button class="button--danger" type="submit" aria-label={ "Delete transaction " + item.Description }>Delete</button></form>
 							</div></td>
 						</tr>
@@ -72,22 +72,22 @@ templ transactionList(data pageData) {
 			</table>
 		</div>
 	}
-	@webui.Pagination("Transaction pages", data.PreviousURL, data.Page, data.NextURL, "#transactions-content")
+	@components.Pagination("Transaction pages", data.PreviousURL, data.Page, data.NextURL, "#transactions-content")
 }
 
-templ transactionFormPage(data transactionFormData) { @webui.AppPage(data.Title + " — Fin", webui.NavigationTransactions, transactionFormPageContent(data)) }
+templ transactionFormPage(data transactionFormData) { @components.AppPage(data.Title + " — Fin", components.NavigationTransactions, transactionFormPageContent(data)) }
 
 templ transactionFormPageContent(data transactionFormData) {
 	<main class="page page--narrow">
-		@webui.PageHeader("Transactions / entry", data.Title, transactionBackAction())
-		@webui.Panel("transaction-form", data.Title, nil, transactionForm(data))
+		@components.PageHeader("Transactions / entry", data.Title, transactionBackAction())
+		@components.Panel("transaction-form", data.Title, nil, transactionForm(data))
 	</main>
 }
 
 templ transactionBackAction() { <a class="button button--quiet" href="/transactions">Back to ledger</a> }
 
 templ transactionForm(data transactionFormData) {
-	@webui.Alert(data.Error)
+	@components.Alert(data.Error)
 	<p class="drawer-intro">{ data.Intro }</p>
 	if len(data.ActiveAccounts) == 0 || len(data.Categories) == 0 {
 		<div class="prerequisite">
@@ -171,6 +171,6 @@ templ filterTypeSelect(selected string) {
 	<select name="type" aria-label="Filter by type"><option value="">All types</option><option value="income" selected?={ selected == "income" }>Income</option><option value="expense" selected?={ selected == "expense" }>Expense</option></select>
 }
 
-templ statusPage(status int, message string) { @webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationTransactions, statusContent(status, message)) }
-templ statusContent(status int, message string) { <main class="page page--narrow">@webui.PageHeader("Request error", fmt.Sprint(status), nil)@webui.Panel("transaction-error", "Unable to complete request", nil, transactionErrorMessage(message))</main> }
+templ statusPage(status int, message string) { @components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationTransactions, statusContent(status, message)) }
+templ statusContent(status int, message string) { <main class="page page--narrow">@components.PageHeader("Request error", fmt.Sprint(status), nil)@components.Panel("transaction-error", "Unable to complete request", nil, transactionErrorMessage(message))</main> }
 templ transactionErrorMessage(message string) { <p>{ message }</p> }

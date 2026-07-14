@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	"github.com/suljis/fin/internal/modules/categories"
 	"github.com/suljis/fin/internal/modules/categories/commands"
 	"github.com/suljis/fin/internal/pagination"
@@ -44,7 +46,7 @@ func (r *categoryRepositoryFake) Delete(context.Context, uuid.UUID, uuid.UUID, t
 
 func TestCreateNormalizesAndScopesCategory(t *testing.T) {
 	repository := &categoryRepositoryFake{}
-	service := commands.NewService(repository, txManagerFake{})
+	service := commands.NewService(repository, txManagerFake{}, id.GeneratorFunc(id.New), clock.SourceFunc(clock.Now))
 	userID := uuid.New()
 	_, err := service.Create(context.Background(), userID, "  Groceries  ", " EXPENSE ")
 	if err != nil {

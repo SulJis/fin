@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	"github.com/suljis/fin/internal/modules/identity"
 )
 
@@ -66,9 +68,12 @@ func (tokenFake) Generate() (string, []byte, error) { return "token", []byte("ha
 func TestRegisterCreatesUserAndSessionInOneTransaction(t *testing.T) {
 	repository := &repositoryFake{}
 	txManager := &txFake{}
-	service := NewService(repository, txManager, passwordFake{}, tokenFake{}, 24*time.Hour)
-	service.now = func() time.Time { return time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC) }
-	service.newID = func() uuid.UUID { return uuid.MustParse("10000000-0000-0000-0000-000000000001") }
+	now := time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC)
+	service := NewService(
+		repository, txManager, passwordFake{}, tokenFake{}, 24*time.Hour,
+		id.GeneratorFunc(func() uuid.UUID { return uuid.MustParse("10000000-0000-0000-0000-000000000001") }),
+		clock.SourceFunc(func() time.Time { return now }),
+	)
 
 	token, err := service.Register(
 		context.Background(), " USER@example.com ", "long-enough-password", "agent", "127.0.0.1",
@@ -83,7 +88,7 @@ func TestRegisterCreatesUserAndSessionInOneTransaction(t *testing.T) {
 		)
 	}
 	if repository.session.UserID != repository.addedUser.ID ||
-		!repository.session.ExpiresAt.Equal(service.now().Add(24*time.Hour)) {
+		!repository.session.ExpiresAt.Equal(now.Add(24*time.Hour)) {
 		t.Fatalf("unexpected session: %+v", repository.session)
 	}
 }
@@ -109,6 +114,7 @@ func TestRegisterRejectsInvalidInputAndDuplicateEmail(t *testing.T) {
 			service := NewService(
 				repository, &txFake{},
 				passwordFake{}, tokenFake{}, time.Hour,
+				id.GeneratorFunc(id.New), clock.SourceFunc(clock.Now),
 			)
 			_, err := service.Register(context.Background(), test.email, test.password, "", "")
 			if !errors.Is(err, test.want) {
@@ -121,6 +127,7 @@ func TestRegisterRejectsInvalidInputAndDuplicateEmail(t *testing.T) {
 func TestRegisterAcceptsEightCharacterPassword(t *testing.T) {
 	service := NewService(
 		&repositoryFake{}, &txFake{}, passwordFake{}, tokenFake{}, time.Hour,
+		id.GeneratorFunc(id.New), clock.SourceFunc(clock.Now),
 	)
 	if _, err := service.Register(
 		context.Background(), "user@example.com", "12345678", "", "",
@@ -137,6 +144,7 @@ func TestLoginDoesNotRevealWhetherEmailOrPasswordFailed(t *testing.T) {
 		service := NewService(
 			repository, &txFake{},
 			passwordFake{compareErr: errors.New("mismatch")}, tokenFake{}, time.Hour,
+			id.GeneratorFunc(id.New), clock.SourceFunc(clock.Now),
 		)
 		_, err := service.Login(context.Background(), "user@example.com", "wrong", "", "")
 		if !errors.Is(err, identity.ErrInvalidCredentials) {

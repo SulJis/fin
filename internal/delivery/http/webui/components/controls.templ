@@ -1,0 +1,51 @@
+package components
+
+import "fmt"
+
+templ Drawer(title string) {
+<dialog id="form-drawer" class="form-drawer" aria-labelledby="form-drawer-title">
+	<div class="drawer-surface">
+		<header class="drawer-header">
+			<h2 id="form-drawer-title">{ title }</h2>
+			<button class="button button--quiet drawer-close" type="button" aria-label="Close form"
+				data-drawer-close><span aria-hidden="true">×</span> Close</button>
+		</header>
+		<div id="form-drawer-content" class="drawer-content"></div>
+	</div>
+</dialog>
+}
+
+templ DrawerLink(label string, href string, primary bool) {
+if primary {
+<a class="button button--primary" href={ templ.SafeURL(href) } hx-get={ href } hx-target="#form-drawer-content"
+	hx-swap="innerHTML" data-drawer-open>{ label }</a>
+} else {
+<a class="button button--quiet" href={ templ.SafeURL(href) } hx-get={ href } hx-target="#form-drawer-content"
+	hx-swap="innerHTML" data-drawer-open>{ label }</a>
+}
+}
+
+templ Pagination(label string, previousURL string, page int, nextURL string, target string) {
+<nav class="pagination" aria-label={ label }>
+	if previousURL != "" {
+	@PaginationLink("Previous", previousURL, target)
+	} else {
+	<span aria-hidden="true"></span>
+	}
+	<span class="pagination-page">Page { fmt.Sprint(page) }</span>
+	if nextURL != "" {
+	@PaginationLink("Next", nextURL, target)
+	} else {
+	<span aria-hidden="true"></span>
+	}
+</nav>
+}
+
+templ PaginationLink(label string, href string, target string) {
+if target != "" {
+<a class="button button--quiet" href={ templ.SafeURL(href) } hx-get={ href } hx-target={ target } hx-swap="outerHTML">{
+	label }</a>
+} else {
+<a class="button button--quiet" href={ templ.SafeURL(href) }>{ label }</a>
+}
+}

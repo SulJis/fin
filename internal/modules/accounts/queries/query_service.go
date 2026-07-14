@@ -9,11 +9,11 @@ import (
 	"github.com/suljis/fin/internal/pagination"
 )
 
+type QueryService struct{ repository accounts.ReadRepository }
+
 type AccountView = accounts.AccountView
 
 var ErrNotFound = accounts.ErrNotFound
-
-type QueryService struct{ repository accounts.ReadRepository }
 
 func NewService(repository accounts.ReadRepository) *QueryService {
 	return &QueryService{repository: repository}

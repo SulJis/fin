@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
+	"github.com/suljis/fin/internal/clock"
+	"github.com/suljis/fin/internal/id"
 	"github.com/suljis/fin/internal/modules/identity"
 	"github.com/suljis/fin/internal/transaction"
 )
@@ -18,8 +18,8 @@ type Service struct {
 	passwords  identity.PasswordHasher
 	tokens     identity.TokenGenerator
 	sessionTTL time.Duration
-	now        func() time.Time
-	newID      func() uuid.UUID
+	clock      clock.Source
+	ids        id.Generator
 }
 
 func NewService(
@@ -28,10 +28,12 @@ func NewService(
 	passwords identity.PasswordHasher,
 	tokens identity.TokenGenerator,
 	sessionTTL time.Duration,
+	ids id.Generator,
+	clock clock.Source,
 ) *Service {
 	return &Service{
 		repository: repository, txManager: txManager, passwords: passwords, tokens: tokens,
-		sessionTTL: sessionTTL, now: time.Now, newID: uuid.New,
+		sessionTTL: sessionTTL, ids: ids, clock: clock,
 	}
 }
 
@@ -54,7 +56,7 @@ func (s *Service) Register(
 	if err != nil {
 		return "", err
 	}
-	now := s.now().UTC()
+	now := s.clock.Now().UTC()
 	err = s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		existing, getErr := s.repository.GetUserByEmail(txCtx, email)
 		if getErr != nil {
@@ -63,14 +65,14 @@ func (s *Service) Register(
 		if existing != nil {
 			return identity.ErrEmailExists
 		}
-		userID := s.newID()
+		userID := s.ids.New()
 		if addErr := s.repository.AddUser(txCtx, identity.User{
 			ID: userID, Email: email, PasswordHash: passwordHash,
 		}); addErr != nil {
 			return addErr
 		}
 		return s.repository.AddSession(txCtx, identity.Session{
-			ID: s.newID(), UserID: userID, TokenHash: tokenHash,
+			ID: s.ids.New(), UserID: userID, TokenHash: tokenHash,
 			ExpiresAt: now.Add(s.sessionTTL), UserAgent: userAgent, IPAddress: ipAddress,
 		})
 	})
@@ -99,9 +101,9 @@ func (s *Service) Login(
 	if err != nil {
 		return "", err
 	}
-	now := s.now().UTC()
+	now := s.clock.Now().UTC()
 	if err = s.repository.AddSession(ctx, identity.Session{
-		ID: s.newID(), UserID: user.ID, TokenHash: tokenHash,
+		ID: s.ids.New(), UserID: user.ID, TokenHash: tokenHash,
 		ExpiresAt: now.Add(s.sessionTTL), UserAgent: userAgent, IPAddress: ipAddress,
 	}); err != nil {
 		return "", err
@@ -113,7 +115,8 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	if strings.TrimSpace(token) == "" {
 		return nil
 	}
-	return s.repository.RevokeSession(ctx, identity.HashToken(token), s.now().UTC())
+	now := s.clock.Now().UTC()
+	return s.repository.RevokeSession(ctx, identity.HashToken(token), now)
 }
 
 func normalizeEmail(raw string) (string, error) {

@@ -2,11 +2,11 @@ package web
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 	"github.com/suljis/fin/internal/modules/categories"
 )
 
-templ categoriesPage(data pageData) { @webui.AppPage("Categories — Fin", webui.NavigationCategories, categoriesContent(data)) }
+templ categoriesPage(data pageData) { @components.AppPage("Categories — Fin", components.NavigationCategories, categoriesContent(data)) }
 
 templ typeSelect(selected categories.Type) {
 	<select name="type" aria-label="Type" required>
@@ -17,16 +17,16 @@ templ typeSelect(selected categories.Type) {
 
 templ categoriesContent(data pageData) {
 	<main id="categories-content" class="page">
-		@webui.PageHeader("Ledger / classification", "Categories", nil)
+		@components.PageHeader("Ledger / classification", "Categories", nil)
 		<div class="content-grid">
-			@webui.Panel("create-category", "Create category", nil, categoryForm(data))
-			@webui.Panel("category-list", "All categories", nil, categoryList(data))
+			@components.Panel("create-category", "Create category", nil, categoryForm(data))
+			@components.Panel("category-list", "All categories", nil, categoryList(data))
 		</div>
 	</main>
 }
 
 templ categoryForm(data pageData) {
-	@webui.Alert(data.Error)
+	@components.Alert(data.Error)
 	<form method="post" action="/categories" hx-post="/categories" hx-target="#categories-content" hx-swap="outerHTML">
 		<div class="form-grid form-grid--single">
 			<label class="field">Name<input name="name" value={ data.Name } required/></label>
@@ -40,7 +40,7 @@ templ categoryForm(data pageData) {
 
 templ categoryList(data pageData) {
 	if len(data.Categories) == 0 {
-		@webui.EmptyState("No categories yet.")
+		@components.EmptyState("No categories yet.")
 	} else {
 		<div class="data-region">
 			<table class="data-table">
@@ -64,11 +64,11 @@ templ categoryList(data pageData) {
 			</table>
 		</div>
 	}
-	@webui.Pagination("Category pages", categoryPageURL(data.Page > 1, data.Page - 1), data.Page, categoryPageURL(data.HasNext, data.Page + 1), "#categories-content")
+	@components.Pagination("Category pages", categoryPageURL(data.Page > 1, data.Page - 1), data.Page, categoryPageURL(data.HasNext, data.Page + 1), "#categories-content")
 }
 
-templ statusPage(status int, message string) { @webui.AppPage(fmt.Sprintf("%d — Fin", status), webui.NavigationCategories, statusContent(status, message)) }
+templ statusPage(status int, message string) { @components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationCategories, statusContent(status, message)) }
 templ statusContent(status int, message string) {
-	<main class="page page--narrow">@webui.PageHeader("Request error", fmt.Sprint(status), nil)@webui.Panel("category-error", "Unable to complete request", nil, categoryErrorMessage(message))</main>
+	<main class="page page--narrow">@components.PageHeader("Request error", fmt.Sprint(status), nil)@components.Panel("category-error", "Unable to complete request", nil, categoryErrorMessage(message))</main>
 }
 templ categoryErrorMessage(message string) { <p>{ message }</p> }

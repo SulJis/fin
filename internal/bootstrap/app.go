@@ -6,7 +6,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/suljis/fin/internal/clock"
 	finhttp "github.com/suljis/fin/internal/delivery/http"
+	"github.com/suljis/fin/internal/id"
 	accountshttp "github.com/suljis/fin/internal/modules/accounts/adapters/http"
 	accountspostgres "github.com/suljis/fin/internal/modules/accounts/adapters/postgres"
 	accountsweb "github.com/suljis/fin/internal/modules/accounts/adapters/web"
@@ -62,14 +64,16 @@ func BuildHTTPDependencies(
 		return nil, nil, fmt.Errorf("ping postgres: %w", err)
 	}
 	txManager := transactionpostgres.NewManager(pool)
+	ids := id.GeneratorFunc(id.New)
+	systemClock := clock.SourceFunc(clock.Now)
 	accountRepository := accountspostgres.NewRepository(pool)
-	accountCommands := accountcommands.NewService(accountRepository, txManager)
+	accountCommands := accountcommands.NewService(accountRepository, txManager, ids, systemClock)
 	accountQueries := accountqueries.NewService(accountRepository)
 	currencyRepository := currenciespostgres.NewRepository(pool)
-	currencyCommands := currencycommands.NewService(currencyRepository, txManager)
+	currencyCommands := currencycommands.NewService(currencyRepository, txManager, ids, systemClock)
 	currencyQueries := currencyqueries.NewService(currencyRepository, currencyRepository)
 	categoryRepository := categoriespostgres.NewRepository(pool)
-	categoryCommands := categorycommands.NewService(categoryRepository, txManager)
+	categoryCommands := categorycommands.NewService(categoryRepository, txManager, ids, systemClock)
 	categoryQueries := categoryqueries.NewService(categoryRepository)
 	transactionRepository := transactionspostgres.NewRepository(pool)
 	transactionCommands := transactioncommands.NewService(
@@ -77,6 +81,8 @@ func BuildHTTPDependencies(
 		accountQueries,
 		categoryQueries,
 		txManager,
+		ids,
+		systemClock,
 	)
 	transactionQueries := transactionqueries.NewService(transactionRepository)
 	identityRepository := identitypostgres.NewRepository(pool)
@@ -86,13 +92,16 @@ func BuildHTTPDependencies(
 		identitysecurity.BcryptHasher{},
 		identitysecurity.RandomTokenGenerator{},
 		cfg.Identity.SessionTTL,
+		ids,
+		systemClock,
 	)
-	identityQueries := identityqueries.NewService(identityRepository)
+	identityQueries := identityqueries.NewService(identityRepository, systemClock)
 	identityHandler := identityweb.NewHandler(
 		identityCommands,
 		identityQueries,
 		cfg.Identity.SessionTTL,
 		cfg.Env == "production",
+		systemClock,
 	)
 	profileRepository := profilepostgres.NewRepository(pool)
 	profileCommands := profilecommands.NewService(profileRepository)

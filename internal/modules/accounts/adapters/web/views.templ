@@ -2,22 +2,22 @@ package web
 
 import (
 	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
 )
 
-templ accountsPage(data accountsPageData) { @webui.AppPage("Accounts — Fin", webui.NavigationAccounts, accountsContent(data)) }
+templ accountsPage(data accountsPageData) { @components.AppPage("Accounts — Fin", components.NavigationAccounts, accountsContent(data)) }
 
 templ accountsContent(data accountsPageData) {
 	<main id="accounts-content" class="page">
-		@webui.BreadcrumbPageHeader("", "", "Accounts", false, accountPageActions())
+		@components.BreadcrumbPageHeader("", "", "Accounts", false, accountPageActions())
 		@accountList(data)
-		@webui.Drawer("Account")
+		@components.Drawer("Account")
 	</main>
 }
 
-templ accountPageActions() { @webui.DrawerLink("New account", "/accounts/new", true) }
+templ accountPageActions() { @components.DrawerLink("New account", "/accounts/new", true) }
 
-templ accountList(data accountsPageData) { @webui.Panel("account-list", "All accounts", nil, accountListBody(data)) }
+templ accountList(data accountsPageData) { @components.Panel("account-list", "All accounts", nil, accountListBody(data)) }
 
 templ accountListBody(data accountsPageData) {
 	if len(data.Accounts) == 0 {
@@ -35,13 +35,13 @@ templ accountListBody(data accountsPageData) {
 							<td><span class="number">{ account.Currency.Code }</span> <span class="muted">{ account.Currency.Name }</span></td>
 							<td>
 								if account.Archived {
-									@webui.StatusBadge("Archived", "muted")
+									@components.StatusBadge("Archived", "muted")
 								} else {
-									@webui.StatusBadge("Active", "positive")
+									@components.StatusBadge("Active", "positive")
 								}
 							</td>
 							<td class="row-actions"><div class="row-actions-group">
-								@webui.DrawerLink("Rename", "/accounts/" + account.UUID.String() + "/edit?origin=list", false)
+								@components.DrawerLink("Rename", "/accounts/" + account.UUID.String() + "/edit?origin=list", false)
 								<a class="button button--quiet" href={ templ.SafeURL("/accounts/" + account.UUID.String()) }>Open</a>
 							</div></td>
 						</tr>
@@ -50,21 +50,21 @@ templ accountListBody(data accountsPageData) {
 			</table>
 		</div>
 	}
-	@webui.Pagination("Account pages", accountPageURL(data.Page > 1, data.Page - 1), data.Page, accountPageURL(data.HasNext, data.Page + 1), "#account-list")
+	@components.Pagination("Account pages", accountPageURL(data.Page > 1, data.Page - 1), data.Page, accountPageURL(data.HasNext, data.Page + 1), "#account-list")
 }
 
-templ accountPage(data accountPageData) { @webui.AppPage(data.Account.Name + " — Fin", webui.NavigationAccounts, accountContent(data)) }
+templ accountPage(data accountPageData) { @components.AppPage(data.Account.Name + " — Fin", components.NavigationAccounts, accountContent(data)) }
 
 templ accountContent(data accountPageData) {
 	<main id="account-content" class="page account-detail-page">
 		<header class="page-header account-detail-header">
 			<div>
-				@webui.Breadcrumb("Accounts", "/accounts", data.Account.Name)
+				@components.Breadcrumb("Accounts", "/accounts", data.Account.Name)
 				<div class="account-title-row"><h1>{ data.Account.Name }</h1>
 					if data.Account.Archived {
-						@webui.StatusBadge("Archived", "muted")
+						@components.StatusBadge("Archived", "muted")
 					} else {
-						@webui.StatusBadge("Active", "positive")
+						@components.StatusBadge("Active", "positive")
 					}
 				</div>
 			</div>
@@ -72,10 +72,10 @@ templ accountContent(data accountPageData) {
 		</header>
 		@accountSummary(data)
 		<div class="account-detail-layout">
-			@webui.Panel("account-activity", "Account activity", nil, accountActivity(data))
+			@components.Panel("account-activity", "Account activity", nil, accountActivity(data))
 			<aside class="account-side-stack" aria-label="Account information">
-				@webui.Panel("account-details", "Account details", nil, accountDetails(data))
-				@webui.Panel("account-status", "Account status", nil, accountStatusActions(data))
+				@components.Panel("account-details", "Account details", nil, accountDetails(data))
+				@components.Panel("account-status", "Account status", nil, accountStatusActions(data))
 				<details class="danger-zone">
 					<summary>Delete account</summary>
 					<p>This permanently removes the account.</p>
@@ -83,12 +83,12 @@ templ accountContent(data accountPageData) {
 				</details>
 			</aside>
 		</div>
-		@webui.Drawer("Rename account")
+		@components.Drawer("Rename account")
 	</main>
 }
 
 templ accountDetailActions(data accountPageData) {
-	@webui.DrawerLink("Edit account", "/accounts/" + data.Account.UUID.String() + "/edit?origin=detail", false)
+	@components.DrawerLink("Edit account", "/accounts/" + data.Account.UUID.String() + "/edit?origin=detail", false)
 }
 
 templ accountSummary(data accountPageData) {
@@ -121,9 +121,9 @@ templ accountDetails(data accountPageData) {
 		<div><dt>Currency</dt><dd><span class="number">{ data.Account.Currency.Code }</span> — { data.Account.Currency.Name } ({ data.Account.Currency.Symbol })</dd></div>
 		<div><dt>Status</dt><dd>
 			if data.Account.Archived {
-				@webui.StatusBadge("Archived", "muted")
+				@components.StatusBadge("Archived", "muted")
 			} else {
-				@webui.StatusBadge("Active", "positive")
+				@components.StatusBadge("Active", "positive")
 			}
 		</dd></div>
 	</dl>
@@ -138,12 +138,12 @@ templ accountStatusActions(data accountPageData) {
 	}
 }
 
-templ accountFormPage(data accountFormData) { @webui.AppPage(data.Title + " — Fin", webui.NavigationAccounts, accountFormPageContent(data)) }
+templ accountFormPage(data accountFormData) { @components.AppPage(data.Title + " — Fin", components.NavigationAccounts, accountFormPageContent(data)) }
 
 templ accountFormPageContent(data accountFormData) {
 	<main class="page page--narrow">
-		@webui.PageHeader("Accounts / entry", data.Title, accountFormBackAction(data))
-		@webui.Panel("account-form", data.Title, nil, accountForm(data))
+		@components.PageHeader("Accounts / entry", data.Title, accountFormBackAction(data))
+		@components.Panel("account-form", data.Title, nil, accountForm(data))
 	</main>
 }
 
@@ -156,7 +156,7 @@ templ accountFormBackAction(data accountFormData) {
 }
 
 templ accountForm(data accountFormData) {
-	@webui.Alert(data.Error)
+	@components.Alert(data.Error)
 	<p class="drawer-intro">{ data.Intro }</p>
 	if !data.Edit && len(data.Currencies) == 0 {
 		<div class="prerequisite"><strong>A currency is required first.</strong><p>Accounts keep their original currency so historical money values stay unambiguous.</p><a class="button button--primary" href="/currencies/new">Add currency</a></div>
@@ -183,6 +183,6 @@ templ accountForm(data accountFormData) {
 	}
 }
 
-templ errorPage(statusCode int, message string) { @webui.AppPage(fmt.Sprintf("%d — Fin", statusCode), webui.NavigationAccounts, errorContent(statusCode, message)) }
-templ errorContent(statusCode int, message string) { <main class="page page--narrow">@webui.PageHeader("Request error", fmt.Sprint(statusCode), nil)@webui.Panel("account-error", "Unable to complete request", nil, errorMessage(message))</main> }
+templ errorPage(statusCode int, message string) { @components.AppPage(fmt.Sprintf("%d — Fin", statusCode), components.NavigationAccounts, errorContent(statusCode, message)) }
+templ errorContent(statusCode int, message string) { <main class="page page--narrow">@components.PageHeader("Request error", fmt.Sprint(statusCode), nil)@components.Panel("account-error", "Unable to complete request", nil, errorMessage(message))</main> }
 templ errorMessage(message string) { <p>{ message }</p><p><a href="/accounts">Return to accounts</a></p> }

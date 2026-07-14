@@ -15,7 +15,7 @@ func registerRoutes(mux *http.ServeMux, dependencies *Dependencies) {
 	mux.HandleFunc("/health", handlers.HealthHandler())
 	webui.RegisterRoutes(mux)
 
-	for _, feature := range dependencies.features {
-		feature.RegisterRoutes(mux)
+	for _, registrar := range dependencies.routes {
+		registrar.RegisterRoutes(mux)
 	}
 }
