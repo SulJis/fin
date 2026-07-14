@@ -2,24 +2,23 @@
 name: Fin
 description: A precise household observatory for understanding and acting on personal finances.
 colors:
-  paper-ground: "#f1eee7"
-  clear-surface: "#fffdf8"
-  quiet-surface: "#e8e2d7"
-  ledger-ink: "#24231f"
-  secondary-ink: "#706a60"
-  hairline: "#d1cabd"
-  structural-line: "#948b7e"
-  near-black-navigation: "#252420"
-  navigation-ink: "#f4f1e9"
-  signal-slate: "#3e5f73"
-  signal-slate-soft: "#dce5e8"
+  neutral-ground: "#f5f6f4"
+  clear-surface: "#ffffff"
+  quiet-surface: "#eef1ed"
+  ledger-ink: "#1f2823"
+  secondary-ink: "#56615b"
+  hairline: "#d5d9d5"
+  structural-line: "#a8b0aa"
+  instrument-green: "#3f6b56"
+  instrument-green-strong: "#2e5a45"
+  instrument-green-soft: "#dfe9e2"
   positive: "#39704a"
   negative: "#a44b43"
   warning: "#9a6a27"
-  dark-ground: "#12110f"
-  dark-surface: "#1b1916"
-  dark-ink: "#eee9df"
-  dark-signal-slate: "#7fa4b8"
+  dark-ground: "#171817"
+  dark-surface: "#202320"
+  dark-ink: "#f5f6f4"
+  dark-instrument-green: "#69a185"
 typography:
   headline:
     fontFamily: "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
@@ -50,7 +49,7 @@ spacing:
   6: "2rem"
 components:
   button-primary:
-    backgroundColor: "{colors.signal-slate}"
+    backgroundColor: "{colors.instrument-green}"
     textColor: "#ffffff"
     typography: "{typography.label}"
     rounded: "{rounded.control}"
@@ -84,7 +83,7 @@ components:
 
 Fin should feel like a quiet place from which a household can observe its financial position with the confidence of a calibrated instrument. Information is dense enough to explain reality, but hierarchy, alignment, and restrained color keep the interface calm. The system is precise and tactile: controls visibly respond, numbers align, boundaries are purposeful, and the product never hides uncertainty behind decorative polish.
 
-This file documents the current structured-signal implementation as a baseline, not the only visual answer Fin may explore. Light and near-black themes are durable requirements; the present paper-and-slate palette remains provisional. Future directions may change the material character while preserving clarity, reliability, and the product's task-first component behavior.
+This file documents the household-instrument direction now used by the application shell and core ledgers. Light and near-black themes are durable requirements; future refinements may change the material character while preserving clarity, reliability, and the product's task-first component behavior.
 
 Fin must never become gamified, resemble a generic tracker assembled from familiar dashboard patterns, imitate a banking app, or position itself visually as a “YNAB killer.”
 
@@ -99,22 +98,21 @@ Fin must never become gamified, resemble a generic tracker assembled from famili
 
 ## Colors
 
-The current palette pairs quiet paper-like light surfaces with near-black navigation and a muted slate signal color; dark mode reverses the value structure without introducing neon accents.
+The current palette pairs neutral light surfaces with a calibrated instrument green. Dark mode reverses the value structure without introducing neon accents.
 
 ### Primary
 
-- **Signal Slate** (`#3e5f73`, dark `#7fa4b8`): primary actions, current selection, focus, and meaningful chart emphasis. It is a signal, never ambient decoration.
-- **Signal Slate Soft** (`#dce5e8`): selected and contextual backgrounds where the foreground still carries sufficient contrast.
+- **Instrument Green** (`#3f6b56`, dark `#69a185`): primary actions, current selection, focus, and meaningful chart emphasis. It is a signal, never ambient decoration.
+- **Instrument Green Soft** (`#dfe9e2`): selected and contextual backgrounds where the foreground still carries sufficient contrast.
 
 ### Neutral
 
-- **Paper Ground** (`#f1eee7`): current light canvas. This material direction is provisional and must not become a generic “Japanese paper” costume.
-- **Clear Surface** (`#fffdf8`): tables, panels, forms, and other working surfaces.
-- **Ledger Ink** (`#24231f`): primary light-theme text.
-- **Secondary Ink** (`#706a60`): supporting text that must retain a 4.5:1 contrast ratio.
-- **Hairline** (`#d1cabd`) and **Structural Line** (`#948b7e`): hierarchy through separation rather than ornamental shadows.
-- **Near-black Navigation** (`#252420`) and **Navigation Ink** (`#f4f1e9`): durable shell contrast.
-- **Dark Ground** (`#12110f`), **Dark Surface** (`#1b1916`), and **Dark Ink** (`#eee9df`): dark-theme foundation.
+- **Neutral Ground** (`#f5f6f4`): quiet application canvas without decorative texture.
+- **Clear Surface** (`#ffffff`): tables, panels, forms, and other working surfaces.
+- **Ledger Ink** (`#1f2823`): primary light-theme text.
+- **Secondary Ink** (`#56615b`): supporting text that must retain a 4.5:1 contrast ratio.
+- **Hairline** (`#d5d9d5`) and **Structural Line** (`#a8b0aa`): hierarchy through separation rather than ornamental shadows.
+- **Dark Ground** (`#171817`), **Dark Surface** (`#202320`), and **Dark Ink** (`#f5f6f4`): dark-theme foundation.
 
 ### Tertiary
 
@@ -126,7 +124,7 @@ The current palette pairs quiet paper-like light surfaces with near-black naviga
 
 **The Theme Contract.** Components consume semantic roles. Light, near-black, and custom themes change token values, never component markup.
 
-**The Paper Restraint Rule.** Texture may suggest an instrument or record, but never use decorative grids, simulated fibers, or ornamental noise as a substitute for hierarchy.
+**The Surface Restraint Rule.** Tonal layers may suggest an instrument or record, but never use decorative grids, simulated fibers, or ornamental noise as a substitute for hierarchy.
 
 ## Typography
 
@@ -173,7 +171,7 @@ Components are precise and tactile. Their shape stays compact, their states are 
 ### Buttons
 
 - **Shape:** compact, nearly square corners (`2px`) with a minimum `2rem` height; important touch contexts should increase the hit area toward `44px` without inflating the visual control.
-- **Primary:** Signal Slate with white text, mono instrument label, and tactile hard-edged depth.
+- **Primary:** Instrument Green with white text and tactile hard-edged depth.
 - **Hover / Focus:** small brightness response, a `2px` semantic focus outline, and no layout shift. Active state moves by one pixel and compresses the shadow.
 - **Quiet:** working-surface background with a clear edge and no resting shadow.
 - **Danger:** semantic negative fill and explicit destructive copy; never color alone.
@@ -199,7 +197,7 @@ Components are precise and tactile. Their shape stays compact, their states are 
 
 ### Navigation
 
-Desktop uses a near-black top bar and a persistent light sidebar, compressing to coded navigation at intermediate widths. Mobile replaces the sidebar with a fixed bottom navigation. Current location is expressed through `aria-current`, text contrast, surface treatment, and accent—not color alone.
+Desktop uses one persistent light sidebar with the Fin mark, primary routes, a square profile control, and local-data status. Page identity and breadcrumbs live in the working surface rather than a global top bar. Breadcrumbs are semantic paths: the current page is marked with `aria-current`, and detail pages link their parent route before the current record. A top-level path may stand in for a duplicated large page heading. At intermediate widths the sidebar compresses to icon navigation; mobile replaces it with fixed bottom navigation. Current location is expressed through `aria-current`, text contrast, surface treatment, and accent—not color alone.
 
 ### Financial Data Regions
 

@@ -9,13 +9,13 @@ templ accountsPage(data accountsPageData) { @webui.AppPage("Accounts — Fin", w
 
 templ accountsContent(data accountsPageData) {
 	<main id="accounts-content" class="page">
-		@webui.PageHeader("Ledger / accounts", "Accounts", accountPageActions())
+		@webui.BreadcrumbPageHeader("", "", "Accounts", false, accountPageActions())
 		@accountList(data)
 		@webui.Drawer("Account")
 	</main>
 }
 
-templ accountPageActions() { @webui.DrawerLink("Add account", "/accounts/new", true) }
+templ accountPageActions() { @webui.DrawerLink("New account", "/accounts/new", true) }
 
 templ accountList(data accountsPageData) { @webui.Panel("account-list", "All accounts", nil, accountListBody(data)) }
 
@@ -27,7 +27,7 @@ templ accountListBody(data accountsPageData) {
 	} else {
 		<div class="data-region">
 			<table class="data-table account-table">
-				<thead><tr><th scope="col">Name</th><th scope="col">Currency</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+				<thead><tr><th scope="col">Account</th><th scope="col">Currency</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
 				<tbody>
 					for _, account := range data.Accounts {
 						<tr>
@@ -42,7 +42,7 @@ templ accountListBody(data accountsPageData) {
 							</td>
 							<td class="row-actions"><div class="row-actions-group">
 								@webui.DrawerLink("Rename", "/accounts/" + account.UUID.String() + "/edit?origin=list", false)
-								<a class="button button--quiet" href={ templ.SafeURL("/accounts/" + account.UUID.String()) }>Manage</a>
+								<a class="button button--quiet" href={ templ.SafeURL("/accounts/" + account.UUID.String()) }>Open</a>
 							</div></td>
 						</tr>
 					}
@@ -56,28 +56,68 @@ templ accountListBody(data accountsPageData) {
 templ accountPage(data accountPageData) { @webui.AppPage(data.Account.Name + " — Fin", webui.NavigationAccounts, accountContent(data)) }
 
 templ accountContent(data accountPageData) {
-	<main id="account-content" class="page page--narrow">
-		@webui.PageHeader("Accounts / detail", data.Account.Name, accountDetailActions(data))
-		<div class="detail-grid">
-			@webui.Panel("account-details", "Account details", nil, accountDetails(data))
-			@webui.Panel("account-status", "Account status", nil, accountStatusActions(data))
+	<main id="account-content" class="page account-detail-page">
+		<header class="page-header account-detail-header">
+			<div>
+				@webui.Breadcrumb("Accounts", "/accounts", data.Account.Name)
+				<div class="account-title-row"><h1>{ data.Account.Name }</h1>
+					if data.Account.Archived {
+						@webui.StatusBadge("Archived", "muted")
+					} else {
+						@webui.StatusBadge("Active", "positive")
+					}
+				</div>
+			</div>
+			<div class="page-actions">@accountDetailActions(data)</div>
+		</header>
+		@accountSummary(data)
+		<div class="account-detail-layout">
+			@webui.Panel("account-activity", "Account activity", nil, accountActivity(data))
+			<aside class="account-side-stack" aria-label="Account information">
+				@webui.Panel("account-details", "Account details", nil, accountDetails(data))
+				@webui.Panel("account-status", "Account status", nil, accountStatusActions(data))
+				<details class="danger-zone">
+					<summary>Delete account</summary>
+					<p>This permanently removes the account.</p>
+					<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/delete") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/delete" } hx-confirm="Delete this account?"><button class="button--danger" type="submit">Delete account</button></form>
+				</details>
+			</aside>
 		</div>
-		<details class="danger-zone">
-			<summary>Delete account</summary>
-			<p>This permanently removes the account.</p>
-			<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/delete") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/delete" } hx-confirm="Delete this account?"><button class="button--danger" type="submit">Delete account</button></form>
-		</details>
 		@webui.Drawer("Rename account")
 	</main>
 }
 
 templ accountDetailActions(data accountPageData) {
-	<a class="button button--quiet" href="/accounts">Back to accounts</a>
-	@webui.DrawerLink("Rename", "/accounts/" + data.Account.UUID.String() + "/edit?origin=detail", true)
+	@webui.DrawerLink("Edit account", "/accounts/" + data.Account.UUID.String() + "/edit?origin=detail", false)
+}
+
+templ accountSummary(data accountPageData) {
+	<section class="account-summary" aria-label="Account summary">
+		<dl>
+			<div><dt>Account name</dt><dd>{ data.Account.Name }</dd></div>
+			<div><dt>Currency</dt><dd class="number">{ data.Account.Currency.Code }</dd></div>
+			<div><dt>Currency name</dt><dd>{ data.Account.Currency.Name }</dd></div>
+			<div><dt>Ledger status</dt><dd>
+				if data.Account.Archived {
+					<span>Archived</span>
+				} else {
+					<span>Active</span>
+				}
+			</dd></div>
+		</dl>
+	</section>
+}
+
+templ accountActivity(data accountPageData) {
+	<div class="account-activity-empty">
+		<p>Account activity is available in the transaction ledger.</p>
+		<a class="button button--quiet" href={ templ.SafeURL("/transactions?account_id=" + data.Account.UUID.String()) }>View transactions</a>
+	</div>
 }
 
 templ accountDetails(data accountPageData) {
 	<dl class="definition-list">
+		<div><dt>Account name</dt><dd>{ data.Account.Name }</dd></div>
 		<div><dt>Currency</dt><dd><span class="number">{ data.Account.Currency.Code }</span> — { data.Account.Currency.Name } ({ data.Account.Currency.Symbol })</dd></div>
 		<div><dt>Status</dt><dd>
 			if data.Account.Archived {

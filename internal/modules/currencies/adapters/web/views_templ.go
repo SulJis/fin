@@ -67,7 +67,7 @@ func currenciesContent(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Settings / monetary units", "Currencies", currencyPageActions()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = webui.PageHeader("", "Currencies", currencyPageActions()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -108,7 +108,7 @@ func currencyPageActions() templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.DrawerLink("Add currency", "/currencies/new", true).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = webui.DrawerLink("New currency", "/currencies/new", true).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

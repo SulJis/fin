@@ -50,7 +50,7 @@ func TestCurrencyCatalogRendersReadOnlyRows(t *testing.T) {
 
 	response := serveCurrency(mux, http.MethodGet, "/currencies", "", false)
 	body := response.Body.String()
-	for _, value := range []string{"Currency catalog", "USD", "US Dollar", "Add currency", "/currencies/USD/edit"} {
+	for _, value := range []string{"Currency catalog", "USD", "US Dollar", "New currency", "/currencies/USD/edit"} {
 		if !strings.Contains(body, value) {
 			t.Fatalf("catalog missing %q: %s", value, body)
 		}

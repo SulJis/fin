@@ -5,3 +5,5 @@ logs/
 docker-compose.yaml
 
 .tools/
+
+.DS_Store

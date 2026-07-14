@@ -9,13 +9,13 @@ templ currenciesPage(data pageData) { @webui.AppPage("Currencies — Fin", webui
 
 templ currenciesContent(data pageData) {
 	<main id="currencies-content" class="page">
-		@webui.PageHeader("Settings / monetary units", "Currencies", currencyPageActions())
+		@webui.PageHeader("", "Currencies", currencyPageActions())
 		@webui.Panel("currency-list", "Currency catalog", nil, currencyList(data))
 		@webui.Drawer("Currency")
 	</main>
 }
 
-templ currencyPageActions() { @webui.DrawerLink("Add currency", "/currencies/new", true) }
+templ currencyPageActions() { @webui.DrawerLink("New currency", "/currencies/new", true) }
 
 templ currencyList(data pageData) {
 	if len(data.Currencies) == 0 {

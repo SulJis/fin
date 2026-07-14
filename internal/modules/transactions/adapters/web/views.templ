@@ -11,7 +11,7 @@ templ transactionsPage(data pageData) { @webui.AppPage("Transactions — Fin", w
 
 templ transactionsContent(data pageData) {
 	<main id="transactions-content" class="page">
-		@webui.PageHeader("Ledger / activity", "Transactions", transactionPageActions())
+		@webui.PageHeader("", "Transactions", transactionPageActions())
 		<div class="content-stack">
 			@webui.Panel("transaction-filters", "Ledger filters", nil, transactionFilters(data))
 			@webui.Panel("transaction-list", "Transaction ledger", nil, transactionList(data))
@@ -20,7 +20,7 @@ templ transactionsContent(data pageData) {
 	</main>
 }
 
-templ transactionPageActions() { @webui.DrawerLink("Add transaction", "/transactions/new", true) }
+templ transactionPageActions() { @webui.DrawerLink("New transaction", "/transactions/new", true) }
 
 templ transactionFilters(data pageData) {
 	<form class="filter-bar" method="get" action="/transactions" hx-get="/transactions" hx-target="#transactions-content" hx-swap="outerHTML">

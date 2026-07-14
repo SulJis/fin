@@ -9,6 +9,7 @@ type Navigation string
 
 const (
 	NavigationNone         Navigation = ""
+	NavigationOverview     Navigation = "overview"
 	NavigationAccounts     Navigation = "accounts"
 	NavigationTransactions Navigation = "transactions"
 	NavigationCategories   Navigation = "categories"

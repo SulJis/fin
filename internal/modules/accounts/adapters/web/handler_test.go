@@ -77,7 +77,7 @@ func TestListRendersDocumentAndHTMXFragment(t *testing.T) {
 
 	full := serve(mux, http.MethodGet, "/accounts", "", false)
 	if full.Code != http.StatusOK || !strings.Contains(full.Body.String(), "<!doctype html>") ||
-		!strings.Contains(full.Body.String(), "Add account") ||
+		!strings.Contains(full.Body.String(), "New account") ||
 		!strings.Contains(full.Body.String(), "Next") {
 		t.Fatalf("unexpected full page: %d %s", full.Code, full.Body.String())
 	}
@@ -140,6 +140,16 @@ func TestDetailShowsArchiveStateAndMutationFragment(t *testing.T) {
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Unarchive") ||
 		strings.Contains(page.Body.String(), ">Archive</button>") {
 		t.Fatalf("unexpected detail: %d %s", page.Code, page.Body.String())
+	}
+	for _, value := range []string{
+		`class="account-summary"`,
+		`id="account-activity"`,
+		`<nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/accounts">Accounts</a></li><li aria-current="page">Cash</li></ol></nav>`,
+		`href="/transactions?account_id=` + id.String() + `"`,
+	} {
+		if !strings.Contains(page.Body.String(), value) {
+			t.Fatalf("account detail missing %q: %s", value, page.Body.String())
+		}
 	}
 
 	fragment := serve(mux, http.MethodPost, "/accounts/"+id.String()+"/unarchive", "", true)

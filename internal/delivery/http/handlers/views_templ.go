@@ -31,7 +31,7 @@ func indexPage() templ.Component {
 			templ_7745c5c3_Var1 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.PublicPage("Fin", indexContent()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = webui.AppPage("Overview — Fin", webui.NavigationOverview, indexContent()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -60,7 +60,15 @@ func indexContent() templ.Component {
 			templ_7745c5c3_Var2 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"landing\"><header class=\"landing-header\"><p class=\"overline\">Personal finance / structured ledger</p><h1>Know where your money stands.</h1><p>Fin keeps accounts, transactions, categories, and currencies in one focused workspace.</p></header><nav class=\"landing-grid\" aria-label=\"Fin areas\"><a class=\"landing-card\" href=\"/accounts\"><span class=\"landing-card-code\">AC</span><strong>Accounts</strong><span>Manage accounts and their currencies.</span></a> <a class=\"landing-card\" href=\"/transactions\"><span class=\"landing-card-code\">TX</span><strong>Transactions</strong><span>Record and review income and expenses.</span></a> <a class=\"landing-card\" href=\"/categories\"><span class=\"landing-card-code\">CT</span><strong>Categories</strong><span>Organize income and expense activity.</span></a> <a class=\"landing-card\" href=\"/currencies\"><span class=\"landing-card-code\">FX</span><strong>Currencies</strong><span>Maintain the currency catalog.</span></a></nav><div class=\"action-row\"><a class=\"button button--primary\" href=\"/login\">Sign in</a> <a class=\"button button--quiet\" href=\"/register\">Create account</a></div></main>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"page overview-canvas\" aria-label=\"Overview\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = webui.PageHeader("", "Overview", nil).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</main>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

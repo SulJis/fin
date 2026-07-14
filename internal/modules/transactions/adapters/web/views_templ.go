@@ -69,7 +69,7 @@ func transactionsContent(data pageData) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = webui.PageHeader("Ledger / activity", "Transactions", transactionPageActions()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = webui.PageHeader("", "Transactions", transactionPageActions()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -122,7 +122,7 @@ func transactionPageActions() templ.Component {
 			templ_7745c5c3_Var3 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = webui.DrawerLink("Add transaction", "/transactions/new", true).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = webui.DrawerLink("New transaction", "/transactions/new", true).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

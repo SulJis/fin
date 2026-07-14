@@ -30,56 +30,48 @@ templ PublicPage(title string, content templ.Component) {
 
 templ AppShell(active Navigation, content templ.Component) {
 	<div class="app-shell">
-		<header class="topbar">
-			<a class="brand" href="/accounts" aria-label="Fin accounts">
-				<span class="brand-mark" aria-hidden="true">F</span>
-				<span class="brand-name">FIN</span>
-			</a>
-			<div class="topbar-main">
-				<span class="location">workspace: personal / <strong>{ string(active) }</strong></span>
-				if active == NavigationProfile {
-					<a class="button button--quiet" href="/profile" aria-current="page">Profile</a>
-				} else {
-					<a class="button button--quiet" href="/profile">Profile</a>
-				}
-			</div>
-		</header>
 		<aside class="sidebar" aria-label="Primary navigation">
-			<span class="nav-label">Ledger</span>
+			<a class="brand" href="/" aria-label="Fin overview">Fin</a>
 			<nav class="primary-nav">
-				@NavLink("AC", "Accounts", "/accounts", NavigationAccounts, active)
-				@NavLink("TX", "Transactions", "/transactions", NavigationTransactions, active)
-				@NavLink("CT", "Categories", "/categories", NavigationCategories, active)
+				@NavLink("overview", "Overview", "/", NavigationOverview, active)
+				@NavLink("accounts", "Accounts", "/accounts", NavigationAccounts, active)
+				@NavLink("transactions", "Transactions", "/transactions", NavigationTransactions, active)
+				@NavLink("categories", "Categories", "/categories", NavigationCategories, active)
+				@NavLink("currencies", "Currencies", "/currencies", NavigationCurrencies, active)
 			</nav>
-			<span class="nav-label">Settings</span>
-			<nav class="primary-nav">
-				@NavLink("FX", "Currencies", "/currencies", NavigationCurrencies, active)
-				@NavLink("PR", "Profile", "/profile", NavigationProfile, active)
-			</nav>
+			<a class="sidebar-profile" href="/profile" aria-label="Open profile" aria-current?={ active == NavigationProfile }>
+				<span class="profile-avatar" aria-hidden="true">AP</span>
+				<span class="profile-copy"><strong>Profile</strong><small>Personal household</small></span>
+			</a>
 			<footer class="sidebar-status">
-				<span class="system-state">Local ledger</span>
-				<small>Server-owned financial data</small>
+				<span>Fin v0.8.2</span>
+				<span>Local data · Ready <i aria-hidden="true"></i></span>
 			</footer>
 		</aside>
 		<div class="app-content">
 			@content
 		</div>
 		<nav class="mobile-nav" aria-label="Mobile navigation">
+			@MobileNavLink("Overview", "/", NavigationOverview, active)
 			@MobileNavLink("Accounts", "/accounts", NavigationAccounts, active)
-			@MobileNavLink("Ledger", "/transactions", NavigationTransactions, active)
-			@MobileNavLink("Categories", "/categories", NavigationCategories, active)
+			@MobileNavLink("Transactions", "/transactions", NavigationTransactions, active)
 			@MobileNavLink("Currencies", "/currencies", NavigationCurrencies, active)
+			@MobileNavLink("Profile", "/profile", NavigationProfile, active)
 		</nav>
+		<footer class="shortcut-rail" aria-label="Keyboard shortcuts">
+			<span><kbd>N</kbd> New transaction</span>
+			<span><kbd>/</kbd> Search</span>
+			<span><kbd>G</kbd><kbd>A</kbd> Accounts</span>
+			<span><kbd>G</kbd><kbd>T</kbd> Transactions</span>
+			<span><kbd>?</kbd> Shortcuts</span>
+		</footer>
 	</div>
 }
 
 templ PublicShell(content templ.Component) {
 	<div class="public-shell">
 		<header class="public-header">
-			<a class="brand" href="/" aria-label="Fin home">
-				<span class="brand-mark" aria-hidden="true">F</span>
-				<span class="brand-name">FIN</span>
-			</a>
+			<a class="brand" href="/" aria-label="Fin home">Fin</a>
 		</header>
 		<div class="public-content">
 			@content
@@ -87,18 +79,38 @@ templ PublicShell(content templ.Component) {
 	</div>
 }
 
-templ NavLink(code string, label string, href string, item Navigation, active Navigation) {
+templ NavLink(icon string, label string, href string, item Navigation, active Navigation) {
 	if item == active {
 		<a href={ templ.SafeURL(href) } aria-current="page">
-			<span class="nav-code" aria-hidden="true">{ code }</span>
+			@NavIcon(icon)
 			<span>{ label }</span>
 		</a>
 	} else {
 		<a href={ templ.SafeURL(href) }>
-			<span class="nav-code" aria-hidden="true">{ code }</span>
+			@NavIcon(icon)
 			<span>{ label }</span>
 		</a>
 	}
+}
+
+templ NavIcon(icon string) {
+	<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+		if icon == "overview" {
+			<path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4Z"/>
+		}
+		if icon == "accounts" {
+			<path d="M4 9h16M5 9v9m4-9v9m6-9v9m4-9v9M3 18h18M6 6l6-3 6 3"/>
+		}
+		if icon == "transactions" {
+			<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+		}
+		if icon == "categories" {
+			<path d="M4 5h6v6H4Zm10 0h6v6h-6ZM4 15h6v4H4Zm10 0h6v4h-6Z"/>
+		}
+		if icon == "currencies" {
+			<path d="M7 7h10M7 12h7M7 17h10M12 4v16"/>
+		}
+	</svg>
 }
 
 templ MobileNavLink(label string, href string, item Navigation, active Navigation) {
@@ -123,6 +135,35 @@ templ PageHeader(overline string, title string, actions templ.Component) {
 	</header>
 }
 
+// BreadcrumbPageHeader gives every feature a compact, consistent path while
+// preserving a real page heading for document structure.
+templ BreadcrumbPageHeader(parentLabel string, parentHref string, title string, showTitle bool, actions templ.Component) {
+	<header class="page-header page-header--breadcrumb">
+		<div>
+			@Breadcrumb(parentLabel, parentHref, title)
+			if showTitle {
+				<h1>{ title }</h1>
+			} else {
+				<h1 class="visually-hidden">{ title }</h1>
+			}
+		</div>
+		if actions != nil {
+			<div class="page-actions">@actions</div>
+		}
+	</header>
+}
+
+templ Breadcrumb(parentLabel string, parentHref string, current string) {
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<ol>
+			if parentLabel != "" {
+				<li><a href={ templ.SafeURL(parentHref) }>{ parentLabel }</a></li>
+			}
+			<li aria-current="page">{ current }</li>
+		</ol>
+	</nav>
+}
+
 templ Panel(id string, title string, actions templ.Component, content templ.Component) {
 	<section id={ id } class="panel" aria-labelledby={ id + "-heading" }>
 		<header class="panel-header">
@@ -139,11 +180,8 @@ templ Drawer(title string) {
 	<dialog id="form-drawer" class="form-drawer" aria-labelledby="form-drawer-title">
 		<div class="drawer-surface">
 			<header class="drawer-header">
-				<div>
-					<p class="overline">Focused entry</p>
-					<h2 id="form-drawer-title">{ title }</h2>
-				</div>
-				<button class="button--quiet drawer-close" type="button" aria-label="Close form" data-drawer-close>Close</button>
+				<h2 id="form-drawer-title">{ title }</h2>
+				<button class="button button--quiet drawer-close" type="button" aria-label="Close form" data-drawer-close><span aria-hidden="true">×</span> Close</button>
 			</header>
 			<div id="form-drawer-content" class="drawer-content"></div>
 		</div>

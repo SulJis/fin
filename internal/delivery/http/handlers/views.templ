@@ -3,25 +3,11 @@ package handlers
 import "github.com/suljis/fin/internal/delivery/http/webui"
 
 templ indexPage() {
-	@webui.PublicPage("Fin", indexContent())
+	@webui.AppPage("Overview — Fin", webui.NavigationOverview, indexContent())
 }
 
 templ indexContent() {
-	<main class="landing">
-		<header class="landing-header">
-			<p class="overline">Personal finance / structured ledger</p>
-			<h1>Know where your money stands.</h1>
-			<p>Fin keeps accounts, transactions, categories, and currencies in one focused workspace.</p>
-		</header>
-		<nav class="landing-grid" aria-label="Fin areas">
-			<a class="landing-card" href="/accounts"><span class="landing-card-code">AC</span><strong>Accounts</strong><span>Manage accounts and their currencies.</span></a>
-			<a class="landing-card" href="/transactions"><span class="landing-card-code">TX</span><strong>Transactions</strong><span>Record and review income and expenses.</span></a>
-			<a class="landing-card" href="/categories"><span class="landing-card-code">CT</span><strong>Categories</strong><span>Organize income and expense activity.</span></a>
-			<a class="landing-card" href="/currencies"><span class="landing-card-code">FX</span><strong>Currencies</strong><span>Maintain the currency catalog.</span></a>
-		</nav>
-		<div class="action-row">
-			<a class="button button--primary" href="/login">Sign in</a>
-			<a class="button button--quiet" href="/register">Create account</a>
-		</div>
+	<main class="page overview-canvas" aria-label="Overview">
+		@webui.PageHeader("", "Overview", nil)
 	</main>
 }
