@@ -3,6 +3,7 @@ package queries_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -29,6 +30,10 @@ func (f *readRepositoryFake) List(
 
 func (f *readRepositoryFake) Position(context.Context, uuid.UUID) ([]accounts.CurrencyPosition, error) {
 	return nil, nil
+}
+
+func (f *readRepositoryFake) PositionReport(context.Context, uuid.UUID, string, time.Time, time.Time, int) (accounts.PositionReport, error) {
+	return accounts.PositionReport{}, nil
 }
 
 func TestQueryServicePassesSharedPageToReadRepository(t *testing.T) {

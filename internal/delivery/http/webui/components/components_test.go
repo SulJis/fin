@@ -22,11 +22,13 @@ func TestAppPageRendersSharedDocumentAndActiveNavigation(t *testing.T) {
 
 	for _, value := range []string{
 		"<!doctype html>",
-		`href="/assets/app.css?v=20260809.3"`,
-		`src="/assets/app.js?v=20260809.3"`,
+		`href="/assets/app.css?v=20260811.8"`,
+		`src="/assets/app.js?v=20260811.8"`,
 		`href="/accounts" aria-current="page"`,
 		`aria-label="Primary navigation"`,
 		`class="sidebar-profile"`,
+		`id="shortcut-dialog"`,
+		`<kbd>Ctrl</kbd> / <kbd>⌘</kbd> <kbd>Enter</kbd>`,
 		"No accounts yet.",
 	} {
 		if !strings.Contains(body.String(), value) {
@@ -35,6 +37,9 @@ func TestAppPageRendersSharedDocumentAndActiveNavigation(t *testing.T) {
 	}
 	if strings.Contains(body.String(), `class="topbar"`) {
 		t.Fatalf("app shell unexpectedly rendered a top header: %s", body.String())
+	}
+	if strings.Contains(body.String(), `<kbd>/</kbd> Search`) {
+		t.Fatalf("app shell advertises an unavailable search shortcut: %s", body.String())
 	}
 }
 

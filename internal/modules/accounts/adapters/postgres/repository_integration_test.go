@@ -97,6 +97,121 @@ func TestRepositoryCollectionLifecycleAndOptimisticLocking(t *testing.T) {
 	}
 }
 
+func TestPositionReportUsesNativeCurrencyAndAsOfBoundaries(t *testing.T) {
+	ctx := context.Background()
+	container, err := postgrescontainer.Run(
+		ctx,
+		"postgres:18",
+		postgrescontainer.WithDatabase("fin"),
+		postgrescontainer.WithUsername("postgres"),
+		postgrescontainer.WithPassword("postgres"),
+		postgrescontainer.BasicWaitStrategies(),
+	)
+	if err != nil {
+		t.Skipf("Docker unavailable: %v", err)
+	}
+	t.Cleanup(func() { _ = container.Terminate(ctx) })
+	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyMigrations(t, dsn)
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	userID, otherUserID := uuid.New(), uuid.New()
+	accountID, usdAccountID, excludedAccountID, archivedAccountID, otherAccountID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	categoryID, expenseCategoryID, otherCategoryID := uuid.New(), uuid.New(), uuid.New()
+	from := time.Date(2026, time.June, 1, 0, 0, 0, 0, time.UTC)
+	asOf := time.Date(2026, time.July, 11, 10, 0, 0, 0, time.UTC)
+
+	for _, user := range []uuid.UUID{userID, otherUserID} {
+		if _, err = pool.Exec(ctx, `INSERT INTO identity.users (id, email, password_hash) VALUES ($1, $2, 'test')`, user, user.String()+"@example.com"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, category := range []struct {
+		id, userID uuid.UUID
+		name, kind string
+	}{
+		{id: categoryID, userID: userID, name: "Income", kind: "income"},
+		{id: expenseCategoryID, userID: userID, name: "Expense", kind: "expense"},
+		{id: otherCategoryID, userID: otherUserID, name: "Income", kind: "income"},
+	} {
+		if _, err = pool.Exec(ctx, `INSERT INTO categories (id, user_id, name, type) VALUES ($1, $2, $3, $4)`, category.id, category.userID, category.name, category.kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insertAccount := func(id, owner uuid.UUID, currencyID string, balance int64, included bool, archivedAt *time.Time) {
+		t.Helper()
+		_, insertErr := pool.Exec(ctx, `
+			INSERT INTO accounts (
+				id, user_id, name, currency_id, account_type, opening_balance_cents,
+				opening_balance_at, include_in_position, archived_at
+			) VALUES ($1, $2, $3, $4, 'checking', $5, $6, $7, $8)`,
+			id, owner, "Account "+id.String(), currencyID, balance, from, included, archivedAt,
+		)
+		if insertErr != nil {
+			t.Fatal(insertErr)
+		}
+	}
+	archivedAt := asOf.Add(-time.Hour)
+	insertAccount(accountID, userID, "00000000-0000-0000-0000-000000000001", 10000, true, nil)
+	insertAccount(usdAccountID, userID, "00000000-0000-0000-0000-000000000003", 500000, true, nil)
+	insertAccount(excludedAccountID, userID, "00000000-0000-0000-0000-000000000001", 700000, false, nil)
+	insertAccount(archivedAccountID, userID, "00000000-0000-0000-0000-000000000001", 800000, true, &archivedAt)
+	insertAccount(otherAccountID, otherUserID, "00000000-0000-0000-0000-000000000001", 900000, true, nil)
+
+	insertTransaction := func(id, owner, account, category uuid.UUID, kind string, cents int64, occurred time.Time, deleted bool) {
+		t.Helper()
+		var deletedAt any
+		if deleted {
+			deletedAt = occurred.Add(time.Hour)
+		}
+		_, insertErr := pool.Exec(ctx, `
+			INSERT INTO transactions (
+				id, user_id, account_id, category_id, type, amount_cents, occurred_at, deleted_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			id, owner, account, category, kind, cents, occurred, deletedAt,
+		)
+		if insertErr != nil {
+			t.Fatal(insertErr)
+		}
+	}
+	insertTransaction(uuid.New(), userID, accountID, categoryID, "income", 2000, time.Date(2026, time.June, 10, 9, 0, 0, 0, time.UTC), false)
+	insertTransaction(uuid.New(), userID, accountID, expenseCategoryID, "expense", 500, time.Date(2026, time.July, 1, 9, 0, 0, 0, time.UTC), false)
+	insertTransaction(uuid.New(), userID, accountID, categoryID, "income", 99999, asOf.Add(time.Hour), false)
+	insertTransaction(uuid.New(), userID, accountID, categoryID, "income", 88888, asOf.Add(-time.Hour), true)
+	insertTransaction(uuid.New(), otherUserID, otherAccountID, otherCategoryID, "income", 77777, asOf.Add(-time.Hour), false)
+
+	report, err := accountspostgres.NewRepository(pool).PositionReport(ctx, userID, "EUR", from, asOf, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Accounts) != 1 || report.Accounts[0].UUID != accountID || report.Accounts[0].BalanceCents != 11500 {
+		t.Fatalf("unexpected account positions: %+v", report.Accounts)
+	}
+	if len(report.History) < 2 || report.History[0].At != from || report.History[0].BalanceCents != 10000 {
+		t.Fatalf("unexpected history start: %+v", report.History)
+	}
+	last := report.History[len(report.History)-1]
+	if last.At != asOf || last.BalanceCents != 11500 {
+		t.Fatalf("unexpected as-of position: %+v", last)
+	}
+	foundAfterFirstIncome := false
+	for _, point := range report.History {
+		if point.At.Equal(time.Date(2026, time.June, 11, 0, 0, 0, 0, time.UTC)) && point.BalanceCents == 12000 {
+			foundAfterFirstIncome = true
+		}
+	}
+	if !foundAfterFirstIncome {
+		t.Fatalf("history did not incorporate signed activity: %+v", report.History)
+	}
+}
+
 func applyMigrations(t *testing.T, dsn string) {
 	t.Helper()
 	source, err := iofs.New(migrations.Files, ".")

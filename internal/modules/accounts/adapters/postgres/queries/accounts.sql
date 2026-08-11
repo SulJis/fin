@@ -109,3 +109,47 @@ WHERE a.user_id = sqlc.arg(user_id) AND a.deleted_at IS NULL
   AND a.archived_at IS NULL AND a.include_in_position
 GROUP BY c.code, c.name, c.symbol
 ORDER BY c.code;
+
+-- name: PositionHistory :many
+WITH points AS (
+    SELECT generate_series(
+        date_trunc('day', sqlc.arg(history_from)::timestamptz),
+        date_trunc('day', sqlc.arg(as_of)::timestamptz),
+        interval '1 day'
+    ) AS at
+    UNION
+    SELECT sqlc.arg(as_of)::timestamptz AS at
+)
+SELECT p.at::timestamptz AS at,
+       COALESCE(sum((a.opening_balance_cents + activity.movement_cents)::numeric), 0)::bigint AS balance_cents
+FROM points p
+LEFT JOIN accounts a
+  ON a.user_id = sqlc.arg(user_id) AND a.deleted_at IS NULL
+ AND a.archived_at IS NULL AND a.include_in_position
+ AND a.opening_balance_at <= p.at
+ AND a.currency_id IN (SELECT id FROM currencies WHERE code = sqlc.arg(currency_code) AND deleted_at IS NULL)
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END), 0)::bigint AS movement_cents
+    FROM transactions t
+    WHERE t.account_id = a.id AND t.user_id = a.user_id AND t.deleted_at IS NULL
+      AND t.occurred_at >= a.opening_balance_at AND t.occurred_at <= p.at
+) activity ON true
+GROUP BY p.at
+ORDER BY p.at;
+
+-- name: LargestAccountPositions :many
+SELECT a.id, a.name,
+       (a.opening_balance_cents + activity.movement_cents)::bigint AS balance_cents
+FROM accounts a
+JOIN currencies c ON c.id = a.currency_id AND c.code = sqlc.arg(currency_code)
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END), 0)::bigint AS movement_cents
+    FROM transactions t
+    WHERE t.account_id = a.id AND t.user_id = a.user_id AND t.deleted_at IS NULL
+      AND t.occurred_at >= a.opening_balance_at AND t.occurred_at <= sqlc.arg(as_of)
+) activity ON true
+WHERE a.user_id = sqlc.arg(user_id) AND a.deleted_at IS NULL
+  AND a.archived_at IS NULL AND a.include_in_position
+  AND a.opening_balance_at <= sqlc.arg(as_of)
+ORDER BY abs((a.opening_balance_cents + activity.movement_cents)::numeric) DESC, a.name, a.id
+LIMIT sqlc.arg(account_limit);

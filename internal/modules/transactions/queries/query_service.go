@@ -11,6 +11,11 @@ import (
 
 type Service struct{ repository transactions.Repository }
 
+type (
+	View   = transactions.View
+	Filter = transactions.Filter
+)
+
 func NewService(repository transactions.Repository) *Service { return &Service{repository: repository} }
 
 func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (transactions.View, error) {

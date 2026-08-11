@@ -1,6 +1,6 @@
 ---
 name: Fin
-description: A precise household observatory for understanding and acting on personal finances.
+description: A calm working ledger for understanding and acting on personal finances.
 colors:
   neutral-ground: "#f5f6f4"
   clear-surface: "#ffffff"
@@ -96,11 +96,11 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Household Observatory"**
+**Creative North Star: "The Working Ledger"**
 
-Fin should feel like a quiet place from which a household can observe its financial position with the confidence of a calibrated instrument. Information is dense enough to explain reality, but hierarchy, alignment, and restrained color keep the interface calm. The system is precise and tactile: controls visibly respond, numbers align, boundaries are purposeful, and the product never hides uncertainty behind decorative polish.
+Fin should feel like a ledger made comfortable for daily work: trustworthy enough to inspect closely, quick enough to update without ceremony, and clear enough to support a decision at a glance. Information is dense enough to explain reality, but hierarchy, alignment, and restrained color keep the interface calm. The system is precise and selectively tactile: controls visibly respond, content stays flat, numbers align, boundaries are purposeful, and the product never hides uncertainty behind decorative polish.
 
-This file documents the household-instrument direction now used by the application shell and core ledgers. Light and near-black themes are durable requirements; future refinements may change the material character while preserving clarity, reliability, and the product's task-first component behavior.
+This file documents the working-ledger direction now used by the application shell and core ledgers. Light and near-black themes are durable requirements; future refinements may change the material character while preserving clarity, reliability, and the product's task-first component behavior.
 
 Fin must never become gamified, resemble a generic tracker assembled from familiar dashboard patterns, imitate a banking app, or position itself visually as a “YNAB killer.”
 
@@ -143,6 +143,8 @@ The current palette pairs neutral light surfaces with a calibrated instrument gr
 
 **The Surface Restraint Rule.** Tonal layers may suggest an instrument or record, but never use decorative grids, simulated fibers, or ornamental noise as a substitute for hierarchy.
 
+**The Selective Tactility Rule.** Depth belongs to things a person can press. Financial content, tables, and panels remain flat so the interface feels responsive without becoming retro-themed.
+
 ## Typography
 
 **Display Font:** locally hosted IBM Plex Sans (`IBM Plex Sans`, system sans-serif fallback)
@@ -174,7 +176,7 @@ The system is structurally flat. Lines, tonal layers, and controlled overlap est
 
 ### Shadow Vocabulary
 
-- **Tactile Control** (`inset 0 1px 0 var(--color-control-highlight), 2px 2px 0 var(--color-control-shadow)`): resting buttons only; active controls compress to an inset treatment.
+- **Tactile Control** (`inset 0 1px 0 var(--color-control-highlight), 1px 1px 0 var(--color-control-shadow)`): resting buttons only; active controls compress to an inset treatment.
 - **Overlay Separation** (`-8px 0 24px rgb(0 0 0 / 22%)`): the slide-over drawer where physical separation from the page is semantically real.
 
 ### Named Rules

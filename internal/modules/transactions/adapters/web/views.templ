@@ -117,7 +117,9 @@ templ transactionFormPage(data transactionFormData) {
 templ transactionFormPageContent(data transactionFormData) {
 	<main class="page page--narrow">
 		@components.PageHeading(data.Title, "", []components.BreadcrumbItem{{Label: "Transactions", Href: "/transactions"}}, nil, transactionBackAction())
-		@components.Panel("transaction-form", data.Title, nil, transactionForm(data))
+		<section id="transaction-form" class="panel transaction-form-panel" aria-label={ data.Title }>
+			<div class="panel-body">@transactionForm(data)</div>
+		</section>
 	</main>
 }
 
@@ -141,8 +143,8 @@ templ transactionForm(data transactionFormData) {
 	} else {
 		<form class="drawer-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } hx-target="#form-drawer-content" hx-swap="innerHTML" data-transaction-form>
 			<input type="hidden" name="timezone_offset_minutes" value={ data.TimezoneOffset } data-timezone-offset/>
-			<fieldset class="drawer-section">
-				<legend>Direction and value</legend>
+			<fieldset class="drawer-section transaction-essential-fields">
+				<legend>Transaction</legend>
 				<div class="form-grid">
 					<div class="field field--wide">
 						<span>Type</span>
@@ -152,11 +154,6 @@ templ transactionForm(data transactionFormData) {
 						</div>
 					</div>
 					<label class="field field--amount field--wide">Amount<div class="input-affix"><input name="amount" inputmode="decimal" value={ data.Amount } placeholder="0.00" autocomplete="off" required autofocus/><span data-account-currency>—</span></div></label>
-				</div>
-			</fieldset>
-			<fieldset class="drawer-section">
-				<legend>Classification</legend>
-				<div class="form-grid form-grid--single">
 					<label class="field">
 						Account
 						@accountSelect(data.ActiveAccounts, data.AccountID)
@@ -167,13 +164,13 @@ templ transactionForm(data transactionFormData) {
 					</label>
 				</div>
 			</fieldset>
-			<fieldset class="drawer-section">
-				<legend>Context</legend>
-				<div class="form-grid form-grid--single">
+			<details class="transaction-details" open?={ data.Edit || data.Description != "" || data.PreserveLocal }>
+				<summary>More details</summary>
+				<div class="transaction-details-fields">
 					<label class="field">Description<input name="description" value={ data.Description } placeholder="Merchant, source, or note" autocomplete="off"/></label>
 					<label class="field">Date and time <span class="field-label-note" data-timezone-label>UTC</span><input type="datetime-local" name="occurred_at" value={ data.OccurredAt } required data-occurred-input data-occurred-utc={ data.OccurredUTC } data-preserve-local?={ data.PreserveLocal }/></label>
 				</div>
-			</fieldset>
+			</details>
 			<div class="form-actions"><button type="submit">{ data.SubmitLabel }</button><a class="button button--quiet" href="/transactions" data-drawer-close>Cancel</a></div>
 		</form>
 		if data.Edit && data.DeleteAction != "" {

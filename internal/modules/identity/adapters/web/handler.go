@@ -108,7 +108,7 @@ func requiresAuthentication(path string) bool {
 	if strings.HasPrefix(path, "/api/v1/") {
 		return true
 	}
-	return path != "/" && path != "/login" && path != "/register" && path != "/health" &&
+	return path != "/login" && path != "/register" && path != "/health" &&
 		!strings.HasPrefix(path, "/assets/") && !strings.HasPrefix(path, "/swagger/")
 }
 
@@ -139,7 +139,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setCookie(w, token)
-	h.redirect(w, r, "/accounts")
+	h.redirect(w, r, "/")
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {

@@ -273,6 +273,62 @@ func (q *Queries) GetAccountView(ctx context.Context, arg GetAccountViewParams) 
 	return i, err
 }
 
+const largestAccountPositions = `-- name: LargestAccountPositions :many
+SELECT a.id, a.name,
+       (a.opening_balance_cents + activity.movement_cents)::bigint AS balance_cents
+FROM accounts a
+JOIN currencies c ON c.id = a.currency_id AND c.code = $1
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END), 0)::bigint AS movement_cents
+    FROM transactions t
+    WHERE t.account_id = a.id AND t.user_id = a.user_id AND t.deleted_at IS NULL
+      AND t.occurred_at >= a.opening_balance_at AND t.occurred_at <= $2
+) activity ON true
+WHERE a.user_id = $3 AND a.deleted_at IS NULL
+  AND a.archived_at IS NULL AND a.include_in_position
+  AND a.opening_balance_at <= $2
+ORDER BY abs((a.opening_balance_cents + activity.movement_cents)::numeric) DESC, a.name, a.id
+LIMIT $4
+`
+
+type LargestAccountPositionsParams struct {
+	CurrencyCode string
+	AsOf         pgtype.Timestamptz
+	UserID       pgtype.UUID
+	AccountLimit int32
+}
+
+type LargestAccountPositionsRow struct {
+	ID           pgtype.UUID
+	Name         string
+	BalanceCents int64
+}
+
+func (q *Queries) LargestAccountPositions(ctx context.Context, arg LargestAccountPositionsParams) ([]LargestAccountPositionsRow, error) {
+	rows, err := q.db.Query(ctx, largestAccountPositions,
+		arg.CurrencyCode,
+		arg.AsOf,
+		arg.UserID,
+		arg.AccountLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LargestAccountPositionsRow{}
+	for rows.Next() {
+		var i LargestAccountPositionsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.BalanceCents); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAccountViews = `-- name: ListAccountViews :many
 SELECT a.id, a.user_id, a.name, a.account_type, a.opening_balance_cents,
        a.opening_balance_at, a.include_in_position, a.archived_at,
@@ -352,6 +408,71 @@ func (q *Queries) ListAccountViews(ctx context.Context, arg ListAccountViewsPara
 			&i.TransactionCount,
 			&i.Total,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const positionHistory = `-- name: PositionHistory :many
+WITH points AS (
+    SELECT generate_series(
+        date_trunc('day', $3::timestamptz),
+        date_trunc('day', $4::timestamptz),
+        interval '1 day'
+    ) AS at
+    UNION
+    SELECT $4::timestamptz AS at
+)
+SELECT p.at::timestamptz AS at,
+       COALESCE(sum((a.opening_balance_cents + activity.movement_cents)::numeric), 0)::bigint AS balance_cents
+FROM points p
+LEFT JOIN accounts a
+  ON a.user_id = $1 AND a.deleted_at IS NULL
+ AND a.archived_at IS NULL AND a.include_in_position
+ AND a.opening_balance_at <= p.at
+ AND a.currency_id IN (SELECT id FROM currencies WHERE code = $2 AND deleted_at IS NULL)
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END), 0)::bigint AS movement_cents
+    FROM transactions t
+    WHERE t.account_id = a.id AND t.user_id = a.user_id AND t.deleted_at IS NULL
+      AND t.occurred_at >= a.opening_balance_at AND t.occurred_at <= p.at
+) activity ON true
+GROUP BY p.at
+ORDER BY p.at
+`
+
+type PositionHistoryParams struct {
+	UserID       pgtype.UUID
+	CurrencyCode string
+	HistoryFrom  pgtype.Timestamptz
+	AsOf         pgtype.Timestamptz
+}
+
+type PositionHistoryRow struct {
+	At           pgtype.Timestamptz
+	BalanceCents int64
+}
+
+func (q *Queries) PositionHistory(ctx context.Context, arg PositionHistoryParams) ([]PositionHistoryRow, error) {
+	rows, err := q.db.Query(ctx, positionHistory,
+		arg.UserID,
+		arg.CurrencyCode,
+		arg.HistoryFrom,
+		arg.AsOf,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PositionHistoryRow{}
+	for rows.Next() {
+		var i PositionHistoryRow
+		if err := rows.Scan(&i.At, &i.BalanceCents); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

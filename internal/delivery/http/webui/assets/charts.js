@@ -1,16 +1,5 @@
 (() => {
   const instances = new WeakMap();
-  const euro = new Intl.NumberFormat("en", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  const euroAxis = new Intl.NumberFormat("en", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
-  });
   const date = new Intl.DateTimeFormat("en", {
     day: "numeric",
     month: "short",
@@ -24,13 +13,29 @@
     const dataElement = document.getElementById(root.dataset.chartData);
     if (!dataElement) return;
 
-    const periods = JSON.parse(dataElement.textContent);
+    const payload = JSON.parse(dataElement.textContent);
+    const periods = payload.periods;
+    if (!periods || !payload.currency) return;
+    const currency = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: payload.currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const currencyAxis = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: payload.currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
     const svg = d3.select(root).select("svg");
     const tooltip = root.querySelector("[data-chart-tooltip]");
     const live = root.querySelector("[data-chart-live]");
     const title = svg.select("title");
     const description = svg.select("desc");
     const panel = root.closest(".chart-panel");
+    const positionChange = document.querySelector("[data-overview-position-change]");
+    const positionConclusion = document.querySelector("[data-overview-position-conclusion]");
     const buttons = [...panel.querySelectorAll("[data-chart-period]")];
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const bisect = d3.bisector((point) => point.date).center;
@@ -56,10 +61,9 @@
     const focusPoint = groups.inspection.append("circle").attr("class", "chart-focus-point").attr("r", 5);
     const overlay = svg.append("rect").attr("class", "chart-overlay").attr("fill", "transparent");
 
-    const readPoints = () => periods[activePeriod].points.map((point) => ({
-      ...point,
-      date: new Date(point.date),
-    }));
+    const readPoints = () => periods[activePeriod].points
+      .map((point) => ({ ...point, value: Number(point.value), date: new Date(point.date) }))
+      .filter((point) => Number.isFinite(point.value) && !Number.isNaN(point.date.getTime()));
 
     const hideInspection = () => {
       inspectionVisible = false;
@@ -83,11 +87,16 @@
       crosshair.attr("x1", px).attr("x2", px);
       focusPoint.attr("cx", px).attr("cy", py);
       groups.inspection.attr("hidden", null);
-      tooltip.innerHTML = `<strong>${euro.format(point.value / 100)}</strong><span>${date.format(point.date)}</span>`;
+      tooltip.replaceChildren();
+      const amount = document.createElement("strong");
+      amount.textContent = currency.format(point.value / 100);
+      const pointDate = document.createElement("span");
+      pointDate.textContent = date.format(point.date);
+      tooltip.append(amount, pointDate);
       tooltip.style.left = `${left}px`;
       tooltip.style.top = `${top}px`;
       tooltip.hidden = false;
-      live.textContent = `${date.format(point.date)}, ${euro.format(point.value / 100)}`;
+      live.textContent = `${date.format(point.date)}, ${currency.format(point.value / 100)}`;
     };
 
     const render = (animate = false) => {
@@ -97,26 +106,48 @@
       const innerHeight = height - margins.top - margins.bottom;
       points = readPoints();
 
+      if (points.length === 0) {
+        areaPath.attr("d", null);
+        linePath.attr("d", null);
+        groups.xAxis.selectAll("*").remove();
+        groups.yAxis.selectAll("*").remove();
+        groups.grid.selectAll("*").remove();
+        hideInspection();
+        return;
+      }
+
+      let [startDate, endDate] = d3.extent(points, (point) => point.date);
+      if (startDate.getTime() === endDate.getTime()) {
+        startDate = new Date(startDate.getTime() - 43_200_000);
+        endDate = new Date(endDate.getTime() + 43_200_000);
+      }
+
       x = d3.scaleUtc()
-        .domain(d3.extent(points, (point) => point.date))
+        .domain([startDate, endDate])
         .range([margins.left, margins.left + innerWidth]);
 
       const [minimum, maximum] = d3.extent(points, (point) => point.value);
-      const padding = Math.max((maximum - minimum) * 0.08, 25_000);
+      const spread = maximum - minimum;
+      const magnitude = Math.max(Math.abs(minimum), Math.abs(maximum));
+      const padding = spread === 0
+        ? Math.max(magnitude * 0.05, 100)
+        : Math.max(spread * 0.08, magnitude * 0.01, 100);
       y = d3.scaleLinear()
         .domain([minimum - padding, maximum + padding])
-        .nice(4)
+        .nice(5)
         .range([margins.top + innerHeight, margins.top]);
+
+      const yTicks = y.ticks(height < 280 ? 4 : 5);
 
       const xAxis = d3.axisBottom(x)
         .ticks(width < 760 ? 4 : 5)
         .tickFormat(d3.utcFormat("%-d %b"))
         .tickSizeOuter(0);
       const yAxis = d3.axisLeft(y)
-        .ticks(5)
-        .tickFormat((value) => euroAxis.format(value / 100))
+        .tickValues(yTicks)
+        .tickFormat((value) => currencyAxis.format(value / 100))
         .tickSizeOuter(0);
-      const grid = d3.axisLeft(y).ticks(5).tickSize(-innerWidth).tickFormat("").tickSizeOuter(0);
+      const grid = d3.axisLeft(y).tickValues(yTicks).tickSize(-innerWidth).tickFormat("").tickSizeOuter(0);
 
       svg.attr("viewBox", `0 0 ${width} ${height}`);
       groups.xAxis.attr("transform", `translate(0,${margins.top + innerHeight})`).call(xAxis);
@@ -167,6 +198,12 @@
       if (!periods[period]) return;
       activePeriod = period;
       buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.chartPeriod === period)));
+      if (positionChange) {
+        positionChange.textContent = periods[period].changeLabel;
+        positionChange.classList.remove("text-positive", "text-negative");
+        if (periods[period].tone) positionChange.classList.add(periods[period].tone);
+      }
+      if (positionConclusion) positionConclusion.textContent = periods[period].conclusion;
       inspectionVisible = selectedIndex >= 0;
       render(true);
       if (inspectionVisible) showInspection(points.length - 1);

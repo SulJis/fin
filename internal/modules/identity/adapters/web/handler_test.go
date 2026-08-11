@@ -47,7 +47,7 @@ func TestLoginSetsOpaqueCookieAndRedirectsHTMX(t *testing.T) {
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, request)
 
-	if response.Code != http.StatusOK || response.Header().Get("HX-Redirect") != "/accounts" {
+	if response.Code != http.StatusOK || response.Header().Get("HX-Redirect") != "/" {
 		t.Fatalf("unexpected redirect: %d %v", response.Code, response.Header())
 	}
 	cookies := response.Result().Cookies()
@@ -68,6 +68,12 @@ func TestAuthenticationMiddlewareProtectsAppRoutes(t *testing.T) {
 	protected.ServeHTTP(response, request)
 	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/login" {
 		t.Fatalf("unexpected response: %d %v", response.Code, response.Header())
+	}
+	rootRequest := httptest.NewRequest(http.MethodGet, "/", nil)
+	rootResponse := httptest.NewRecorder()
+	protected.ServeHTTP(rootResponse, rootRequest)
+	if rootResponse.Code != http.StatusSeeOther || rootResponse.Header().Get("Location") != "/login" {
+		t.Fatalf("root overview was not protected: %d %v", rootResponse.Code, rootResponse.Header())
 	}
 
 	publicRequest := httptest.NewRequest(http.MethodGet, "/login", nil)

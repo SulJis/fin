@@ -139,6 +139,40 @@ func (r *Repository) Position(ctx context.Context, userID uuid.UUID) ([]accounts
 	return result, nil
 }
 
+func (r *Repository) PositionReport(
+	ctx context.Context,
+	userID uuid.UUID,
+	currencyCode string,
+	from, asOf time.Time,
+	accountLimit int,
+) (accounts.PositionReport, error) {
+	historyRows, err := r.queries(ctx).PositionHistory(ctx, PositionHistoryParams{
+		HistoryFrom: pgTime(from), AsOf: pgTime(asOf), UserID: pgUUID(userID), CurrencyCode: currencyCode,
+	})
+	if err != nil {
+		return accounts.PositionReport{}, fmt.Errorf("position history: %w", err)
+	}
+	accountRows, err := r.queries(ctx).LargestAccountPositions(ctx, LargestAccountPositionsParams{
+		CurrencyCode: currencyCode, AsOf: pgTime(asOf), UserID: pgUUID(userID), AccountLimit: int32(accountLimit),
+	})
+	if err != nil {
+		return accounts.PositionReport{}, fmt.Errorf("largest account positions: %w", err)
+	}
+	report := accounts.PositionReport{
+		History:  make([]accounts.PositionPoint, len(historyRows)),
+		Accounts: make([]accounts.AccountPosition, len(accountRows)),
+	}
+	for i, row := range historyRows {
+		report.History[i] = accounts.PositionPoint{At: row.At.Time, BalanceCents: row.BalanceCents}
+	}
+	for i, row := range accountRows {
+		report.Accounts[i] = accounts.AccountPosition{
+			UUID: uuid.UUID(row.ID.Bytes), Name: row.Name, BalanceCents: row.BalanceCents,
+		}
+	}
+	return report, nil
+}
+
 func (r *Repository) missedMutation(ctx context.Context, account accounts.Account) error {
 	version, err := r.queries(ctx).GetAccountVersion(ctx, GetAccountVersionParams{ID: pgUUID(account.ID()), UserID: pgUUID(account.UserID())})
 	if errors.Is(err, pgx.ErrNoRows) {

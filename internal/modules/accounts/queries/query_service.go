@@ -2,6 +2,7 @@ package queries
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -11,7 +12,13 @@ import (
 
 type QueryService struct{ repository accounts.ReadRepository }
 
-type AccountView = accounts.AccountView
+type (
+	AccountView      = accounts.AccountView
+	AccountPosition  = accounts.AccountPosition
+	CurrencyPosition = accounts.CurrencyPosition
+	PositionPoint    = accounts.PositionPoint
+	PositionReport   = accounts.PositionReport
+)
 
 var ErrNotFound = accounts.ErrNotFound
 
@@ -34,4 +41,14 @@ func (s *QueryService) List(
 
 func (s *QueryService) Position(ctx context.Context, userID uuid.UUID) ([]accounts.CurrencyPosition, error) {
 	return s.repository.Position(ctx, userID)
+}
+
+func (s *QueryService) PositionReport(
+	ctx context.Context,
+	userID uuid.UUID,
+	currencyCode string,
+	from, asOf time.Time,
+	accountLimit int,
+) (accounts.PositionReport, error) {
+	return s.repository.PositionReport(ctx, userID, currencyCode, from, asOf, accountLimit)
 }

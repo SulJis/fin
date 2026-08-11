@@ -29,6 +29,8 @@ import (
 	identityweb "github.com/suljis/fin/internal/modules/identity/adapters/web"
 	identitycommands "github.com/suljis/fin/internal/modules/identity/commands"
 	identityqueries "github.com/suljis/fin/internal/modules/identity/queries"
+	overviewweb "github.com/suljis/fin/internal/modules/overview/adapters/web"
+	overviewqueries "github.com/suljis/fin/internal/modules/overview/queries"
 	profilepostgres "github.com/suljis/fin/internal/modules/profile/adapters/postgres"
 	profileweb "github.com/suljis/fin/internal/modules/profile/adapters/web"
 	profilecommands "github.com/suljis/fin/internal/modules/profile/commands"
@@ -85,6 +87,7 @@ func BuildHTTPDependencies(
 		systemClock,
 	)
 	transactionQueries := transactionqueries.NewService(transactionRepository)
+	overviewQueries := overviewqueries.NewService(accountQueries, transactionQueries, systemClock)
 	identityRepository := identitypostgres.NewRepository(pool)
 	identityCommands := identitycommands.NewService(
 		identityRepository,
@@ -108,6 +111,7 @@ func BuildHTTPDependencies(
 	profileQueries := profilequeries.NewService(profileRepository)
 	dependencies := finhttp.NewDependencies(
 		identityHandler,
+		overviewweb.NewHandler(overviewQueries),
 		profileweb.NewHandler(profileCommands, profileQueries, identityCommands),
 		accountshttp.NewHandler(accountCommands, accountQueries),
 		accountsweb.NewHandler(accountCommands, accountQueries, transactionQueries, currencyQueries),

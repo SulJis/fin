@@ -11,7 +11,6 @@ import (
 
 func registerRoutes(mux *http.ServeMux, dependencies *Dependencies) {
 	mux.Handle("/swagger/", httpSwagger.WrapHandler)
-	mux.HandleFunc("GET /{$}", handlers.RootHandler())
 	mux.HandleFunc("/health", handlers.HealthHandler())
 	webui.RegisterRoutes(mux)
 

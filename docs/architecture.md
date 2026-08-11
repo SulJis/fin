@@ -125,9 +125,9 @@ This is not full CQRS. Do not add buses, separate read databases, asynchronous p
   transaction scope and calls participating commands through the transaction context.
 - A composed read such as an overview page runs independent module queries concurrently and maps
   their projections into its own view model.
-- Until those module queries are available, the root overview renders a mock projection inside the
-  shared authenticated shell and page-heading contract. It must not import feature queries or imply
-  that the displayed values are current; panels can move into composed reads one at a time.
+- The overview module is a read coordinator: its query service composes the account position report
+  with recent transaction activity and maps both into an overview-owned projection. It reports one
+  native currency at a time until exchange-rate provenance and a reporting-currency preference exist.
 
 ## Boundaries
 
@@ -202,6 +202,16 @@ The web application is the primary interface for general users.
   viewer's calendar day. Each group uses a row-spanning date header beside its entries; the compact
   table action opens details, while deletion remains inside the edit surface. Its running balance is
   calculated per account over the full ledger before list filters and pagination are applied.
+- The Overview reuses the ledger's day-grouped transaction pattern and puts account evidence beside
+  the selected native-currency position. Its real history supports one-, three-, and six-month,
+  year-to-date, and one-year comparisons; causal “what changed” analysis remains deferred. Reporting
+  controls collapse to a compact dialog trigger on narrow screens so they do not reserve an empty toolbar.
+- Transaction entry keeps type, amount, account, and category in the essential path. Description and
+  date/time remain available in a native details disclosure; edit forms open that disclosure when
+  existing context needs review.
+- The shortcut rail advertises only implemented commands: `N` opens transaction entry, `G A` and
+  `G T` navigate to accounts and transactions, `?` opens shortcut help, and `Ctrl/Command+Enter`
+  submits the active transaction form. Shortcuts do not fire while a person is typing in a field.
 - Account create/edit uses the same drawer/full-page contract. Currency and opening date become
   immutable after creation, while name, type, signed opening balance, and position inclusion remain
   editable. Migration `000005` preserves accounts with no inferable owner in

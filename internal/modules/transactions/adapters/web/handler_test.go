@@ -76,6 +76,8 @@ func TestNewTransactionFormRendersSafeDefaultsAndSelectors(t *testing.T) {
 		`value="` + categoryID.String() + `"`,
 		`name="type" value="expense" checked`,
 		`data-timezone-offset`,
+		`<details class="transaction-details">`,
+		`<summary>More details</summary>`,
 	} {
 		if !strings.Contains(response.Body.String(), value) {
 			t.Fatalf("page missing %q: %s", value, response.Body.String())
@@ -83,6 +85,10 @@ func TestNewTransactionFormRendersSafeDefaultsAndSelectors(t *testing.T) {
 	}
 	if strings.Contains(response.Body.String(), "@accountSelect") {
 		t.Fatalf("page contains an unrendered account selector: %s", response.Body.String())
+	}
+	body := response.Body.String()
+	if strings.Index(body, `<select name="account_id"`) > strings.Index(body, `<details class="transaction-details">`) || strings.Index(body, `<select name="category_id"`) > strings.Index(body, `<details class="transaction-details">`) {
+		t.Fatalf("essential selectors should appear before optional details: %s", body)
 	}
 }
 

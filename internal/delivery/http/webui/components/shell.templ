@@ -44,11 +44,23 @@ templ AppShell(active Navigation, content templ.Component) {
 		</nav>
 		<footer class="shortcut-rail" aria-label="Keyboard shortcuts">
 			<span><kbd>N</kbd> New transaction</span>
-			<span><kbd>/</kbd> Search</span>
 			<span><kbd>G</kbd><kbd>A</kbd> Accounts</span>
 			<span><kbd>G</kbd><kbd>T</kbd> Transactions</span>
 			<span><kbd>?</kbd> Shortcuts</span>
 		</footer>
+		<dialog class="shortcut-dialog" id="shortcut-dialog" aria-labelledby="shortcut-dialog-title">
+			<header>
+				<div><p>Keyboard</p><h2 id="shortcut-dialog-title">Shortcuts</h2></div>
+				<button type="button" class="button button--quiet" data-shortcut-close>Close</button>
+			</header>
+			<dl>
+				<div><dt><kbd>N</kbd></dt><dd>New transaction</dd></div>
+				<div><dt><kbd>G</kbd> <kbd>A</kbd></dt><dd>Go to accounts</dd></div>
+				<div><dt><kbd>G</kbd> <kbd>T</kbd></dt><dd>Go to transactions</dd></div>
+				<div><dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> <kbd>Enter</kbd></dt><dd>Save an open transaction form</dd></div>
+				<div><dt><kbd>?</kbd></dt><dd>Show this list</dd></div>
+			</dl>
+		</dialog>
 	</div>
 }
 

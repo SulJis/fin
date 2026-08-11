@@ -42,8 +42,25 @@ type CurrencyPosition struct {
 	AccountCount       int
 }
 
+type PositionPoint struct {
+	At           time.Time
+	BalanceCents int64
+}
+
+type AccountPosition struct {
+	UUID         uuid.UUID
+	Name         string
+	BalanceCents int64
+}
+
+type PositionReport struct {
+	Accounts []AccountPosition
+	History  []PositionPoint
+}
+
 type ReadRepository interface {
 	GetView(context.Context, uuid.UUID, uuid.UUID) (AccountView, error)
 	List(context.Context, uuid.UUID, Filter, pagination.Page) (pagination.Result[AccountView], error)
 	Position(context.Context, uuid.UUID) ([]CurrencyPosition, error)
+	PositionReport(context.Context, uuid.UUID, string, time.Time, time.Time, int) (PositionReport, error)
 }

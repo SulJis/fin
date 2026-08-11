@@ -130,46 +130,58 @@ const groupTransactionDays = (root) => {
   });
 };
 
-const overviewPagers = new WeakSet();
-
-const initializeOverviewPagers = (root) => {
-  root.querySelectorAll?.("[data-overview-pager]").forEach((pager) => {
-    if (overviewPagers.has(pager)) return;
-
-    const name = pager.dataset.overviewPager;
-    const list = document.querySelector(`[data-overview-pager-list="${name}"]`);
-    const range = pager.querySelector("[data-overview-pager-range]");
-    const buttons = [...pager.querySelectorAll("[data-overview-pager-direction]")];
-    if (!list || !range || buttons.length === 0) return;
-
-    let page = 1;
-    const render = () => {
-      list.querySelectorAll("[data-overview-page]").forEach((item) => {
-        item.hidden = Number(item.dataset.overviewPage) !== page;
-      });
-      range.textContent = page === 1 ? pager.dataset.overviewPageOne : pager.dataset.overviewPageTwo;
-      buttons.forEach((button) => {
-        button.disabled = button.dataset.overviewPagerDirection === "prev" ? page === 1 : page === 2;
-      });
-    };
-
-    buttons.forEach((button) => button.addEventListener("click", () => {
-      page = button.dataset.overviewPagerDirection === "next" ? 2 : 1;
-      render();
-    }));
-    overviewPagers.add(pager);
-  });
-};
-
 const initialize = (root) => {
   root.querySelectorAll?.("[data-currency-preset]").forEach(syncCurrencyPreset);
   root.querySelectorAll?.("[data-transaction-form]").forEach(syncTransactionForm);
   localizeTimes(root);
   groupTransactionDays(root);
-  initializeOverviewPagers(root);
 };
 
 const drawer = () => document.querySelector("#form-drawer");
+
+const shortcutDialog = () => document.querySelector("#shortcut-dialog");
+let navigationChord = "";
+let navigationChordTimer;
+
+const isEditableTarget = (target) => target instanceof Element && Boolean(target.closest("input, select, textarea, [contenteditable='true']"));
+
+document.addEventListener("keydown", (event) => {
+  const form = event.target instanceof Element ? event.target.closest("[data-transaction-form]") : null;
+  if (form && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    form.requestSubmit();
+    return;
+  }
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isEditableTarget(event.target)) return;
+
+  const key = event.key.toLowerCase();
+  if (navigationChord === "g") {
+    window.clearTimeout(navigationChordTimer);
+    navigationChord = "";
+    if (key === "a" || key === "t") {
+      event.preventDefault();
+      window.location.assign(key === "a" ? "/accounts" : "/transactions");
+    }
+    return;
+  }
+  if (key === "g") {
+    navigationChord = "g";
+    navigationChordTimer = window.setTimeout(() => { navigationChord = ""; }, 1200);
+    return;
+  }
+  if (key === "?") {
+    event.preventDefault();
+    const dialog = shortcutDialog();
+    if (dialog && !dialog.open) dialog.showModal();
+    return;
+  }
+  if (key !== "n") return;
+
+  event.preventDefault();
+  const trigger = document.querySelector('a[href="/transactions/new"][data-drawer-open]');
+  if (trigger) trigger.click();
+  else window.location.assign("/transactions/new");
+});
 
 document.addEventListener("click", (event) => {
   const trigger = event.target.closest("[data-drawer-open]");
@@ -191,9 +203,14 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-shortcut-close]")) shortcutDialog()?.close();
+  if (event.target === shortcutDialog()) shortcutDialog().close();
+});
+
+document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || event.button !== 0) return;
   const row = event.target.closest("[data-row-link]");
-  if (!row || event.target.closest("a, button, input, select, textarea, label")) return;
+  if (!row || event.target.closest("a, button, input, select, textarea, label, [data-transaction-date-cell]")) return;
   row.querySelector(".row-link")?.click();
 });
 
@@ -243,8 +260,4 @@ document.addEventListener("DOMContentLoaded", () => initialize(document));
 
 document.addEventListener("submit", (event) => {
   if (event.target.matches("[data-transaction-form]")) syncTimezone(event.target);
-  if (event.target.matches("[data-overview-demo-form]")) {
-    event.preventDefault();
-    event.target.closest("dialog")?.close();
-  }
 });
