@@ -74,13 +74,109 @@ const localizeTimes = (root) => {
   });
 };
 
+const groupTransactionDays = (root) => {
+  root.querySelectorAll?.("[data-transaction-ledger]").forEach((table) => {
+    const rows = [...table.querySelectorAll("[data-transaction-row]")];
+    const groups = [];
+    const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+    const dayFormatter = new Intl.DateTimeFormat(undefined, { day: "2-digit" });
+    const monthFormatter = new Intl.DateTimeFormat(undefined, { month: "short" });
+    const yearFormatter = new Intl.DateTimeFormat(undefined, { year: "numeric" });
+    let current;
+
+    table.querySelectorAll("[data-transaction-date-cell]").forEach((cell) => cell.remove());
+
+    rows.forEach((row) => {
+      const date = new Date(row.dataset.transactionOccurred);
+      if (Number.isNaN(date.getTime())) return;
+      const key = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+        .map((part) => String(part).padStart(2, "0"))
+        .join("-");
+      if (!current || current.key !== key) {
+        current = { key, date, rows: [] };
+        groups.push(current);
+      }
+      current.rows.push(row);
+    });
+
+    const heading = table.tHead;
+    if (!heading || groups.length === 0) return;
+    table.replaceChildren(heading, ...groups.map((group) => {
+      const body = document.createElement("tbody");
+      body.dataset.transactionDayGroup = "";
+      const cell = document.createElement("th");
+      cell.className = "transaction-date-cell";
+      cell.scope = "rowgroup";
+      cell.rowSpan = group.rows.length;
+      cell.dataset.transactionDateCell = "";
+      const day = document.createElement("time");
+      day.dateTime = group.key;
+      day.dataset.transactionDay = "";
+      const weekday = document.createElement("span");
+      weekday.className = "transaction-date-weekday";
+      weekday.textContent = weekdayFormatter.format(group.date);
+      const primary = document.createElement("span");
+      primary.className = "transaction-date-primary";
+      primary.textContent = `${dayFormatter.format(group.date)} ${monthFormatter.format(group.date)}`;
+      const year = document.createElement("span");
+      year.className = "transaction-date-year";
+      year.textContent = yearFormatter.format(group.date);
+      day.append(weekday, primary, year);
+      cell.append(day);
+      group.rows[0].prepend(cell);
+      body.append(...group.rows);
+      return body;
+    }));
+  });
+};
+
+const overviewPagers = new WeakSet();
+
+const initializeOverviewPagers = (root) => {
+  root.querySelectorAll?.("[data-overview-pager]").forEach((pager) => {
+    if (overviewPagers.has(pager)) return;
+
+    const name = pager.dataset.overviewPager;
+    const list = document.querySelector(`[data-overview-pager-list="${name}"]`);
+    const range = pager.querySelector("[data-overview-pager-range]");
+    const buttons = [...pager.querySelectorAll("[data-overview-pager-direction]")];
+    if (!list || !range || buttons.length === 0) return;
+
+    let page = 1;
+    const render = () => {
+      list.querySelectorAll("[data-overview-page]").forEach((item) => {
+        item.hidden = Number(item.dataset.overviewPage) !== page;
+      });
+      range.textContent = page === 1 ? pager.dataset.overviewPageOne : pager.dataset.overviewPageTwo;
+      buttons.forEach((button) => {
+        button.disabled = button.dataset.overviewPagerDirection === "prev" ? page === 1 : page === 2;
+      });
+    };
+
+    buttons.forEach((button) => button.addEventListener("click", () => {
+      page = button.dataset.overviewPagerDirection === "next" ? 2 : 1;
+      render();
+    }));
+    overviewPagers.add(pager);
+  });
+};
+
 const initialize = (root) => {
   root.querySelectorAll?.("[data-currency-preset]").forEach(syncCurrencyPreset);
   root.querySelectorAll?.("[data-transaction-form]").forEach(syncTransactionForm);
   localizeTimes(root);
+  groupTransactionDays(root);
+  initializeOverviewPagers(root);
 };
 
 const drawer = () => document.querySelector("#form-drawer");
+
+document.addEventListener("click", (event) => {
+  const trigger = event.target.closest("[data-drawer-open]");
+  if (!trigger) return;
+  const title = document.querySelector("#form-drawer-title");
+  if (title) title.textContent = trigger.dataset.drawerTitle || "Form";
+});
 
 document.addEventListener("click", (event) => {
   if (!event.target.closest("[data-drawer-close]")) return;
@@ -94,6 +190,32 @@ document.addEventListener("click", (event) => {
   if (event.target === drawer()) drawer().close();
 });
 
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || event.button !== 0) return;
+  const row = event.target.closest("[data-row-link]");
+  if (!row || event.target.closest("a, button, input, select, textarea, label")) return;
+  row.querySelector(".row-link")?.click();
+});
+
+document.addEventListener("click", (event) => {
+  const trigger = event.target.closest("[data-overview-dialog-open]");
+  if (trigger) {
+    const dialog = document.getElementById(trigger.dataset.overviewDialogOpen);
+    if (!dialog) return;
+    dialog.showModal();
+    const focusTarget = trigger.dataset.overviewDialogFocus;
+    if (focusTarget) requestAnimationFrame(() => dialog.querySelector(focusTarget)?.focus());
+    return;
+  }
+
+  const close = event.target.closest("[data-overview-dialog-close]");
+  if (close) close.closest("dialog")?.close();
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.matches("dialog.overview-dialog")) event.target.close();
+});
+
 document.addEventListener("htmx:afterSwap", (event) => {
   initialize(event.detail.target);
   if (event.detail.target?.id !== "form-drawer-content") return;
@@ -101,8 +223,28 @@ document.addEventListener("htmx:afterSwap", (event) => {
   if (element && !element.open) element.showModal();
 });
 
+document.addEventListener("transactionChanged", () => {
+  const currentPath = window.location.pathname;
+  const standaloneForm = /^\/transactions\/(?:new|[^/]+\/edit)$/.test(currentPath);
+  const destination = standaloneForm ? "/transactions" : `${currentPath}${window.location.search}`;
+  const element = drawer();
+  if (element?.open) element.close();
+
+  htmx.ajax("GET", destination, {
+    target: ".app-content",
+    select: ".app-content",
+    swap: "outerHTML",
+    headers: { "HX-Request": "false" },
+    push: standaloneForm ? destination : false,
+  });
+});
+
 document.addEventListener("DOMContentLoaded", () => initialize(document));
 
 document.addEventListener("submit", (event) => {
   if (event.target.matches("[data-transaction-form]")) syncTimezone(event.target);
+  if (event.target.matches("[data-overview-demo-form]")) {
+    event.preventDefault();
+    event.target.closest("dialog")?.close();
+  }
 });

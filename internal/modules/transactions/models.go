@@ -9,12 +9,14 @@ import (
 )
 
 var (
-	ErrInvalidInput     = errors.New("invalid transaction")
-	ErrInvalidType      = errors.New("transaction type must be income or expense")
-	ErrNotFound         = errors.New("transaction not found")
-	ErrAccountNotFound  = errors.New("account not found")
-	ErrCategoryNotFound = errors.New("category not found")
-	ErrCategoryType     = errors.New("category type does not match transaction type")
+	ErrInvalidInput         = errors.New("invalid transaction")
+	ErrInvalidType          = errors.New("transaction type must be income or expense")
+	ErrNotFound             = errors.New("transaction not found")
+	ErrAccountNotFound      = errors.New("account not found")
+	ErrCategoryNotFound     = errors.New("category not found")
+	ErrCategoryType         = errors.New("category type does not match transaction type")
+	ErrBeforeAccountOpening = errors.New("transaction predates account opening balance")
+	ErrAccountArchived      = errors.New("account is archived")
 )
 
 type Type string
@@ -47,11 +49,12 @@ type Transaction struct {
 
 type View struct {
 	Transaction
-	AccountName    string
-	CategoryName   string
-	CurrencyCode   string
-	CurrencyName   string
-	CurrencySymbol string
+	AccountName       string
+	CategoryName      string
+	CurrencyCode      string
+	CurrencyName      string
+	CurrencySymbol    string
+	BalanceAfterCents int64
 }
 
 type Filter struct {

@@ -27,7 +27,7 @@ type Service struct {
 }
 
 type AccountQueries interface {
-	Get(context.Context, uuid.UUID) (accountqueries.AccountView, error)
+	Get(context.Context, uuid.UUID, uuid.UUID) (accountqueries.AccountView, error)
 }
 
 type CategoryQueries interface {
@@ -52,7 +52,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, input transactio
 	now := s.clock.Now().UTC()
 	var id uuid.UUID
 	err := s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
-		tx, err := s.build(txCtx, userID, s.ids.New(), input, now, now)
+		tx, err := s.build(txCtx, userID, s.ids.New(), input, now, now, false)
 		if err != nil {
 			return err
 		}
@@ -72,7 +72,7 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, input transa
 		if err != nil {
 			return err
 		}
-		tx, err := s.build(txCtx, userID, id, input, current.CreatedAt, now)
+		tx, err := s.build(txCtx, userID, id, input, current.CreatedAt, now, input.AccountID == current.AccountID)
 		if err != nil {
 			return err
 		}
@@ -90,6 +90,7 @@ func (s *Service) build(
 	userID, id uuid.UUID,
 	input transactions.Input,
 	createdAt, updatedAt time.Time,
+	allowArchived bool,
 ) (transactions.Transaction, error) {
 	if input.AccountID == uuid.Nil || input.CategoryID == uuid.Nil || input.OccurredAt.IsZero() {
 		return transactions.Transaction{}, transactions.ErrInvalidInput
@@ -98,12 +99,18 @@ func (s *Service) build(
 	if err != nil {
 		return transactions.Transaction{}, transactions.ErrInvalidInput
 	}
-	account, err := s.accounts.Get(ctx, input.AccountID)
+	account, err := s.accounts.Get(ctx, userID, input.AccountID)
 	if err != nil {
 		if errors.Is(err, accountqueries.ErrNotFound) {
 			return transactions.Transaction{}, transactions.ErrAccountNotFound
 		}
 		return transactions.Transaction{}, err
+	}
+	if input.OccurredAt.UTC().Before(account.OpeningBalanceAt) {
+		return transactions.Transaction{}, transactions.ErrBeforeAccountOpening
+	}
+	if account.Archived && !allowArchived {
+		return transactions.Transaction{}, transactions.ErrAccountArchived
 	}
 	category, err := s.categories.Get(ctx, userID, input.CategoryID)
 	if err != nil {

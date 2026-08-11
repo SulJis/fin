@@ -175,3 +175,18 @@ func TestRegisterPageUsesSimplifiedPasswordRule(t *testing.T) {
 		t.Fatalf("unexpected registration form: %d %s", response.Code, response.Body.String())
 	}
 }
+
+func TestLoginPageConfirmsPasswordChange(t *testing.T) {
+	handler := identityweb.NewHandler(serviceFake{}, serviceFake{}, time.Hour, false, systemClock)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	request := httptest.NewRequest(http.MethodGet, "/login?password_changed=1", nil)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK ||
+		!strings.Contains(response.Body.String(), "Password changed. Sign in with your new password.") ||
+		!strings.Contains(response.Body.String(), `class="alert alert--success" role="status"`) {
+		t.Fatalf("unexpected password-changed notice: %d %s", response.Code, response.Body.String())
+	}
+}

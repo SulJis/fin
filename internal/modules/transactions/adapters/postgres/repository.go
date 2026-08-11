@@ -62,6 +62,26 @@ func (r *Repository) List(ctx context.Context, userID uuid.UUID, filter transact
 	for i, row := range rows {
 		items[i] = view(row.ID, row.UserID, row.AccountID, row.CategoryID, row.Type, row.AmountCents, row.OccurredAt,
 			row.Description, row.CreatedAt, row.UpdatedAt, row.AccountName, row.CategoryName, row.CurrencyCode, row.CurrencyName, row.CurrencySymbol)
+		items[i].BalanceAfterCents = row.BalanceAfterCents
+		total = int(row.Total)
+	}
+	return pagination.Result[transactions.View]{Items: items, Total: total, Page: page}, nil
+}
+
+func (r *Repository) ListAccountActivity(ctx context.Context, userID, accountID uuid.UUID, page pagination.Page) (pagination.Result[transactions.View], error) {
+	rows, err := r.queries(ctx).ListAccountActivity(ctx, ListAccountActivityParams{
+		UserID: pgUUID(userID), AccountID: pgUUID(accountID),
+		PageOffset: int32(page.Offset()), PageSize: int32(page.Size),
+	})
+	if err != nil {
+		return pagination.Result[transactions.View]{}, fmt.Errorf("list account activity: %w", err)
+	}
+	items := make([]transactions.View, len(rows))
+	total := 0
+	for i, row := range rows {
+		items[i] = view(row.ID, row.UserID, row.AccountID, row.CategoryID, row.Type, row.AmountCents, row.OccurredAt,
+			row.Description, row.CreatedAt, row.UpdatedAt, row.AccountName, row.CategoryName, row.CurrencyCode, row.CurrencyName, row.CurrencySymbol)
+		items[i].BalanceAfterCents = row.BalanceAfterCents
 		total = int(row.Total)
 	}
 	return pagination.Result[transactions.View]{Items: items, Total: total, Page: page}, nil

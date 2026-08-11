@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-07-13T00:00:00Z",
+  "generatedAt": "2026-08-09T17:48:59Z",
   "title": "Design System: Fin",
   "extensions": {
     "colorMeta": {
@@ -14,7 +14,7 @@
     "typographyMeta": {
       "headline": { "displayName": "Headline", "purpose": "Page purpose and major financial conclusions." },
       "body": { "displayName": "Body", "purpose": "Task guidance and explanatory copy." },
-      "label": { "displayName": "Instrument Label", "purpose": "Compact controls, dates, codes, and data labels." }
+      "label": { "displayName": "Instrument Label", "purpose": "Amounts, calendar markers, codes, and compact status metadata." }
     },
     "shadows": [
       { "name": "tactile-control", "value": "inset 0 1px 0 var(--color-control-highlight), 2px 2px 0 var(--color-control-shadow)", "purpose": "Makes resting controls feel pressable." },
@@ -37,7 +37,7 @@
       "refersTo": "button-primary",
       "description": "The primary action for a focused task.",
       "html": "<button class=\"ds-button-primary\">SAVE TRANSACTION</button>",
-      "css": ".ds-button-primary{min-height:2rem;padding:.42rem .7rem;border:1px solid var(--color-control-edge);border-radius:var(--radius-control);background:var(--color-brand);color:#fff;box-shadow:var(--shadow-control);font:750 .66rem var(--font-mono);letter-spacing:.03em;text-transform:uppercase}.ds-button-primary:hover{filter:brightness(1.04)}.ds-button-primary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.ds-button-primary:active{transform:translate(1px,1px);box-shadow:inset 1px 1px 0 var(--color-control-shadow)}"
+      "css": ".ds-button-primary{min-height:2rem;padding:.42rem .7rem;border:1px solid var(--color-control-edge);border-radius:var(--radius-control);background:var(--color-brand);color:#fff;box-shadow:var(--shadow-control);font:650 .72rem var(--font-sans)}.ds-button-primary:hover{filter:brightness(1.04)}.ds-button-primary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.ds-button-primary:active{transform:translate(1px,1px);box-shadow:inset 1px 1px 0 var(--color-control-shadow)}"
     },
     {
       "name": "Quiet Button",
@@ -45,7 +45,7 @@
       "refersTo": "button-quiet",
       "description": "A secondary action that stays subordinate to the task.",
       "html": "<button class=\"ds-button-quiet\">CANCEL</button>",
-      "css": ".ds-button-quiet{min-height:2rem;padding:.42rem .7rem;border:1px solid var(--color-control-edge);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-text);font:750 .66rem var(--font-mono);letter-spacing:.03em;text-transform:uppercase}.ds-button-quiet:hover{filter:brightness(1.04)}.ds-button-quiet:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.ds-button-quiet:active{transform:translate(1px,1px)}"
+      "css": ".ds-button-quiet{min-height:2rem;padding:.42rem .7rem;border:1px solid var(--color-control-edge);border-radius:var(--radius-control);background:var(--color-surface);color:var(--color-text);font:650 .72rem var(--font-sans)}.ds-button-quiet:hover{filter:brightness(1.04)}.ds-button-quiet:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.ds-button-quiet:active{transform:translate(1px,1px)}"
     },
     {
       "name": "Financial Field",
@@ -85,7 +85,8 @@
     "rules": [
       { "name": "The Signal Rule", "body": "Accent color is reserved for primary action, selection, focus, and data meaning; if it does not help a user act or interpret, remove it.", "section": "colors" },
       { "name": "The Theme Contract", "body": "Components consume semantic roles. Light, near-black, and custom themes change token values, never component markup.", "section": "colors" },
-      { "name": "The Instrument, Not Terminal Rule", "body": "Monospace clarifies financial data and compact controls. It must never turn prose or the entire product into terminal cosplay.", "section": "typography" },
+      { "name": "The Instrument, Not Terminal Rule", "body": "Monospace clarifies amounts, dates, codes, and compact status metadata. Human-language controls and prose remain sans-serif.", "section": "typography" },
+      { "name": "The Ledger Rhythm Rule", "body": "Use quiet hairlines within a day and one stronger full-width rule between days.", "section": "layout" },
       { "name": "The Structural Flatness Rule", "body": "Panels and tables use borders or tonal change, never decorative floating-card shadows.", "section": "elevation" }
     ],
     "dos": ["Do answer the current financial position before exposing secondary controls.", "Do explain why totals changed through labels, comparisons, and inspectable underlying records.", "Do preserve precise financial alignment with tabular numerals and stable currency notation.", "Do make keyboard focus visible, keep touch targets usable, and honor reduced motion."],

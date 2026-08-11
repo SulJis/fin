@@ -1,188 +1,410 @@
 package web
 
 import (
-	"fmt"
-	"github.com/suljis/fin/internal/delivery/http/webui/components"
+"fmt"
+"github.com/suljis/fin/internal/delivery/http/webui/components"
+	"github.com/suljis/fin/internal/modules/accounts"
+	"github.com/suljis/fin/internal/modules/transactions"
+
 )
 
-templ accountsPage(data accountsPageData) { @components.AppPage("Accounts — Fin", components.NavigationAccounts, accountsContent(data)) }
+templ accountsPage(data accountsPageData) {
+@components.AppPage("Accounts — Fin", components.NavigationAccounts, accountsContent(data))
+}
 
 templ accountsContent(data accountsPageData) {
-	<main id="accounts-content" class="page">
-		@components.BreadcrumbPageHeader("", "", "Accounts", false, accountPageActions())
-		@accountList(data)
-		@components.Drawer("Account")
-	</main>
-}
-
-templ accountPageActions() { @components.DrawerLink("New account", "/accounts/new", true) }
-
-templ accountList(data accountsPageData) { @components.Panel("account-list", "All accounts", nil, accountListBody(data)) }
-
-templ accountListBody(data accountsPageData) {
-	if len(data.Accounts) == 0 {
-		<div class="empty-state empty-state--action">
-			<div><p>No accounts yet.</p><p><a href="/accounts/new">Add an account</a> to begin recording transactions.</p></div>
-		</div>
-	} else {
-		<div class="data-region">
-			<table class="data-table account-table">
-				<thead><tr><th scope="col">Account</th><th scope="col">Currency</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-				<tbody>
-					for _, account := range data.Accounts {
-						<tr>
-							<th scope="row"><a href={ templ.SafeURL("/accounts/" + account.UUID.String()) }>{ account.Name }</a></th>
-							<td><span class="number">{ account.Currency.Code }</span> <span class="muted">{ account.Currency.Name }</span></td>
-							<td>
-								if account.Archived {
-									@components.StatusBadge("Archived", "muted")
-								} else {
-									@components.StatusBadge("Active", "positive")
-								}
-							</td>
-							<td class="row-actions"><div class="row-actions-group">
-								@components.DrawerLink("Rename", "/accounts/" + account.UUID.String() + "/edit?origin=list", false)
-								<a class="button button--quiet" href={ templ.SafeURL("/accounts/" + account.UUID.String()) }>Open</a>
-							</div></td>
-						</tr>
+<main id="accounts-content" class="page">
+	@components.PageHeading("Accounts", "Balances, activity, and ledger baselines for the accounts you own.", nil, nil,
+	nil)
+	<div class="account-register-layout">
+		<section class="panel account-register" aria-labelledby="account-register-heading">
+			<header class="account-register-toolbar">
+				<div>
+					<h2 id="account-register-heading" class="visually-hidden">Account register</h2>
+					@components.DrawerLink("New account", "/accounts/new", true)
+				</div>
+				<form class="account-search" method="get" action="/accounts" hx-get="/accounts"
+					hx-target="#accounts-content" hx-swap="outerHTML">
+					<label class="visually-hidden" for="account-search">Search accounts</label>
+					<input id="account-search" type="search" name="q" value={ data.Search }
+						placeholder="Search accounts" />
+					<button class="button button--quiet" type="submit">Search</button>
+				</form>
+			</header>
+			if len(data.Accounts) == 0 {
+			<div class="empty-state empty-state--action">
+				if data.Search != "" {
+				<div>
+					<p>No accounts match “{ data.Search }”.</p>
+					<p><a href="/accounts">Clear the search</a> or create a new account.</p>
+				</div>
+				}
+				if data.Search == "" {
+				<div>
+					<p>No accounts yet.</p>
+					<p><a href="/accounts/new">Create an account</a> to establish your first ledger balance.</p>
+				</div>
+				}
+			</div>
+			}
+			if len(data.Accounts) > 0 {
+			for _, group := range data.Groups {
+			<section class="account-currency-group" aria-labelledby={ "currency-" + group.Currency.Code }>
+				<header class="account-currency-header">
+					<h2 id={ "currency-" + group.Currency.Code }>{ group.Currency.Code }</h2>
+					<span>{ group.Currency.Name }</span>
+				</header>
+				<div class="data-region" tabindex="0" role="region" aria-label={ group.Currency.Code + " accounts" }>
+					<table class="data-table account-table">
+						<thead>
+							<tr>
+								<th scope="col">Account</th>
+								<th scope="col">Type</th>
+								<th scope="col" class="amount-column">Current balance</th>
+								<th scope="col">Last activity</th>
+								<th scope="col">Status</th>
+								<th scope="col"><span class="visually-hidden">Open</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, account := range group.Accounts {
+							<tr class="interactive-row" data-row-link>
+								<th scope="row"><a class="row-link" href={ templ.SafeURL("/accounts/" + account.UUID.String()) }>{
+										account.Name }</a></th>
+								<td>{ account.Type.Label() }</td>
+								<td class={ "amount-column number " + moneyTone(account.CurrentBalanceCents) }>{
+									moneyDisplay(account.Currency.Symbol, account.Currency.Code,
+									account.CurrentBalanceCents) }</td>
+								<td><span class="number">{ optionalDate(account.LastActivityAt) }</span></td>
+								<td>
+									if account.Archived {
+									<span>@components.StatusBadge("Archived", "muted")
+									</span>
+									} else {
+									<span>@components.StatusBadge("Active", "positive")
+									</span>
+									}
+								</td>
+								<td class="row-actions row-open-cell"><a class="row-open-control" href={
+										templ.SafeURL("/accounts/" + account.UUID.String()) } aria-label={ "Open " +
+										account.Name }>›</a></td>
+							</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</section>
+			}
+			<div class="register-pagination">
+				<span class="pagination-page">{ fmt.Sprintf("%d–%d of %d accounts", data.From, data.To, data.Total)
+					}</span>
+				@components.Pagination("Account pages", data.PreviousURL, data.Page, data.NextURL, "#accounts-content")
+			</div>
+			}
+		</section>
+		<aside class="account-position panel" aria-labelledby="account-position-heading">
+			<header class="panel-header">
+				<h2 id="account-position-heading">Position by currency</h2>
+			</header>
+			<div class="panel-body">
+				if len(data.Position) == 0 {
+				<p class="muted">Active accounts included in position will appear here.</p>
+				} else {
+				<ul class="position-list">
+					for _, position := range data.Position {
+					<li><span><i aria-hidden="true"></i><strong>{ position.Code }</strong><small>{ fmt.Sprintf("%d accounts", position.AccountCount) }</small></span><span class={ "number " +
+							moneyTone(position.BalanceCents) }>{ moneyDisplay(position.Symbol, position.Code,
+							position.BalanceCents) }</span></li>
 					}
-				</tbody>
-			</table>
-		</div>
-	}
-	@components.Pagination("Account pages", accountPageURL(data.Page > 1, data.Page - 1), data.Page, accountPageURL(data.HasNext, data.Page + 1), "#account-list")
+				</ul>
+				}
+			</div>
+		</aside>
+	</div>
+	@components.Drawer("Account")
+</main>
 }
 
-templ accountPage(data accountPageData) { @components.AppPage(data.Account.Name + " — Fin", components.NavigationAccounts, accountContent(data)) }
+templ accountPage(data accountPageData) {
+@components.AppPage(data.Account.Name+" — Fin", components.NavigationAccounts, accountContent(data))
+}
 
 templ accountContent(data accountPageData) {
-	<main id="account-content" class="page account-detail-page">
-		<header class="page-header account-detail-header">
-			<div>
-				@components.Breadcrumb("Accounts", "/accounts", data.Account.Name)
-				<div class="account-title-row"><h1>{ data.Account.Name }</h1>
-					if data.Account.Archived {
-						@components.StatusBadge("Archived", "muted")
-					} else {
-						@components.StatusBadge("Active", "positive")
-					}
-				</div>
-			</div>
-			<div class="page-actions">@accountDetailActions(data)</div>
-		</header>
-		@accountSummary(data)
-		<div class="account-detail-layout">
-			@components.Panel("account-activity", "Account activity", nil, accountActivity(data))
-			<aside class="account-side-stack" aria-label="Account information">
-				@components.Panel("account-details", "Account details", nil, accountDetails(data))
-				@components.Panel("account-status", "Account status", nil, accountStatusActions(data))
-				<details class="danger-zone">
-					<summary>Delete account</summary>
-					<p>This permanently removes the account.</p>
-					<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/delete") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/delete" } hx-confirm="Delete this account?"><button class="button--danger" type="submit">Delete account</button></form>
-				</details>
-			</aside>
-		</div>
-		@components.Drawer("Rename account")
-	</main>
-}
-
-templ accountDetailActions(data accountPageData) {
-	@components.DrawerLink("Edit account", "/accounts/" + data.Account.UUID.String() + "/edit?origin=detail", false)
-}
-
-templ accountSummary(data accountPageData) {
+<main id="account-content" class="page account-detail-page">
+	@components.PageHeading(data.Account.Name, "", []components.BreadcrumbItem{{Label: "Accounts", Href: "/accounts"}},
+	accountStatus(data), accountPageActions(data))
 	<section class="account-summary" aria-label="Account summary">
 		<dl>
-			<div><dt>Account name</dt><dd>{ data.Account.Name }</dd></div>
-			<div><dt>Currency</dt><dd class="number">{ data.Account.Currency.Code }</dd></div>
-			<div><dt>Currency name</dt><dd>{ data.Account.Currency.Name }</dd></div>
-			<div><dt>Ledger status</dt><dd>
-				if data.Account.Archived {
-					<span>Archived</span>
-				} else {
-					<span>Active</span>
-				}
-			</dd></div>
+			<div>
+				<dt>Current balance</dt>
+				<dd class={ "number " + moneyTone(data.Account.CurrentBalanceCents) }>{
+					moneyDisplay(data.Account.Currency.Symbol, data.Account.Currency.Code,
+					data.Account.CurrentBalanceCents) }</dd>
+			</div>
+			<div>
+				<dt>Opening balance</dt>
+				<dd class="number">{ moneyDisplay(data.Account.Currency.Symbol, data.Account.Currency.Code,
+					data.Account.OpeningBalanceCents) }</dd>
+			</div>
+			<div>
+				<dt>Currency</dt>
+				<dd class="number">{ data.Account.Currency.Code }</dd>
+			</div>
+			<div>
+				<dt>Last activity</dt>
+				<dd class="number">{ optionalDate(data.Account.LastActivityAt) }</dd>
+			</div>
 		</dl>
 	</section>
+	<div class="account-detail-layout">
+		@accountActivity(data)
+		<aside class="account-side-stack" aria-label="Account information">
+			@components.Panel("account-details", "Account details", nil, accountDetails(data))
+			@components.Panel("account-status", "Account status", nil, accountStatusActions(data))
+			<details class="danger-zone">
+				<summary>Delete account</summary>
+				<p>Deletion is available only when no ledger records reference this account.</p>
+				<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/delete" ) }
+					hx-post={ "/accounts/" + data.Account.UUID.String() + "/delete" }
+					hx-confirm="Delete this account permanently?">
+					<button class="button--danger" type="submit">Delete account</button>
+				</form>
+			</details>
+		</aside>
+	</div>
+	@components.Drawer("Account")
+</main>
 }
 
 templ accountActivity(data accountPageData) {
+<section id="account-activity" class="panel" aria-labelledby="account-activity-heading">
+	<header class="panel-header">
+		<h2 id="account-activity-heading">Account activity</h2><span class="record-count number">{ fmt.Sprintf("%d transactions", data.ActivityTotal) }</span>
+	</header>
+	if len(data.Activity) == 0 {
 	<div class="account-activity-empty">
-		<p>Account activity is available in the transaction ledger.</p>
-		<a class="button button--quiet" href={ templ.SafeURL("/transactions?account_id=" + data.Account.UUID.String()) }>View transactions</a>
+		<strong>No activity after the opening balance.</strong>
+		<p>Record income or an expense to start explaining how this balance changes.</p>
+		if !data.Account.Archived {
+		@components.DrawerLink("Add transaction", "/transactions/new?account_id="+data.Account.UUID.String(), true)
+		}
 	</div>
+	} else {
+	<div class="data-region" tabindex="0" role="region" aria-label="Account transaction activity">
+		<table class="data-table account-activity-table">
+			<thead>
+				<tr>
+					<th scope="col">Date</th>
+					<th scope="col">Description</th>
+					<th scope="col">Category</th>
+					<th scope="col" class="amount-column">Amount</th>
+					<th scope="col" class="amount-column">Balance</th>
+					<th scope="col"><span class="visually-hidden">Edit</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, item := range data.Activity {
+				@accountActivityRow(item)
+				}
+			</tbody>
+		</table>
+	</div>
+	<div class="register-pagination"><span class="pagination-page">{ fmt.Sprintf("%d–%d of %d transactions",
+			data.ActivityFrom, data.ActivityTo, data.ActivityTotal) }</span>@components.Pagination("Account activity pages", data.PreviousURL, data.ActivityPage, data.NextURL, "#account-content")
+	</div>
+	}
+</section>
+}
+
+templ accountActivityRow(item transactions.View) {
+<tr>
+	<td><time class="number" datetime={ item.OccurredAt.UTC().Format("2006-01-02T15:04:05Z07:00") } data-local-time>{
+			item.OccurredAt.UTC().Format("02 Jan 2006") }</time></td>
+	<th scope="row">
+		if item.Description == "" {
+		<span class="muted">No description</span>
+		} else {
+		{ item.Description }
+		}
+	</th>
+	<td>{ item.CategoryName }</td>
+	<td class={ "amount-column number " + transactionTone(item.Type) }>{ signedAmount(item) }</td>
+	<td class={ "amount-column number " + moneyTone(item.BalanceAfterCents) }>{ moneyDisplay(item.CurrencySymbol,
+		item.CurrencyCode, item.BalanceAfterCents) }</td>
+	<td class="row-actions">@components.DrawerLink("Edit", "/transactions/"+item.ID.String()+"/edit", false)
+	</td>
+</tr>
 }
 
 templ accountDetails(data accountPageData) {
-	<dl class="definition-list">
-		<div><dt>Account name</dt><dd>{ data.Account.Name }</dd></div>
-		<div><dt>Currency</dt><dd><span class="number">{ data.Account.Currency.Code }</span> — { data.Account.Currency.Name } ({ data.Account.Currency.Symbol })</dd></div>
-		<div><dt>Status</dt><dd>
-			if data.Account.Archived {
-				@components.StatusBadge("Archived", "muted")
+<dl class="definition-list">
+	<div>
+		<dt>Account name</dt>
+		<dd>{ data.Account.Name }</dd>
+	</div>
+	<div>
+		<dt>Type</dt>
+		<dd>{ data.Account.Type.Label() }</dd>
+	</div>
+	<div>
+		<dt>Currency</dt>
+		<dd><span class="number">{ data.Account.Currency.Code }</span> — { data.Account.Currency.Name }</dd>
+	</div>
+	<div>
+		<dt>Balance as of</dt>
+		<dd class="number">{ data.Account.OpeningBalanceAt.UTC().Format("02 Jan 2006") }</dd>
+	</div>
+	<div>
+		<dt>Position</dt>
+		<dd>
+			if data.Account.IncludeInPosition {
+			<span>Included</span>
 			} else {
-				@components.StatusBadge("Active", "positive")
+			<span>Excluded</span>
 			}
-		</dd></div>
-	</dl>
+		</dd>
+	</div>
+</dl>
 }
 
 templ accountStatusActions(data accountPageData) {
-	<p class="muted">Archived accounts remain visible for historical transaction reporting.</p>
-	if data.Account.Archived {
-		<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/unarchive") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/unarchive" } hx-target="#account-content" hx-swap="outerHTML"><button type="submit">Unarchive account</button></form>
-	} else {
-		<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/archive") } hx-post={ "/accounts/" + data.Account.UUID.String() + "/archive" } hx-target="#account-content" hx-swap="outerHTML"><button type="submit">Archive account</button></form>
-	}
+<p class="muted">Archived accounts keep their history but cannot receive new transactions.</p>
+if data.Account.Archived {
+<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/unarchive" ) }
+	hx-post={ "/accounts/" + data.Account.UUID.String() + "/unarchive" } hx-target="#account-content"
+	hx-swap="outerHTML"><button type="submit">Unarchive account</button></form>
+} else {
+<form method="post" action={ templ.SafeURL("/accounts/" + data.Account.UUID.String() + "/archive" ) }
+	hx-post={ "/accounts/" + data.Account.UUID.String() + "/archive" } hx-target="#account-content" hx-swap="outerHTML">
+	<button type="submit">Archive account</button>
+</form>
+}
 }
 
-templ accountFormPage(data accountFormData) { @components.AppPage(data.Title + " — Fin", components.NavigationAccounts, accountFormPageContent(data)) }
+templ accountStatus(data accountPageData) {
+if data.Account.Archived {
+@components.StatusBadge("Archived", "muted")
+} else {
+@components.StatusBadge("Active", "positive")
+}
+}
+
+templ accountPageActions(data accountPageData) {
+if !data.Account.Archived {
+@components.DrawerLink("New transaction", "/transactions/new?account_id="+data.Account.UUID.String(), true)
+}
+@components.DrawerLink("Edit account", "/accounts/"+data.Account.UUID.String()+"/edit?origin=detail", false)
+}
+
+templ accountFormPage(data accountFormData) {
+@components.AppPage(data.Title+" — Fin", components.NavigationAccounts, accountFormPageContent(data))
+}
 
 templ accountFormPageContent(data accountFormData) {
-	<main class="page page--narrow">
-		@components.PageHeader("Accounts / entry", data.Title, accountFormBackAction(data))
-		@components.Panel("account-form", data.Title, nil, accountForm(data))
-	</main>
+<main class="page page--narrow">
+	@components.PageHeading(data.Title, "", []components.BreadcrumbItem{{Label: "Accounts", Href: "/accounts"}}, nil,
+	accountFormBackAction(data))
+	@components.Panel("account-form", data.Title, nil, accountForm(data))
+</main>
 }
 
 templ accountFormBackAction(data accountFormData) {
-	if data.Edit && data.Origin == "detail" {
-		<a class="button button--quiet" href={ templ.SafeURL("/accounts/" + data.AccountID) }>Back to account</a>
-	} else {
-		<a class="button button--quiet" href="/accounts">Back to accounts</a>
-	}
+if data.Edit && data.Origin == "detail" {
+<a class="button button--quiet" href={ templ.SafeURL("/accounts/" + data.AccountID) }>Back to account</a>
+} else {
+<a class="button button--quiet" href="/accounts">Back to accounts</a>
+}
 }
 
 templ accountForm(data accountFormData) {
-	@components.Alert(data.Error)
-	<p class="drawer-intro">{ data.Intro }</p>
-	if !data.Edit && len(data.Currencies) == 0 {
-		<div class="prerequisite"><strong>A currency is required first.</strong><p>Accounts keep their original currency so historical money values stay unambiguous.</p><a class="button button--primary" href="/currencies/new">Add currency</a></div>
-	} else {
-		<form class="drawer-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } hx-target={ data.Target } hx-swap="outerHTML">
-			<input type="hidden" name="origin" value={ data.Origin }/>
-			<fieldset class="drawer-section">
-				<legend>Account identity</legend>
-				<div class="form-grid form-grid--single">
-					<label class="field" for="account-name">Name<input id="account-name" name="name" value={ data.Name } placeholder="Daily banking" autocomplete="off" required autofocus/></label>
-					if data.Edit {
-						<div class="read-only-field"><span>Currency</span><strong class="number">{ data.CurrencyCode }</strong><small>Currency cannot change after account creation.</small></div>
-					} else {
-						<label class="field" for="account-currency">Currency<select id="account-currency" name="currency_code" required><option value="">Select a currency</option>
-							for _, currency := range data.Currencies {
-								<option value={ currency.Code } selected?={ currency.Code == data.CurrencyCode }>{ currency.Code } — { currency.Name } ({ currency.Symbol })</option>
-							}
-						</select></label>
-					}
-				</div>
-			</fieldset>
-			<div class="form-actions"><button type="submit">{ data.SubmitLabel }</button><a class="button button--quiet" href="/accounts" data-drawer-close>Cancel</a></div>
-		</form>
+@components.Alert(data.Error)
+<p class="drawer-intro">{ data.Intro }</p>
+if !data.Edit && len(data.Currencies) == 0 {
+<div class="prerequisite"><strong>A currency is required first.</strong>
+	<p>Accounts keep their original currency so historical values remain exact.</p><a class="button button--primary"
+		href="/currencies/new">Add currency</a>
+</div>
+} else {
+<form class="drawer-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } hx-target={
+	data.Target } hx-swap="outerHTML">
+	<input type="hidden" name="origin" value={ data.Origin } />
+	if data.Edit {
+	<input type="hidden" name="opening_at" value={ data.OpeningAt } />
 	}
+	<fieldset class="drawer-section">
+		<legend>Account details</legend>
+		<div class="form-grid form-grid--single">
+			<label class="field" for="account-name">Name<input id="account-name" name="name" value={ data.Name }
+					placeholder="Daily banking" autocomplete="off" required autofocus
+					aria-describedby="account-name-help" /><small id="account-name-help" class="form-help">Use the name
+					shown in statements and transaction entry.</small></label>
+			<label class="field" for="account-type">
+				Account type
+				@accountTypeSelect(data.Type)
+			</label>
+		</div>
+	</fieldset>
+	<fieldset class="drawer-section">
+		<legend>Currency and balance</legend>
+		<div class="form-grid form-grid--single">
+			if data.Edit {
+			<input type="hidden" name="currency_code" value={ data.CurrencyCode } />
+			<div class="read-only-field"><span>Currency</span><strong class="number">{ data.CurrencyCode
+					}</strong><small>Currency cannot change after account creation.</small></div>
+			} else {
+			<label class="field" for="account-currency">
+				Currency
+				<select id="account-currency" name="currency_code" required>
+					<option value="">Select a currency</option>
+					for _, currency := range data.Currencies {
+					<option value={ currency.Code } selected?={ currency.Code==data.CurrencyCode }>{ currency.Code } — {
+						currency.Name } ({ currency.Symbol })</option>
+					}
+				</select>
+			</label>
+			}
+			<label class="field field--amount" for="opening-balance">Opening balance<input id="opening-balance"
+					name="opening_balance" inputmode="decimal" value={ data.OpeningBalance } required /><small
+					class="form-help">Use a negative value for money owed.</small></label>
+			if data.Edit {
+			<div class="read-only-field"><span>Balance as of</span><strong class="number">{ data.OpeningDate
+					}</strong><small>The ledger baseline date is fixed.</small></div>
+			} else {
+			<label class="field" for="opening-date">As-of date<input id="opening-date" type="date" name="opening_date"
+					value={ data.OpeningDate } required /></label>
+			}
+			<label class="check-field"><input type="checkbox" name="include_in_position" checked?={
+					data.IncludeInPosition } /><span><strong>Include in position</strong><small>Count this account in
+						native-currency position summaries.</small></span></label>
+		</div>
+	</fieldset>
+	<div class="form-actions"><button type="submit">{ data.SubmitLabel }</button><a class="button button--quiet"
+			href="/accounts" data-drawer-close>Cancel</a></div>
+</form>
+}
 }
 
-templ errorPage(statusCode int, message string) { @components.AppPage(fmt.Sprintf("%d — Fin", statusCode), components.NavigationAccounts, errorContent(statusCode, message)) }
-templ errorContent(statusCode int, message string) { <main class="page page--narrow">@components.PageHeader("Request error", fmt.Sprint(statusCode), nil)@components.Panel("account-error", "Unable to complete request", nil, errorMessage(message))</main> }
-templ errorMessage(message string) { <p>{ message }</p><p><a href="/accounts">Return to accounts</a></p> }
+templ accountTypeSelect(selected string) {
+<select id="account-type" name="type" required>
+	for _, item := range []accounts.Type{accounts.Checking, accounts.Savings, accounts.Cash, accounts.CreditCard,
+	accounts.Investment, accounts.Other} {
+	<option value={ string(item) } selected?={ string(item)==selected }>{ item.Label() }</option>
+	}
+</select>
+}
+
+templ errorPage(statusCode int, message string) {
+@components.AppPage(fmt.Sprintf("%d — Fin", statusCode), components.NavigationAccounts, errorContent(statusCode,
+message))
+}
+
+templ errorContent(statusCode int, message string) {
+<main class="page page--narrow">@components.PageHeading("Request error "+fmt.Sprint(statusCode), "", nil, nil, nil)
+	@components.Panel("account-error", "Unable to complete request", nil, errorMessage(message))
+</main>
+}
+
+templ errorMessage(message string) {
+<p>{ message }</p>
+<p><a href="/accounts">Return to accounts</a></p>
+}

@@ -11,42 +11,117 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const accountPositionByCurrency = `-- name: AccountPositionByCurrency :many
+SELECT c.code, c.name, c.symbol,
+       sum(a.opening_balance_cents + activity.movement_cents)::bigint AS balance_cents,
+       count(a.id)::bigint AS account_count
+FROM accounts a
+JOIN currencies c ON c.id = a.currency_id
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END), 0)::bigint AS movement_cents
+    FROM transactions t
+    WHERE t.account_id = a.id AND t.user_id = a.user_id AND t.deleted_at IS NULL
+      AND t.occurred_at >= a.opening_balance_at
+) activity ON true
+WHERE a.user_id = $1 AND a.deleted_at IS NULL
+  AND a.archived_at IS NULL AND a.include_in_position
+GROUP BY c.code, c.name, c.symbol
+ORDER BY c.code
+`
+
+type AccountPositionByCurrencyRow struct {
+	Code         string
+	Name         string
+	Symbol       string
+	BalanceCents int64
+	AccountCount int64
+}
+
+func (q *Queries) AccountPositionByCurrency(ctx context.Context, userID pgtype.UUID) ([]AccountPositionByCurrencyRow, error) {
+	rows, err := q.db.Query(ctx, accountPositionByCurrency, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AccountPositionByCurrencyRow{}
+	for rows.Next() {
+		var i AccountPositionByCurrencyRow
+		if err := rows.Scan(
+			&i.Code,
+			&i.Name,
+			&i.Symbol,
+			&i.BalanceCents,
+			&i.AccountCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const addAccount = `-- name: AddAccount :one
 WITH inserted AS (
-    INSERT INTO accounts (id, name, currency_id, created_at, updated_at, version)
-    SELECT $1, $2, currencies.id,
-           $3, $4, $5
+    INSERT INTO accounts (
+        id, user_id, name, currency_id, account_type, opening_balance_cents,
+        opening_balance_at, include_in_position, created_at, updated_at, version
+    )
+    SELECT $1, $2, $3, currencies.id,
+           $4, $5,
+           $6, $7,
+           $8, $9, $10
     FROM currencies
-    WHERE currencies.code = $6 AND currencies.deleted_at IS NULL
-    RETURNING id, name, currency_id, created_at, updated_at, archived_at, version
+    WHERE currencies.code = $11 AND currencies.deleted_at IS NULL
+    RETURNING id, user_id, name, currency_id, account_type, opening_balance_cents,
+              opening_balance_at, include_in_position, created_at, updated_at, archived_at, version
 )
-SELECT i.id, i.name, i.created_at, i.updated_at, i.archived_at, i.version, c.code
+SELECT i.id, i.user_id, i.name, i.created_at, i.updated_at, i.archived_at, i.version,
+       i.account_type, i.opening_balance_cents, i.opening_balance_at,
+       i.include_in_position, c.code
 FROM inserted i JOIN currencies c ON c.id = i.currency_id
 `
 
 type AddAccountParams struct {
-	ID           pgtype.UUID
-	Name         string
-	CreatedAt    pgtype.Timestamptz
-	UpdatedAt    pgtype.Timestamptz
-	Version      int64
-	CurrencyCode string
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	Name                string
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	Version             int64
+	CurrencyCode        string
 }
 
 type AddAccountRow struct {
-	ID         pgtype.UUID
-	Name       string
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	ArchivedAt pgtype.Timestamptz
-	Version    int64
-	Code       string
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	Name                string
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	ArchivedAt          pgtype.Timestamptz
+	Version             int64
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+	Code                string
 }
 
 func (q *Queries) AddAccount(ctx context.Context, arg AddAccountParams) (AddAccountRow, error) {
 	row := q.db.QueryRow(ctx, addAccount,
 		arg.ID,
+		arg.UserID,
 		arg.Name,
+		arg.AccountType,
+		arg.OpeningBalanceCents,
+		arg.OpeningBalanceAt,
+		arg.IncludeInPosition,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.Version,
@@ -55,112 +130,204 @@ func (q *Queries) AddAccount(ctx context.Context, arg AddAccountParams) (AddAcco
 	var i AddAccountRow
 	err := row.Scan(
 		&i.ID,
+		&i.UserID,
 		&i.Name,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
 		&i.Version,
+		&i.AccountType,
+		&i.OpeningBalanceCents,
+		&i.OpeningBalanceAt,
+		&i.IncludeInPosition,
 		&i.Code,
 	)
 	return i, err
 }
 
 const getAccountForWrite = `-- name: GetAccountForWrite :one
-SELECT a.id, a.name, a.created_at, a.updated_at, a.archived_at, a.version, c.code
+SELECT a.id, a.user_id, a.name, a.created_at, a.updated_at, a.archived_at, a.version,
+       a.account_type, a.opening_balance_cents, a.opening_balance_at,
+       a.include_in_position, c.code
 FROM accounts a JOIN currencies c ON c.id = a.currency_id
-WHERE a.id = $1 AND a.deleted_at IS NULL
+WHERE a.id = $1 AND a.user_id = $2 AND a.deleted_at IS NULL
 `
 
-type GetAccountForWriteRow struct {
-	ID         pgtype.UUID
-	Name       string
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	ArchivedAt pgtype.Timestamptz
-	Version    int64
-	Code       string
+type GetAccountForWriteParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
 }
 
-func (q *Queries) GetAccountForWrite(ctx context.Context, id pgtype.UUID) (GetAccountForWriteRow, error) {
-	row := q.db.QueryRow(ctx, getAccountForWrite, id)
+type GetAccountForWriteRow struct {
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	Name                string
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	ArchivedAt          pgtype.Timestamptz
+	Version             int64
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+	Code                string
+}
+
+func (q *Queries) GetAccountForWrite(ctx context.Context, arg GetAccountForWriteParams) (GetAccountForWriteRow, error) {
+	row := q.db.QueryRow(ctx, getAccountForWrite, arg.ID, arg.UserID)
 	var i GetAccountForWriteRow
 	err := row.Scan(
 		&i.ID,
+		&i.UserID,
 		&i.Name,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
 		&i.Version,
+		&i.AccountType,
+		&i.OpeningBalanceCents,
+		&i.OpeningBalanceAt,
+		&i.IncludeInPosition,
 		&i.Code,
 	)
 	return i, err
 }
 
 const getAccountVersion = `-- name: GetAccountVersion :one
-SELECT version FROM accounts WHERE id = $1 AND deleted_at IS NULL
+SELECT version FROM accounts
+WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
 `
 
-func (q *Queries) GetAccountVersion(ctx context.Context, id pgtype.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, getAccountVersion, id)
+type GetAccountVersionParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) GetAccountVersion(ctx context.Context, arg GetAccountVersionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getAccountVersion, arg.ID, arg.UserID)
 	var version int64
 	err := row.Scan(&version)
 	return version, err
 }
 
 const getAccountView = `-- name: GetAccountView :one
-SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol, a.archived_at
-FROM accounts a JOIN currencies c ON c.id = a.currency_id
-WHERE a.id = $1 AND a.deleted_at IS NULL
+SELECT a.id, a.user_id, a.name, a.account_type, a.opening_balance_cents,
+       a.opening_balance_at, a.include_in_position, a.archived_at,
+       c.code, c.name AS currency_name, c.symbol,
+       (a.opening_balance_cents + activity.movement_cents)::bigint AS current_balance_cents,
+       activity.last_activity_at, activity.transaction_count
+FROM accounts a
+JOIN currencies c ON c.id = a.currency_id
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END), 0)::bigint AS movement_cents,
+           max(t.occurred_at)::timestamptz AS last_activity_at,
+           count(t.id)::bigint AS transaction_count
+    FROM transactions t
+    WHERE t.account_id = a.id AND t.user_id = a.user_id AND t.deleted_at IS NULL
+      AND t.occurred_at >= a.opening_balance_at
+) activity ON true
+WHERE a.id = $1 AND a.user_id = $2 AND a.deleted_at IS NULL
 `
 
-type GetAccountViewRow struct {
-	ID           pgtype.UUID
-	Name         string
-	Code         string
-	CurrencyName string
-	Symbol       string
-	ArchivedAt   pgtype.Timestamptz
+type GetAccountViewParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
 }
 
-func (q *Queries) GetAccountView(ctx context.Context, id pgtype.UUID) (GetAccountViewRow, error) {
-	row := q.db.QueryRow(ctx, getAccountView, id)
+type GetAccountViewRow struct {
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	Name                string
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+	ArchivedAt          pgtype.Timestamptz
+	Code                string
+	CurrencyName        string
+	Symbol              string
+	CurrentBalanceCents int64
+	LastActivityAt      pgtype.Timestamptz
+	TransactionCount    int64
+}
+
+func (q *Queries) GetAccountView(ctx context.Context, arg GetAccountViewParams) (GetAccountViewRow, error) {
+	row := q.db.QueryRow(ctx, getAccountView, arg.ID, arg.UserID)
 	var i GetAccountViewRow
 	err := row.Scan(
 		&i.ID,
+		&i.UserID,
 		&i.Name,
+		&i.AccountType,
+		&i.OpeningBalanceCents,
+		&i.OpeningBalanceAt,
+		&i.IncludeInPosition,
+		&i.ArchivedAt,
 		&i.Code,
 		&i.CurrencyName,
 		&i.Symbol,
-		&i.ArchivedAt,
+		&i.CurrentBalanceCents,
+		&i.LastActivityAt,
+		&i.TransactionCount,
 	)
 	return i, err
 }
 
 const listAccountViews = `-- name: ListAccountViews :many
-SELECT a.id, a.name, c.code, c.name AS currency_name, c.symbol,
-       a.archived_at, count(*) OVER() AS total
-FROM accounts a JOIN currencies c ON c.id = a.currency_id
-WHERE a.deleted_at IS NULL
-ORDER BY a.created_at, a.id LIMIT $2 OFFSET $1
+SELECT a.id, a.user_id, a.name, a.account_type, a.opening_balance_cents,
+       a.opening_balance_at, a.include_in_position, a.archived_at,
+       c.code, c.name AS currency_name, c.symbol,
+       (a.opening_balance_cents + activity.movement_cents)::bigint AS current_balance_cents,
+       activity.last_activity_at, activity.transaction_count,
+       count(*) OVER() AS total
+FROM accounts a
+JOIN currencies c ON c.id = a.currency_id
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END), 0)::bigint AS movement_cents,
+           max(t.occurred_at)::timestamptz AS last_activity_at,
+           count(t.id)::bigint AS transaction_count
+    FROM transactions t
+    WHERE t.account_id = a.id AND t.user_id = a.user_id AND t.deleted_at IS NULL
+      AND t.occurred_at >= a.opening_balance_at
+) activity ON true
+WHERE a.user_id = $1 AND a.deleted_at IS NULL
+  AND ($2::text IS NULL OR a.name ILIKE '%' || $2::text || '%')
+ORDER BY c.code, a.created_at, a.id
+LIMIT $4 OFFSET $3
 `
 
 type ListAccountViewsParams struct {
+	UserID     pgtype.UUID
+	Search     pgtype.Text
 	PageOffset int32
 	PageSize   int32
 }
 
 type ListAccountViewsRow struct {
-	ID           pgtype.UUID
-	Name         string
-	Code         string
-	CurrencyName string
-	Symbol       string
-	ArchivedAt   pgtype.Timestamptz
-	Total        int64
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	Name                string
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+	ArchivedAt          pgtype.Timestamptz
+	Code                string
+	CurrencyName        string
+	Symbol              string
+	CurrentBalanceCents int64
+	LastActivityAt      pgtype.Timestamptz
+	TransactionCount    int64
+	Total               int64
 }
 
 func (q *Queries) ListAccountViews(ctx context.Context, arg ListAccountViewsParams) ([]ListAccountViewsRow, error) {
-	rows, err := q.db.Query(ctx, listAccountViews, arg.PageOffset, arg.PageSize)
+	rows, err := q.db.Query(ctx, listAccountViews,
+		arg.UserID,
+		arg.Search,
+		arg.PageOffset,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -170,11 +337,19 @@ func (q *Queries) ListAccountViews(ctx context.Context, arg ListAccountViewsPara
 		var i ListAccountViewsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.UserID,
 			&i.Name,
+			&i.AccountType,
+			&i.OpeningBalanceCents,
+			&i.OpeningBalanceAt,
+			&i.IncludeInPosition,
+			&i.ArchivedAt,
 			&i.Code,
 			&i.CurrencyName,
 			&i.Symbol,
-			&i.ArchivedAt,
+			&i.CurrentBalanceCents,
+			&i.LastActivityAt,
+			&i.TransactionCount,
 			&i.Total,
 		); err != nil {
 			return nil, err
@@ -190,17 +365,18 @@ func (q *Queries) ListAccountViews(ctx context.Context, arg ListAccountViewsPara
 const removeAccount = `-- name: RemoveAccount :execrows
 UPDATE accounts
 SET deleted_at = now(), updated_at = now(), version = version + 1
-WHERE accounts.id = $1 AND accounts.version = $2
-  AND accounts.deleted_at IS NULL
+WHERE accounts.id = $1 AND accounts.user_id = $2
+  AND accounts.version = $3 AND accounts.deleted_at IS NULL
 `
 
 type RemoveAccountParams struct {
 	ID      pgtype.UUID
+	UserID  pgtype.UUID
 	Version int64
 }
 
 func (q *Queries) RemoveAccount(ctx context.Context, arg RemoveAccountParams) (int64, error) {
-	result, err := q.db.Exec(ctx, removeAccount, arg.ID, arg.Version)
+	result, err := q.db.Exec(ctx, removeAccount, arg.ID, arg.UserID, arg.Version)
 	if err != nil {
 		return 0, err
 	}
@@ -210,50 +386,74 @@ func (q *Queries) RemoveAccount(ctx context.Context, arg RemoveAccountParams) (i
 const saveAccount = `-- name: SaveAccount :one
 WITH updated AS (
     UPDATE accounts
-    SET name = $1, archived_at = $2,
-        updated_at = $3, version = version + 1
-    WHERE accounts.id = $4 AND accounts.version = $5
-      AND accounts.deleted_at IS NULL
-    RETURNING id, name, currency_id, created_at, updated_at, archived_at, version
+    SET name = $1, account_type = $2,
+        opening_balance_cents = $3,
+        include_in_position = $4,
+        archived_at = $5, updated_at = $6,
+        version = version + 1
+    WHERE accounts.id = $7 AND accounts.user_id = $8
+      AND accounts.version = $9 AND accounts.deleted_at IS NULL
+    RETURNING id, user_id, name, currency_id, created_at, updated_at, archived_at, version,
+              account_type, opening_balance_cents, opening_balance_at, include_in_position
 )
-SELECT u.id, u.name, u.created_at, u.updated_at, u.archived_at, u.version, c.code
+SELECT u.id, u.user_id, u.name, u.created_at, u.updated_at, u.archived_at, u.version,
+       u.account_type, u.opening_balance_cents, u.opening_balance_at,
+       u.include_in_position, c.code
 FROM updated u JOIN currencies c ON c.id = u.currency_id
 `
 
 type SaveAccountParams struct {
-	Name       string
-	ArchivedAt pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	ID         pgtype.UUID
-	Version    int64
+	Name                string
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	IncludeInPosition   bool
+	ArchivedAt          pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	Version             int64
 }
 
 type SaveAccountRow struct {
-	ID         pgtype.UUID
-	Name       string
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	ArchivedAt pgtype.Timestamptz
-	Version    int64
-	Code       string
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	Name                string
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	ArchivedAt          pgtype.Timestamptz
+	Version             int64
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+	Code                string
 }
 
 func (q *Queries) SaveAccount(ctx context.Context, arg SaveAccountParams) (SaveAccountRow, error) {
 	row := q.db.QueryRow(ctx, saveAccount,
 		arg.Name,
+		arg.AccountType,
+		arg.OpeningBalanceCents,
+		arg.IncludeInPosition,
 		arg.ArchivedAt,
 		arg.UpdatedAt,
 		arg.ID,
+		arg.UserID,
 		arg.Version,
 	)
 	var i SaveAccountRow
 	err := row.Scan(
 		&i.ID,
+		&i.UserID,
 		&i.Name,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
 		&i.Version,
+		&i.AccountType,
+		&i.OpeningBalanceCents,
+		&i.OpeningBalanceAt,
+		&i.IncludeInPosition,
 		&i.Code,
 	)
 	return i, err

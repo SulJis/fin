@@ -12,8 +12,10 @@ type QueryService struct {
 	read  currencies.ReadRepository
 	write currencies.WriteRepository
 }
-type Currency = currencies.Currency
-type CurrencyView = currencies.CurrencyView
+type (
+	Currency     = currencies.Currency
+	CurrencyView = currencies.CurrencyView
+)
 
 func NewService(read currencies.ReadRepository, write currencies.WriteRepository) *QueryService {
 	return &QueryService{read: read, write: write}

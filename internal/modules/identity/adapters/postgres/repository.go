@@ -22,6 +22,20 @@ func (r *Repository) queries(ctx context.Context) *Queries {
 	return New(transactionpostgres.Resolve(ctx, r.db))
 }
 
+func (r *Repository) GetUser(ctx context.Context, userID uuid.UUID) (*identity.User, error) {
+	row, err := r.queries(ctx).GetUser(ctx, uuidToPG(userID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &identity.User{
+		ID: uuidFromPG(row.ID), Email: row.Email, PasswordHash: row.PasswordHash,
+		UpdatedAt: row.UpdatedAt.Time,
+	}, nil
+}
+
 func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*identity.User, error) {
 	row, err := r.queries(ctx).GetUserByEmail(ctx, email)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -32,6 +46,7 @@ func (r *Repository) GetUserByEmail(ctx context.Context, email string) (*identit
 	}
 	return &identity.User{
 		ID: uuidFromPG(row.ID), Email: row.Email, PasswordHash: row.PasswordHash,
+		UpdatedAt: row.UpdatedAt.Time,
 	}, nil
 }
 
@@ -44,6 +59,12 @@ func (r *Repository) AddUser(ctx context.Context, user identity.User) error {
 		return identity.ErrEmailExists
 	}
 	return err
+}
+
+func (r *Repository) SaveUser(ctx context.Context, user identity.User) error {
+	return r.queries(ctx).SaveUser(ctx, SaveUserParams{
+		ID: uuidToPG(user.ID), PasswordHash: user.PasswordHash, UpdatedAt: timeToPG(user.UpdatedAt),
+	})
 }
 
 func (r *Repository) AddSession(ctx context.Context, session identity.Session) error {
@@ -75,6 +96,12 @@ func (r *Repository) GetPrincipalBySessionHash(
 func (r *Repository) RevokeSession(ctx context.Context, hash []byte, now time.Time) error {
 	return r.queries(ctx).RevokeSession(ctx, RevokeSessionParams{
 		TokenHash: hash, RevokedAt: timeToPG(now),
+	})
+}
+
+func (r *Repository) RevokeSessions(ctx context.Context, userID uuid.UUID, now time.Time) error {
+	return r.queries(ctx).RevokeSessions(ctx, RevokeSessionsParams{
+		UserID: uuidToPG(userID), RevokedAt: timeToPG(now),
 	})
 }
 

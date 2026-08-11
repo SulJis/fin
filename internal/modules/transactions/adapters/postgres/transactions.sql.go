@@ -76,7 +76,7 @@ SELECT t.id, t.user_id, t.account_id, t.category_id, t.type, t.amount_cents,
        a.name AS account_name, cat.name AS category_name,
        c.code AS currency_code, c.name AS currency_name, c.symbol AS currency_symbol
 FROM transactions t
-JOIN accounts a ON a.id = t.account_id
+JOIN accounts a ON a.id = t.account_id AND a.user_id = t.user_id
 JOIN categories cat ON cat.id = t.category_id
 JOIN currencies c ON c.id = a.currency_id
 WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
@@ -128,28 +128,133 @@ func (q *Queries) GetTransaction(ctx context.Context, arg GetTransactionParams) 
 	return i, err
 }
 
+const listAccountActivity = `-- name: ListAccountActivity :many
+WITH activity AS (
+    SELECT t.id, t.user_id, t.account_id, t.category_id, t.type, t.amount_cents,
+           t.occurred_at, t.description, t.created_at, t.updated_at,
+           a.name AS account_name, cat.name AS category_name,
+           c.code AS currency_code, c.name AS currency_name, c.symbol AS currency_symbol,
+           (a.opening_balance_cents + sum(
+               CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END
+           ) OVER (
+               PARTITION BY t.account_id
+               ORDER BY t.occurred_at, t.id
+               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+           ))::bigint AS balance_after_cents,
+           count(*) OVER() AS total
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id AND a.user_id = t.user_id
+    JOIN categories cat ON cat.id = t.category_id AND cat.user_id = t.user_id
+    JOIN currencies c ON c.id = a.currency_id
+    WHERE t.user_id = $3 AND t.account_id = $4
+      AND t.deleted_at IS NULL AND t.occurred_at >= a.opening_balance_at
+)
+SELECT id, user_id, account_id, category_id, type, amount_cents, occurred_at, description, created_at, updated_at, account_name, category_name, currency_code, currency_name, currency_symbol, balance_after_cents, total FROM activity
+ORDER BY occurred_at DESC, id DESC
+LIMIT $2 OFFSET $1
+`
+
+type ListAccountActivityParams struct {
+	PageOffset int32
+	PageSize   int32
+	UserID     pgtype.UUID
+	AccountID  pgtype.UUID
+}
+
+type ListAccountActivityRow struct {
+	ID                pgtype.UUID
+	UserID            pgtype.UUID
+	AccountID         pgtype.UUID
+	CategoryID        pgtype.UUID
+	Type              TransactionType
+	AmountCents       int64
+	OccurredAt        pgtype.Timestamptz
+	Description       pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	AccountName       string
+	CategoryName      string
+	CurrencyCode      string
+	CurrencyName      string
+	CurrencySymbol    string
+	BalanceAfterCents int64
+	Total             int64
+}
+
+func (q *Queries) ListAccountActivity(ctx context.Context, arg ListAccountActivityParams) ([]ListAccountActivityRow, error) {
+	rows, err := q.db.Query(ctx, listAccountActivity,
+		arg.PageOffset,
+		arg.PageSize,
+		arg.UserID,
+		arg.AccountID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAccountActivityRow{}
+	for rows.Next() {
+		var i ListAccountActivityRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.AccountID,
+			&i.CategoryID,
+			&i.Type,
+			&i.AmountCents,
+			&i.OccurredAt,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AccountName,
+			&i.CategoryName,
+			&i.CurrencyCode,
+			&i.CurrencyName,
+			&i.CurrencySymbol,
+			&i.BalanceAfterCents,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTransactions = `-- name: ListTransactions :many
+WITH activity AS (
 SELECT t.id, t.user_id, t.account_id, t.category_id, t.type, t.amount_cents,
        t.occurred_at, t.description, t.created_at, t.updated_at,
        a.name AS account_name, cat.name AS category_name,
        c.code AS currency_code, c.name AS currency_name, c.symbol AS currency_symbol,
-       count(*) OVER() AS total
+       (a.opening_balance_cents + sum(
+           CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END
+       ) OVER (
+           PARTITION BY t.account_id
+           ORDER BY t.occurred_at, t.id
+           ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+       ))::bigint AS balance_after_cents
 FROM transactions t
-JOIN accounts a ON a.id = t.account_id
-JOIN categories cat ON cat.id = t.category_id
+JOIN accounts a ON a.id = t.account_id AND a.user_id = t.user_id
+JOIN categories cat ON cat.id = t.category_id AND cat.user_id = t.user_id
 JOIN currencies c ON c.id = a.currency_id
-WHERE t.user_id = $1 AND t.deleted_at IS NULL
-  AND ($2::uuid IS NULL OR t.account_id = $2)
-  AND ($3::uuid IS NULL OR t.category_id = $3)
-  AND ($4::transaction_type IS NULL OR t.type = $4)
-  AND ($5::timestamptz IS NULL OR t.occurred_at >= $5)
-  AND ($6::timestamptz IS NULL OR t.occurred_at <= $6)
-ORDER BY t.occurred_at DESC, t.id DESC
-LIMIT $8 OFFSET $7
+WHERE t.user_id = $8 AND t.deleted_at IS NULL AND t.occurred_at >= a.opening_balance_at
+)
+SELECT activity.id, activity.user_id, activity.account_id, activity.category_id, activity.type, activity.amount_cents, activity.occurred_at, activity.description, activity.created_at, activity.updated_at, activity.account_name, activity.category_name, activity.currency_code, activity.currency_name, activity.currency_symbol, activity.balance_after_cents, count(*) OVER() AS total
+FROM activity
+WHERE ($1::uuid IS NULL OR activity.account_id = $1)
+  AND ($2::uuid IS NULL OR activity.category_id = $2)
+  AND ($3::transaction_type IS NULL OR activity.type = $3)
+  AND ($4::timestamptz IS NULL OR activity.occurred_at >= $4)
+  AND ($5::timestamptz IS NULL OR activity.occurred_at <= $5)
+ORDER BY activity.occurred_at DESC, activity.id DESC
+LIMIT $7 OFFSET $6
 `
 
 type ListTransactionsParams struct {
-	UserID       pgtype.UUID
 	AccountID    pgtype.UUID
 	CategoryID   pgtype.UUID
 	Type         NullTransactionType
@@ -157,30 +262,31 @@ type ListTransactionsParams struct {
 	OccurredTo   pgtype.Timestamptz
 	PageOffset   int32
 	PageSize     int32
+	UserID       pgtype.UUID
 }
 
 type ListTransactionsRow struct {
-	ID             pgtype.UUID
-	UserID         pgtype.UUID
-	AccountID      pgtype.UUID
-	CategoryID     pgtype.UUID
-	Type           TransactionType
-	AmountCents    int64
-	OccurredAt     pgtype.Timestamptz
-	Description    pgtype.Text
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
-	AccountName    string
-	CategoryName   string
-	CurrencyCode   string
-	CurrencyName   string
-	CurrencySymbol string
-	Total          int64
+	ID                pgtype.UUID
+	UserID            pgtype.UUID
+	AccountID         pgtype.UUID
+	CategoryID        pgtype.UUID
+	Type              TransactionType
+	AmountCents       int64
+	OccurredAt        pgtype.Timestamptz
+	Description       pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	AccountName       string
+	CategoryName      string
+	CurrencyCode      string
+	CurrencyName      string
+	CurrencySymbol    string
+	BalanceAfterCents int64
+	Total             int64
 }
 
 func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]ListTransactionsRow, error) {
 	rows, err := q.db.Query(ctx, listTransactions,
-		arg.UserID,
 		arg.AccountID,
 		arg.CategoryID,
 		arg.Type,
@@ -188,6 +294,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 		arg.OccurredTo,
 		arg.PageOffset,
 		arg.PageSize,
+		arg.UserID,
 	)
 	if err != nil {
 		return nil, err
@@ -212,6 +319,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.CurrencyCode,
 			&i.CurrencyName,
 			&i.CurrencySymbol,
+			&i.BalanceAfterCents,
 			&i.Total,
 		); err != nil {
 			return nil, err

@@ -22,8 +22,8 @@ func TestAppPageRendersSharedDocumentAndActiveNavigation(t *testing.T) {
 
 	for _, value := range []string{
 		"<!doctype html>",
-		`href="/assets/app.css"`,
-		`src="/assets/app.js"`,
+		`href="/assets/app.css?v=20260809.3"`,
+		`src="/assets/app.js?v=20260809.3"`,
 		`href="/accounts" aria-current="page"`,
 		`aria-label="Primary navigation"`,
 		`class="sidebar-profile"`,
@@ -38,20 +38,53 @@ func TestAppPageRendersSharedDocumentAndActiveNavigation(t *testing.T) {
 	}
 }
 
-func TestBreadcrumbPageHeaderKeepsTopLevelTitleSemantic(t *testing.T) {
+func TestPageHeadingRendersTopLevelIdentityWithoutBreadcrumb(t *testing.T) {
 	var body bytes.Buffer
-	err := components.BreadcrumbPageHeader("", "", "Accounts", false, components.DrawerLink("New account", "/accounts/new", true)).Render(context.Background(), &body)
+	err := components.PageHeading(
+		"Accounts",
+		"Balances and activity for the accounts you own.",
+		nil,
+		nil,
+		components.DrawerLink("New account", "/accounts/new", true),
+	).Render(context.Background(), &body)
 	if err != nil {
-		t.Fatalf("render breadcrumb page header: %v", err)
+		t.Fatalf("render top-level page heading: %v", err)
 	}
 
 	for _, value := range []string{
-		`<nav class="breadcrumb" aria-label="Breadcrumb"><ol><li aria-current="page">Accounts</li></ol></nav>`,
-		`<h1 class="visually-hidden">Accounts</h1>`,
+		`<h1>Accounts</h1>`,
+		`<p class="page-description">Balances and activity for the accounts you own.</p>`,
 		`class="button button--primary" href="/accounts/new"`,
 	} {
 		if !strings.Contains(body.String(), value) {
-			t.Fatalf("breadcrumb page header missing %q: %s", value, body.String())
+			t.Fatalf("top-level page heading missing %q: %s", value, body.String())
+		}
+	}
+	if strings.Contains(body.String(), `aria-label="Breadcrumb"`) {
+		t.Fatalf("top-level page heading unexpectedly rendered a breadcrumb: %s", body.String())
+	}
+}
+
+func TestPageHeadingRendersNestedPathAndVisibleTitle(t *testing.T) {
+	var body bytes.Buffer
+	err := components.PageHeading(
+		"Cash",
+		"",
+		[]components.BreadcrumbItem{{Label: "Accounts", Href: "/accounts"}},
+		components.StatusBadge("Active", "positive"),
+		nil,
+	).Render(context.Background(), &body)
+	if err != nil {
+		t.Fatalf("render nested page heading: %v", err)
+	}
+
+	for _, value := range []string{
+		`<nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/accounts">Accounts</a></li><li aria-current="page">Cash</li></ol></nav>`,
+		`<h1>Cash</h1>`,
+		`<span class="badge badge--positive">Active</span>`,
+	} {
+		if !strings.Contains(body.String(), value) {
+			t.Fatalf("nested page heading missing %q: %s", value, body.String())
 		}
 	}
 }

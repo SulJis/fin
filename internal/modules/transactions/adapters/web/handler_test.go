@@ -46,7 +46,7 @@ func (f *transactionServiceFake) Delete(context.Context, uuid.UUID, uuid.UUID) e
 
 type accountQueriesFake struct{ accounts []accounts.AccountView }
 
-func (f accountQueriesFake) List(context.Context, pagination.Page) (pagination.Result[accounts.AccountView], error) {
+func (f accountQueriesFake) List(context.Context, uuid.UUID, accounts.Filter, pagination.Page) (pagination.Result[accounts.AccountView], error) {
 	return pagination.Result[accounts.AccountView]{Items: f.accounts, Page: pagination.New(1, pagination.MaxPageSize)}, nil
 }
 
@@ -68,6 +68,8 @@ func TestNewTransactionFormRendersSafeDefaultsAndSelectors(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", response.Code, response.Body.String())
 	}
 	for _, value := range []string{
+		`hx-target="#form-drawer-content"`,
+		`hx-swap="innerHTML"`,
 		`<select name="account_id"`,
 		`value="` + accountID.String() + `"`,
 		`<select name="category_id"`,
@@ -84,23 +86,89 @@ func TestNewTransactionFormRendersSafeDefaultsAndSelectors(t *testing.T) {
 	}
 }
 
+func TestNewTransactionFormPrefillsRequestedAccount(t *testing.T) {
+	defaultAccountID := uuid.New()
+	requestedAccountID := uuid.New()
+	mux := newTransactionsMux(&transactionServiceFake{}, []accounts.AccountView{
+		{UUID: defaultAccountID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"}},
+		{UUID: requestedAccountID, Name: "Savings", Currency: accounts.CurrencyView{Code: "EUR"}},
+	}, []categories.Category{{ID: uuid.New(), Name: "Food", Type: categories.Expense}})
+
+	response := serveTransaction(mux, http.MethodGet, "/transactions/new?account_id="+requestedAccountID.String(), "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	if !strings.Contains(body, `value="`+requestedAccountID.String()+`" selected`) {
+		t.Fatalf("requested account is not selected: %s", body)
+	}
+	if strings.Contains(body, `value="`+defaultAccountID.String()+`" selected`) {
+		t.Fatalf("default account remained selected: %s", body)
+	}
+}
+
 func TestTransactionsPageRendersReadOnlyLedgerTable(t *testing.T) {
 	accountID, categoryID, transactionID := uuid.New(), uuid.New(), uuid.New()
 	service := &transactionServiceFake{items: []transactions.View{{
-		Transaction: transactions.Transaction{ID: transactionID, AccountID: accountID, CategoryID: categoryID, Type: transactions.Expense, AmountCents: 8246, OccurredAt: time.Date(2026, 7, 13, 9, 30, 0, 0, time.UTC), Description: "Market"},
-		AccountName: "Cash", CategoryName: "Food", CurrencyCode: "USD", CurrencySymbol: "$",
+		Transaction:       transactions.Transaction{ID: transactionID, AccountID: accountID, CategoryID: categoryID, Type: transactions.Expense, AmountCents: 8246, OccurredAt: time.Date(2026, 7, 13, 9, 30, 0, 0, time.UTC), Description: "Market"},
+		AccountName:       "Cash",
+		CategoryName:      "Food",
+		CurrencyCode:      "USD",
+		CurrencySymbol:    "$",
+		BalanceAfterCents: 1754,
 	}}}
 	mux := newTransactionsMux(service, []accounts.AccountView{{UUID: accountID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"}}}, []categories.Category{{ID: categoryID, Name: "Food", Type: categories.Expense}})
 
 	response := serveTransaction(mux, http.MethodGet, "/transactions", "")
 	body := response.Body.String()
-	for _, value := range []string{"Transaction ledger", "Market", "Food", "Cash", "−$82.46 USD", `datetime="2026-07-13T09:30:00Z"`} {
+	for _, value := range []string{
+		"Inspect and maintain the household ledger", "All records", "Transaction ledger", "1–1 of 1",
+		"Market", "Food", "Cash", "−$82.46 USD", "$17.54 USD", ">Date<", ">Mon<", ">13 Jul<", ">2026<",
+		`data-transaction-ledger`, `data-transaction-day-group`, `data-transaction-occurred="2026-07-13T09:30:00Z"`,
+		`class="transaction-date-cell"`, `rowspan="1"`, ">Details</a>",
+	} {
 		if !strings.Contains(body, value) {
 			t.Fatalf("ledger missing %q: %s", value, body)
 		}
 	}
 	if strings.Contains(body, `action="/transactions/`+transactionID.String()+`/update"`) || strings.Contains(body, `value="82.46"`) {
 		t.Fatalf("saved row rendered editable controls: %s", body)
+	}
+	if strings.Contains(body, ">Description<") || strings.Contains(body, "09:30 UTC") ||
+		strings.Contains(body, `class="button--danger-quiet"`) || strings.Contains(body, `action="/transactions/`+transactionID.String()+`/delete"`) {
+		t.Fatalf("ledger retained an obsolete time-first table structure: %s", body)
+	}
+}
+
+func TestTransactionsPageCommunicatesActiveFilters(t *testing.T) {
+	mux := newTransactionsMux(&transactionServiceFake{}, nil, nil)
+
+	response := serveTransaction(mux, http.MethodGet, "/transactions?type=expense", "")
+	body := response.Body.String()
+	for _, value := range []string{"Filtered", `value="expense" selected`, ">Clear</a>"} {
+		if !strings.Contains(body, value) {
+			t.Fatalf("filtered ledger missing %q: %s", value, body)
+		}
+	}
+}
+
+func TestTransactionsPageOmitsEmptyTransactionComment(t *testing.T) {
+	accountID, categoryID := uuid.New(), uuid.New()
+	service := &transactionServiceFake{items: []transactions.View{{
+		Transaction:       transactions.Transaction{ID: uuid.New(), AccountID: accountID, CategoryID: categoryID, Type: transactions.Income, AmountCents: 1000, OccurredAt: time.Date(2026, 7, 13, 12, 0, 0, 0, time.UTC)},
+		AccountName:       "Cash",
+		CategoryName:      "Salary",
+		CurrencyCode:      "USD",
+		CurrencySymbol:    "$",
+		BalanceAfterCents: 1000,
+	}}}
+	mux := newTransactionsMux(service, nil, nil)
+
+	response := serveTransaction(mux, http.MethodGet, "/transactions", "")
+	body := response.Body.String()
+	if !strings.Contains(body, `<span class="transaction-category">Salary</span>`) ||
+		strings.Contains(body, "No description") || strings.Contains(body, "transaction-comment") {
+		t.Fatalf("ledger did not render the no-comment hierarchy: %s", body)
 	}
 }
 
@@ -148,6 +216,23 @@ func TestCreateTransactionConvertsBrowserLocalTimeToUTC(t *testing.T) {
 	}
 }
 
+func TestCreateTransactionTriggersReactiveRefreshForHTMX(t *testing.T) {
+	service := &transactionServiceFake{}
+	mux := newTransactionsMux(service, nil, nil)
+	form := url.Values{
+		"account_id": {uuid.NewString()}, "category_id": {uuid.NewString()}, "type": {"expense"},
+		"amount": {"12.34"}, "occurred_at": {"2026-07-12T14:30"},
+	}.Encode()
+
+	response := serveTransactionHTMX(mux, http.MethodPost, "/transactions", form)
+	if response.Code != http.StatusNoContent || response.Header().Get("HX-Trigger") != "transactionChanged" {
+		t.Fatalf("expected reactive success event, got %d %v", response.Code, response.Header())
+	}
+	if response.Body.Len() != 0 {
+		t.Fatalf("expected empty reactive response, got %q", response.Body.String())
+	}
+}
+
 func TestTransactionValidationRetargetsDrawerAndPreservesLocalTime(t *testing.T) {
 	accountID, categoryID := uuid.New(), uuid.New()
 	service := &transactionServiceFake{err: transactions.ErrInvalidInput}
@@ -178,8 +263,26 @@ func TestEditTransactionKeepsItsArchivedAccountAvailable(t *testing.T) {
 
 	response := serveTransactionHTMX(mux, http.MethodGet, "/transactions/"+transactionID.String()+"/edit", "")
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `value="`+accountID.String()+`" selected`) ||
-		!strings.Contains(response.Body.String(), "Old cash — USD") {
+		!strings.Contains(response.Body.String(), "Old cash — USD") ||
+		!strings.Contains(response.Body.String(), `action="/transactions/`+transactionID.String()+`/delete"`) ||
+		!strings.Contains(response.Body.String(), "Remove this entry permanently from the ledger.") {
 		t.Fatalf("archived account missing from edit form: %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestEditTransactionValidationKeepsDeleteActionInDrawer(t *testing.T) {
+	accountID, categoryID, transactionID := uuid.New(), uuid.New(), uuid.New()
+	mux := newTransactionsMux(&transactionServiceFake{err: transactions.ErrInvalidInput}, []accounts.AccountView{{UUID: accountID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"}}}, []categories.Category{{ID: categoryID, Name: "Food", Type: categories.Expense}})
+	form := url.Values{
+		"account_id": {accountID.String()}, "category_id": {categoryID.String()}, "type": {"expense"},
+		"amount": {"bad"}, "occurred_at": {"2026-07-12T14:30"},
+	}.Encode()
+
+	response := serveTransactionHTMX(mux, http.MethodPost, "/transactions/"+transactionID.String()+"/update", form)
+	if response.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(response.Body.String(), `action="/transactions/`+transactionID.String()+`/delete"`) ||
+		!strings.Contains(response.Body.String(), "Delete transaction") {
+		t.Fatalf("edit validation lost its delete action: %d %s", response.Code, response.Body.String())
 	}
 }
 

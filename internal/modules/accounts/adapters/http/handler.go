@@ -4,25 +4,29 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/suljis/fin/internal/delivery/http/api"
 	"github.com/suljis/fin/internal/modules/accounts"
+	identity "github.com/suljis/fin/internal/modules/identity/queries"
+	"github.com/suljis/fin/internal/money"
 	"github.com/suljis/fin/internal/pagination"
 )
 
 type Commands interface {
-	Create(context.Context, string, string) (uuid.UUID, error)
-	Rename(context.Context, uuid.UUID, string) error
-	Archive(context.Context, uuid.UUID) error
-	Unarchive(context.Context, uuid.UUID) error
-	Delete(context.Context, uuid.UUID) error
+	Create(context.Context, uuid.UUID, accounts.Input) (uuid.UUID, error)
+	Update(context.Context, uuid.UUID, uuid.UUID, accounts.Input) error
+	Archive(context.Context, uuid.UUID, uuid.UUID) error
+	Unarchive(context.Context, uuid.UUID, uuid.UUID) error
+	Delete(context.Context, uuid.UUID, uuid.UUID) error
 }
 
 type Queries interface {
-	Get(context.Context, uuid.UUID) (accounts.AccountView, error)
-	List(context.Context, pagination.Page) (pagination.Result[accounts.AccountView], error)
+	Get(context.Context, uuid.UUID, uuid.UUID) (accounts.AccountView, error)
+	List(context.Context, uuid.UUID, accounts.Filter, pagination.Page) (pagination.Result[accounts.AccountView], error)
 }
 
 type Handler struct {
@@ -45,11 +49,18 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 }
 
 type CreateAccountRequest struct {
-	Name         string `json:"name"`
-	CurrencyCode string `json:"currency_code"`
+	Name              string    `json:"name"`
+	CurrencyCode      string    `json:"currency_code"`
+	Type              string    `json:"type"`
+	OpeningBalance    string    `json:"opening_balance"`
+	OpeningBalanceAt  time.Time `json:"opening_balance_at"`
+	IncludeInPosition *bool     `json:"include_in_position"`
 }
 type UpdateAccountRequest struct {
-	Name string `json:"name"`
+	Name              string `json:"name"`
+	Type              string `json:"type"`
+	OpeningBalance    string `json:"opening_balance"`
+	IncludeInPosition *bool  `json:"include_in_position"`
 }
 type CurrencyView struct {
 	Name   string `json:"name"`
@@ -57,9 +68,17 @@ type CurrencyView struct {
 	Code   string `json:"code"`
 }
 type AccountView struct {
-	UUID     uuid.UUID    `json:"uuid"`
-	Name     string       `json:"name"`
-	Currency CurrencyView `json:"currency"`
+	UUID                uuid.UUID     `json:"uuid"`
+	Name                string        `json:"name"`
+	Currency            CurrencyView  `json:"currency"`
+	Type                accounts.Type `json:"type"`
+	OpeningBalanceCents int64         `json:"opening_balance_cents"`
+	OpeningBalanceAt    time.Time     `json:"opening_balance_at"`
+	CurrentBalanceCents int64         `json:"current_balance_cents"`
+	IncludeInPosition   bool          `json:"include_in_position"`
+	Archived            bool          `json:"archived"`
+	LastActivityAt      *time.Time    `json:"last_activity_at,omitempty"`
+	TransactionCount    int           `json:"transaction_count"`
 }
 type AccountResponse struct {
 	Data AccountView `json:"data"`
@@ -111,17 +130,30 @@ var (
 // @Router /accounts [post]
 func (h *Handler) create() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := principal(r, w)
+		if !ok {
+			return
+		}
 		req, err := api.DecodeRequstBody[CreateAccountRequest](r)
 		if err != nil {
 			api.WriteErr(r.Context(), w, invalidRequest)
 			return
 		}
-		id, err := h.commands.Create(r.Context(), req.Name, req.CurrencyCode)
+		cents, err := money.ParseSignedCents(req.OpeningBalance)
 		if err != nil {
 			writeError(r, w, err)
 			return
 		}
-		account, err := h.queries.Get(r.Context(), id)
+		include := true
+		if req.IncludeInPosition != nil {
+			include = *req.IncludeInPosition
+		}
+		id, err := h.commands.Create(r.Context(), userID, accounts.Input{Name: req.Name, CurrencyCode: req.CurrencyCode, Type: req.Type, OpeningBalanceCents: cents, OpeningBalanceAt: req.OpeningBalanceAt, IncludeInPosition: include})
+		if err != nil {
+			writeError(r, w, err)
+			return
+		}
+		account, err := h.queries.Get(r.Context(), userID, id)
 		if err != nil {
 			writeError(r, w, err)
 			return
@@ -139,8 +171,12 @@ func (h *Handler) create() http.HandlerFunc {
 // @Router /accounts [get]
 func (h *Handler) list() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := principal(r, w)
+		if !ok {
+			return
+		}
 		page := api.ParsePaginationQueryParams(r)
-		list, err := h.queries.List(r.Context(), page)
+		list, err := h.queries.List(r.Context(), userID, accounts.Filter{Search: strings.TrimSpace(r.URL.Query().Get("q"))}, page)
 		if err != nil {
 			writeError(r, w, err)
 			return
@@ -160,11 +196,11 @@ func (h *Handler) list() http.HandlerFunc {
 // @Router /accounts/{uuid} [get]
 func (h *Handler) get() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := parseID(r, w)
+		userID, id, ok := ids(r, w)
 		if !ok {
 			return
 		}
-		account, err := h.queries.Get(r.Context(), id)
+		account, err := h.queries.Get(r.Context(), userID, id)
 		if err != nil {
 			writeError(r, w, err)
 			return
@@ -186,7 +222,7 @@ func (h *Handler) get() http.HandlerFunc {
 // @Router /accounts/{uuid} [patch]
 func (h *Handler) rename() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := parseID(r, w)
+		userID, id, ok := ids(r, w)
 		if !ok {
 			return
 		}
@@ -195,7 +231,28 @@ func (h *Handler) rename() http.HandlerFunc {
 			api.WriteErr(r.Context(), w, invalidRequest)
 			return
 		}
-		if err = h.commands.Rename(r.Context(), id, req.Name); err != nil {
+		current, err := h.queries.Get(r.Context(), userID, id)
+		if err != nil {
+			writeError(r, w, err)
+			return
+		}
+		accountType := string(current.Type)
+		if req.Type != "" {
+			accountType = req.Type
+		}
+		opening := current.OpeningBalanceCents
+		if req.OpeningBalance != "" {
+			opening, err = money.ParseSignedCents(req.OpeningBalance)
+			if err != nil {
+				writeError(r, w, err)
+				return
+			}
+		}
+		include := current.IncludeInPosition
+		if req.IncludeInPosition != nil {
+			include = *req.IncludeInPosition
+		}
+		if err = h.commands.Update(r.Context(), userID, id, accounts.Input{Name: req.Name, CurrencyCode: current.Currency.Code, Type: accountType, OpeningBalanceCents: opening, OpeningBalanceAt: current.OpeningBalanceAt, IncludeInPosition: include}); err != nil {
 			writeError(r, w, err)
 			return
 		}
@@ -239,18 +296,38 @@ func (h *Handler) delete() http.HandlerFunc {
 	return h.mutate(h.commands.Delete)
 }
 
-func (h *Handler) mutate(fn func(context.Context, uuid.UUID) error) http.HandlerFunc {
+func (h *Handler) mutate(fn func(context.Context, uuid.UUID, uuid.UUID) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, ok := parseID(r, w)
+		userID, id, ok := ids(r, w)
 		if !ok {
 			return
 		}
-		if err := fn(r.Context(), id); err != nil {
+		if err := fn(r.Context(), userID, id); err != nil {
 			writeError(r, w, err)
 			return
 		}
 		w.WriteHeader(204)
 	}
+}
+
+func principal(r *http.Request, w http.ResponseWriter) (uuid.UUID, bool) {
+	p, ok := identity.PrincipalFromContext(r.Context())
+	if !ok {
+		problem := invalidAccount
+		problem.Status, problem.Code, problem.Title, problem.Detail = 401, "UNAUTHENTICATED", "Authentication required", "Authentication is required."
+		api.WriteErr(r.Context(), w, problem)
+		return uuid.Nil, false
+	}
+	return p.UserID, true
+}
+
+func ids(r *http.Request, w http.ResponseWriter) (uuid.UUID, uuid.UUID, bool) {
+	userID, ok := principal(r, w)
+	if !ok {
+		return uuid.Nil, uuid.Nil, false
+	}
+	id, ok := parseID(r, w)
+	return userID, id, ok
 }
 
 func parseID(r *http.Request, w http.ResponseWriter) (uuid.UUID, bool) {
@@ -266,7 +343,7 @@ func parseID(r *http.Request, w http.ResponseWriter) (uuid.UUID, bool) {
 
 func writeError(r *http.Request, w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, accounts.ErrInvalidName), errors.Is(err, accounts.ErrInvalidCurrency):
+	case errors.Is(err, accounts.ErrInvalidName), errors.Is(err, accounts.ErrInvalidCurrency), errors.Is(err, accounts.ErrInvalidType), errors.Is(err, accounts.ErrInvalidOpening), errors.Is(err, money.ErrInvalidSignedAmount):
 		p := invalidAccount
 		p.Detail = err.Error()
 		api.WriteErr(r.Context(), w, p)
@@ -290,6 +367,10 @@ func toAccount(account accounts.AccountView) AccountView {
 	return AccountView{
 		UUID: account.UUID,
 		Name: account.Name,
+		Type: account.Type, OpeningBalanceCents: account.OpeningBalanceCents,
+		OpeningBalanceAt: account.OpeningBalanceAt, CurrentBalanceCents: account.CurrentBalanceCents,
+		IncludeInPosition: account.IncludeInPosition, Archived: account.Archived,
+		LastActivityAt: account.LastActivityAt, TransactionCount: account.TransactionCount,
 		Currency: CurrencyView{
 			Name: currency.Name, Symbol: currency.Symbol, Code: currency.Code,
 		},

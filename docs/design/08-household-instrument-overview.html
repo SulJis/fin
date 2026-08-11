@@ -8,42 +8,42 @@
   <style>
     :root {
       color-scheme: light;
-      --canvas: #f3f4ef;
-      --surface-primary: #fbfbf8;
-      --surface-secondary: #f7f7f3;
-      --surface-muted: #f0f1ed;
+      --canvas: #f5f6f4;
+      --surface-primary: #ffffff;
+      --surface-secondary: #ffffff;
+      --surface-muted: #eef1ed;
       --bg: var(--canvas);
       --surface: var(--surface-primary);
       --surface-subtle: var(--surface-muted);
-      --ink: #20231f;
-      --muted: #5d625c;
-      --text-muted: #6d736c;
-      --border-strong: #b8bbb5;
-      --border-default: #d1d4ce;
-      --border-subtle: #e1e3de;
+      --ink: #1f2823;
+      --muted: #56615b;
+      --text-muted: #56615b;
+      --border-strong: #a8b0aa;
+      --border-default: #d5d9d5;
+      --border-subtle: #d5d9d5;
       --line: var(--border-default);
       --line-strong: var(--border-strong);
       --primary: #3f6b56;
       --primary-strong: #2d5743;
       --primary-soft: #dfe9e2;
       --info: #4b7184;
-      --positive: #2f704d;
-      --negative: #b63f32;
-      --warning: #8a642a;
-      --control: #f3f4f0;
+      --positive: #2f7750;
+      --negative: #b7443c;
+      --warning: #a76619;
+      --control: #f5f6f4;
       --control-hi: #fff;
-      --control-edge: #8d928c;
-      --control-shadow: #aeb2ac;
+      --control-edge: #89938c;
+      --control-shadow: #aeb5b0;
       --interactive-hover: var(--control);
       --interactive-edge: var(--control-edge);
       --interactive-highlight: var(--control-hi);
       --interactive-shadow: var(--control-shadow);
       --focus: #2e6d52;
       --sidebar: 208px;
-      --topbar: 64px;
       --shortcut: 30px;
       --z-sticky: 20;
       --z-dropdown: 30;
+      --z-tooltip: 40;
       --z-modal: 50;
       --space-1: .25rem;
       --space-2: .5rem;
@@ -58,8 +58,8 @@
       --weight-medium: 500;
       --weight-semibold: 600;
       --weight-bold: 700;
-      --font-ui: Inter, "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      --font-data: "IBM Plex Mono", "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+      --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-data: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
       --font-sans: var(--font-ui);
       --font-mono: var(--font-data);
     }
@@ -69,35 +69,35 @@
       --bg: #171817;
       --canvas: #171817;
       --surface-primary: #202320;
-      --surface-secondary: #1d201d;
-      --surface-muted: #292e2a;
+      --surface-secondary: #202320;
+      --surface-muted: #292d2a;
       --surface: var(--surface-primary);
       --surface-subtle: var(--surface-muted);
-      --ink: #f2f4f0;
-      --muted: #b8beb7;
-      --text-muted: #979e97;
-      --border-strong: #687068;
-      --border-default: #3e443f;
-      --border-subtle: #303530;
+      --ink: #f5f6f4;
+      --muted: #b9c0bb;
+      --text-muted: #b9c0bb;
+      --border-strong: #69726c;
+      --border-default: #3b413d;
+      --border-subtle: #3b413d;
       --line: var(--border-default);
       --line-strong: var(--border-strong);
-      --primary: #78aa8d;
-      --primary-strong: #92bea2;
+      --primary: #47755f;
+      --primary-strong: #69a185;
       --primary-soft: #253b2f;
       --info: #83a9ba;
       --positive: #83bc98;
       --negative: #ef8377;
       --warning: #d0a463;
-      --control: #2d322e;
-      --control-hi: #444a45;
-      --control-edge: #747c74;
+      --control: #292d2a;
+      --control-hi: #424943;
+      --control-edge: #77817a;
       --control-shadow: #0d0e0d;
       --focus: #91c1a3;
     }
 
     * { box-sizing: border-box; }
     html { min-width: 320px; min-height: 100%; background: var(--bg); }
-    body { min-height: 100vh; margin: 0; background: var(--bg); color: var(--ink); font: var(--weight-regular) .9375rem/1.45 var(--font-ui); font-variant-numeric: tabular-nums lining-nums; }
+    body { min-height: 100vh; margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-ui); font-variant-numeric: tabular-nums lining-nums; }
     button, input, select { font: inherit; }
     button, select, a { -webkit-tap-highlight-color: transparent; }
     button { color: inherit; }
@@ -110,10 +110,7 @@
     .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
     .app { min-height: 100vh; }
-    .topbar { position: fixed; z-index: var(--z-sticky); inset: 0 0 auto; height: var(--topbar); display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); border-bottom: 1px solid var(--line); background: var(--surface); }
-    .brand { min-width: 0; display: flex; align-items: center; padding-inline: var(--space-4); border-right: 1px solid var(--line); color: var(--primary-strong); text-decoration: none; font-size: 1.35rem; font-weight: 750; letter-spacing: -.04em; }
-    .topbar-main { min-width: 0; padding-inline: var(--space-4); display: flex; align-items: center; gap: var(--space-4); }
-    .page-name { margin: 0 auto 0 0; font-size: 1.3125rem; font-weight: var(--weight-semibold); letter-spacing: -.025em; }
+    .brand { min-height: 4rem; padding-inline: var(--space-4); display: flex; align-items: center; border-bottom: 1px solid var(--line); color: var(--primary-strong); text-decoration: none; font-size: 1.35rem; font-weight: 750; letter-spacing: -.04em; }
     .reporting-context { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); }
     .reporting-context-label { color: var(--text-muted); font-size: .6875rem; font-weight: var(--weight-medium); }
     .reporting-controls { display: flex; align-items: center; gap: var(--space-3); }
@@ -138,16 +135,22 @@
     .appearance button:not([aria-pressed="true"]):hover { border-color: var(--interactive-edge); background: var(--interactive-hover); box-shadow: inset 0 1px 0 var(--interactive-highlight), 1px 1px 0 var(--interactive-shadow); }
     .appearance button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
 
-    .sidebar { position: fixed; z-index: calc(var(--z-sticky) - 1); inset: var(--topbar) auto 0 0; width: var(--sidebar); padding: var(--space-3); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--line); background: var(--surface); }
-    .primary-nav { display: grid; gap: var(--space-1); }
+    .sidebar { position: fixed; z-index: calc(var(--z-sticky) - 1); inset: 0 auto 0 0; width: var(--sidebar); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--line); background: var(--surface); }
+    .primary-nav { padding: var(--space-3); display: grid; gap: var(--space-1); }
     .primary-nav a { min-height: 2.5rem; padding: .45rem .6rem; display: grid; grid-template-columns: 1.55rem minmax(0, 1fr); gap: var(--space-2); align-items: center; border: 1px solid transparent; color: var(--muted); text-decoration: none; font-size: .8125rem; }
     .primary-nav a[aria-current="page"] { border-color: var(--primary-strong); background: var(--primary); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 2px 2px 0 var(--control-shadow); }
     .nav-icon { width: 1.1rem; height: 1.1rem; display: block; stroke: currentColor; stroke-width: 1.75; fill: none; }
-    .sidebar-meta { margin-top: auto; padding: var(--space-3) .6rem 0; display: grid; gap: .35rem; border-top: 1px solid var(--line); color: var(--muted); font: .66rem/1.3 var(--font-mono); }
+    .sidebar .profile-wrap { margin: auto var(--space-3) var(--space-3); }
+    .sidebar-meta { padding: var(--space-3); display: grid; gap: .35rem; border-top: 1px solid var(--line); color: var(--muted); font: .66rem/1.3 var(--font-mono); }
     .sync-state { display: flex; align-items: center; gap: var(--space-2); }
     .sync-state::after { content: ""; width: .4rem; height: .4rem; background: var(--positive); }
 
-    .main { min-width: 0; min-height: 100vh; margin-left: var(--sidebar); padding: calc(var(--topbar) + var(--space-4)) var(--space-4) calc(var(--space-5) + var(--shortcut)); background: var(--canvas); }
+    .main { min-width: 0; min-height: 100vh; margin-left: var(--sidebar); padding: var(--space-3) var(--space-4) calc(var(--space-5) + var(--shortcut)); background: var(--canvas); }
+    .page-heading, .reporting-toolbar, .overview-grid { max-width: 1580px; margin-inline: auto; }
+    .page-heading { min-height: 84px; padding: var(--space-3) 0 var(--space-5); display: flex; align-items: end; justify-content: space-between; gap: var(--space-5); }
+    .page-heading h1 { margin: 0; font-size: 1.75rem; line-height: 1.12; letter-spacing: -.03em; text-wrap: balance; }
+    .page-description { max-width: 64ch; margin: var(--space-2) 0 0; color: var(--muted); text-wrap: pretty; }
+    .reporting-toolbar { min-height: 3.5rem; margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border: 1px solid var(--border-strong); background: var(--surface); }
     .overview-grid { max-width: 1580px; margin-inline: auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas: "position position position position position chart chart chart chart chart chart chart" "trends trends trends trends trends chart chart chart chart chart chart chart" "recent recent recent recent recent recent recent recent recent side side side"; gap: var(--space-3); align-items: stretch; }
     .panel { min-width: 0; border-radius: var(--radius-panel); }
     .panel--primary { padding: 1.125rem; border: 1px solid var(--border-strong); background: var(--surface-primary); }
@@ -174,19 +177,22 @@
     .period-tabs button { min-width: 2.8rem; min-height: 2.25rem; margin-left: -1px; padding: .4rem .55rem; border: 1px solid var(--control-edge); background: var(--control); box-shadow: inset 0 1px 0 var(--control-hi); cursor: pointer; font: .7rem var(--font-mono); }
     .period-tabs button:first-child { margin-left: 0; }
     .period-tabs button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--primary-strong); background: var(--primary); color: #fff; }
-    .chart-wrap { min-height: 19rem; flex: 1; margin-top: var(--space-3); }
+    .chart-wrap { position: relative; min-height: 19rem; flex: 1; margin-top: var(--space-3); }
     .chart-wrap svg { width: 100%; height: 100%; display: block; overflow: visible; }
-    .chart-gridline { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-    .chart-axis { fill: var(--muted); font: 11px var(--font-mono); }
+    .chart-grid path, .chart-grid line { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .chart-axis path, .chart-axis line { stroke: var(--line-strong); vector-effect: non-scaling-stroke; }
+    .chart-axis text { fill: var(--muted); font: 11px var(--font-mono); }
     .chart-area { fill: var(--primary-soft); opacity: .65; }
     .chart-line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-    .chart-point { fill: var(--primary); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+    .chart-point, .chart-focus-point { fill: var(--primary); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
     .chart-point--negative { fill: var(--negative); }
-    .annotation line { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; }
-    .annotation rect { fill: var(--surface); stroke: var(--line-strong); }
-    .annotation text { fill: var(--ink); font: 10px var(--font-sans); }
-    .annotation .annotation-value { font-family: var(--font-mono); fill: var(--positive); }
-    .annotation .annotation-value--negative { fill: var(--negative); }
+    .chart-crosshair { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+    .chart-overlay { cursor: crosshair; }
+    .chart-tooltip { position: absolute; z-index: var(--z-tooltip); width: 9.625rem; padding: .45rem .55rem; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); box-shadow: 2px 2px 0 var(--control-shadow); pointer-events: none; }
+    .chart-tooltip strong, .chart-tooltip span { display: block; }
+    .chart-tooltip strong { font: 600 .75rem var(--font-mono); }
+    .chart-tooltip span { margin-top: .15rem; color: var(--muted); font-size: .6875rem; }
+    .chart-wrap svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
     .trends-panel { grid-area: trends; }
     .trend-list { margin-top: var(--space-3); display: grid; }
@@ -307,12 +313,6 @@
     }
 
     @media (max-width: 1024px) {
-      :root { --topbar: 94px; }
-      .brand { align-items: flex-start; padding-top: .875rem; }
-      .topbar-main { padding-block: var(--space-2); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 2rem 2.5rem; gap: var(--space-1) var(--space-3); }
-      .page-name { grid-column: 1; grid-row: 1; }
-      .profile-wrap { grid-column: 2; grid-row: 1; }
-      .reporting-context { grid-column: 1 / -1; grid-row: 2; }
       .reporting-context-label, .control-label > span { display: none; }
       .date-range { margin-left: auto; }
       .overview-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-areas: "position position position position position position position position" "chart chart chart chart chart chart chart chart" "trends trends trends trends side side side side" "recent recent recent recent recent recent recent recent"; }
@@ -321,18 +321,15 @@
     }
 
     @media (max-width: 720px) {
-      :root { --topbar: 56px; --shortcut: 0px; }
+      :root { --shortcut: 0px; }
       body { font-size: 1rem; }
-      .topbar { height: var(--topbar); grid-template-columns: 3.5rem minmax(0, 1fr); }
-      .brand { font-size: 1rem; }
-      .brand { align-items: center; padding-top: 0; }
-      .topbar-main { padding: 0 var(--space-2); display: flex; gap: var(--space-2); }
-      .page-name { margin-right: auto; font-size: 1rem; }
       .reporting-context { display: none; }
       .button.mobile-report-trigger { display: inline-flex; }
       select { min-height: 2.25rem; font-size: .8125rem; }
       .sidebar, .shortcut-rail { display: none; }
-      .main { margin-left: 0; padding: calc(var(--topbar) + var(--space-3)) var(--space-3) calc(4.25rem + env(safe-area-inset-bottom)); background-image: none; }
+      .main { margin-left: 0; padding: var(--space-3) var(--space-3) calc(4.25rem + env(safe-area-inset-bottom)); background-image: none; }
+      .page-heading { align-items: start; }
+      .reporting-toolbar { min-height: 3rem; }
       .overview-grid { display: flex; flex-direction: column; gap: var(--space-3); }
       .position-panel { order: 1; }
       .chart-panel { order: 2; }
@@ -352,10 +349,11 @@
       .mobile-nav a, .mobile-nav button { min-width: 0; min-height: 3rem; padding: .25rem; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); text-decoration: none; font: var(--weight-medium) .6875rem var(--font-ui); }
       .mobile-nav a[aria-current="page"] { color: var(--primary-strong); background: var(--primary-soft); }
       .mobile-nav .mobile-new { margin: .25rem; border: 1px solid var(--primary-strong); background: var(--primary); color: #fff; box-shadow: 2px 2px 0 var(--control-shadow); }
-      .profile-menu { position: fixed; top: calc(var(--topbar) + .4rem); right: .5rem; left: .5rem; width: auto; }
+      .profile-menu { position: fixed; top: .5rem; right: .5rem; left: .5rem; width: auto; }
     }
 
     @media (max-width: 420px) {
+      .page-heading { display: block; }
       .trend-row { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
       .trend-row .inspect-link { display: none; }
       .list-footer { align-items: flex-start; flex-direction: column; }
@@ -366,6 +364,8 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
     }
   </style>
+  <script src="/assets/d3.v7.9.0.min.js" defer></script>
+  <script src="/assets/charts.js" defer></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" focusable="false">
@@ -380,39 +380,8 @@
     <symbol id="i-household" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20v-3a5 5 0 0 1 10 0v3m2-7a4 4 0 0 1 6 3.5V20"/></symbol>
   </svg>
   <div class="app">
-    <header class="topbar">
-      <a class="brand" href="#overview" aria-label="Fin overview">Fin</a>
-      <div class="topbar-main">
-        <h1 class="page-name">Overview</h1>
-        <div class="reporting-context" aria-label="Reporting context">
-          <span class="reporting-context-label">Reporting context</span>
-          <div class="reporting-controls">
-            <label class="control-label"><span>Currency</span><select aria-label="Reporting currency"><option>EUR</option><option>USD</option><option>UAH</option></select></label>
-            <label class="control-label"><span>Period</span><select aria-label="Reporting period"><option>This month</option><option>Last month</option><option>Year to date</option></select></label>
-            <span class="date-range">1 May – 31 May 2025</span>
-          </div>
-        </div>
-        <button class="button button--ghost button--compact mobile-report-trigger" type="button" data-open-reporting aria-label="Change reporting context">May · EUR</button>
-        <div class="profile-wrap">
-          <button class="profile-trigger interactive-surface" type="button" aria-label="Open profile and appearance" aria-expanded="false" aria-controls="profile-menu" data-profile-trigger>AP</button>
-          <div class="profile-menu" id="profile-menu" hidden>
-            <div class="profile-summary"><strong>Alex Parker</strong><span>Personal household</span></div>
-            <div class="menu-list">
-              <button class="menu-item interactive-surface" type="button"><span>Profile</span><span class="menu-code">PR</span></button>
-              <button class="menu-item interactive-surface" type="button"><span>Preferences</span><span class="menu-code">PF</span></button>
-              <button class="menu-item interactive-surface" type="button" data-open-shortcuts><span>Keyboard shortcuts</span><span class="menu-code">?</span></button>
-            </div>
-            <div class="appearance" role="group" aria-label="Color theme">
-              <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
-              <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
-              <button type="button" data-theme-choice="system" aria-pressed="false">System</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </header>
-
     <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="#overview" aria-label="Fin overview">Fin</a>
       <nav class="primary-nav">
         <a class="interactive-surface" href="#overview" aria-current="page"><svg class="nav-icon"><use href="#i-home"/></svg><span>Overview</span></a>
         <a class="interactive-surface" href="#accounts"><svg class="nav-icon"><use href="#i-account"/></svg><span>Accounts</span></a>
@@ -424,6 +393,22 @@
         <a class="interactive-surface" href="#data"><svg class="nav-icon"><use href="#i-transfer"/></svg><span>Import / Export</span></a>
         <a class="interactive-surface" href="#household"><svg class="nav-icon"><use href="#i-household"/></svg><span>Household</span></a>
       </nav>
+      <div class="profile-wrap">
+        <button class="profile-trigger interactive-surface" type="button" aria-label="Open profile and appearance" aria-expanded="false" aria-controls="profile-menu" data-profile-trigger>AP</button>
+        <div class="profile-menu" id="profile-menu" hidden>
+          <div class="profile-summary"><strong>Alex Parker</strong><span>Personal household</span></div>
+          <div class="menu-list">
+            <button class="menu-item interactive-surface" type="button"><span>Profile</span><span class="menu-code">PR</span></button>
+            <button class="menu-item interactive-surface" type="button"><span>Preferences</span><span class="menu-code">PF</span></button>
+            <button class="menu-item interactive-surface" type="button" data-open-shortcuts><span>Keyboard shortcuts</span><span class="menu-code">?</span></button>
+          </div>
+          <div class="appearance" role="group" aria-label="Color theme">
+            <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            <button type="button" data-theme-choice="system" aria-pressed="false">System</button>
+          </div>
+        </div>
+      </div>
       <footer class="sidebar-meta">
         <span>Fin v0.8.2</span>
         <span>FX rates · 09:42</span>
@@ -432,6 +417,23 @@
     </aside>
 
     <main class="main" id="overview">
+      <header class="page-heading">
+        <div class="page-heading-copy">
+          <div class="page-title-row"><h1>Overview</h1></div>
+          <p class="page-description">Understand your current financial position, its movement, and the activity behind it.</p>
+        </div>
+      </header>
+      <div class="reporting-toolbar" aria-label="Reporting context">
+        <div class="reporting-context">
+          <span class="reporting-context-label">Reporting context</span>
+          <div class="reporting-controls">
+            <label class="control-label"><span>Currency</span><select aria-label="Reporting currency"><option>EUR</option><option>USD</option><option>UAH</option></select></label>
+            <label class="control-label"><span>Period</span><select aria-label="Reporting period"><option>This month</option><option>Last month</option><option>Year to date</option></select></label>
+            <span class="date-range">1 May – 31 May 2025</span>
+          </div>
+        </div>
+        <button class="button button--ghost button--compact mobile-report-trigger" type="button" data-open-reporting aria-label="Change reporting context">May · EUR</button>
+      </div>
       <div class="overview-grid">
         <section class="panel panel--primary position-panel" aria-labelledby="position-title">
           <h2 class="panel-title" id="position-title">Your position</h2>
@@ -448,17 +450,12 @@
 
         <section class="panel panel--primary chart-panel" aria-labelledby="chart-title">
           <div class="chart-header"><h2 class="panel-title" id="chart-title">Position over time <span class="num">(EUR)</span></h2><div class="period-tabs" role="group" aria-label="Chart period"><button class="button button--ghost button--compact" type="button" aria-pressed="true" data-chart-period="1m">1M</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="3m">3M</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="6m">6M</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="ytd">YTD</button><button class="button button--ghost button--compact" type="button" aria-pressed="false" data-chart-period="1y">1Y</button></div></div>
-          <div class="chart-wrap"><svg viewBox="0 0 760 310" preserveAspectRatio="none" role="img" aria-labelledby="chart-svg-title chart-svg-desc"><title id="chart-svg-title">Financial position during May 2025</title><desc id="chart-svg-desc">Position increased from 38,000 euros to 42,580 euros. Annotations explain salary, utilities, market gain, and foreign exchange impact.</desc>
-            <g><line class="chart-gridline" x1="55" y1="35" x2="740" y2="35"/><line class="chart-gridline" x1="55" y1="95" x2="740" y2="95"/><line class="chart-gridline" x1="55" y1="155" x2="740" y2="155"/><line class="chart-gridline" x1="55" y1="215" x2="740" y2="215"/><line class="chart-gridline" x1="55" y1="265" x2="740" y2="265"/></g>
-            <g class="chart-axis"><text x="4" y="39">€46,000</text><text x="4" y="99">€44,000</text><text x="4" y="159">€42,000</text><text x="4" y="219">€40,000</text><text x="4" y="269">€38,000</text><text x="56" y="292">1 May</text><text x="235" y="292">8 May</text><text x="405" y="292">15 May</text><text x="574" y="292">22 May</text><text x="704" y="292">31 May</text></g>
-            <path class="chart-area" data-chart-area d="M55 256 L80 232 L105 206 L130 184 L155 169 L180 155 L205 148 L230 156 L255 143 L280 162 L305 171 L330 166 L355 159 L380 166 L405 169 L430 134 L455 105 L480 91 L505 90 L530 88 L555 69 L580 104 L605 91 L630 87 L655 76 L680 49 L705 64 L730 63 L740 47 L740 265 L55 265 Z"/>
-            <path class="chart-line" data-chart-line d="M55 256 L80 232 L105 206 L130 184 L155 169 L180 155 L205 148 L230 156 L255 143 L280 162 L305 171 L330 166 L355 159 L380 166 L405 169 L430 134 L455 105 L480 91 L505 90 L530 88 L555 69 L580 104 L605 91 L630 87 L655 76 L680 49 L705 64 L730 63 L740 47"/>
-            <g><circle class="chart-point" cx="155" cy="169" r="4"/><circle class="chart-point chart-point--negative" cx="305" cy="171" r="4"/><circle class="chart-point" cx="505" cy="90" r="4"/><circle class="chart-point chart-point--negative" cx="630" cy="87" r="4"/><circle class="chart-point" cx="740" cy="47" r="6"/></g>
-            <g class="annotation"><line x1="155" y1="169" x2="155" y2="118"/><rect x="116" y="69" width="78" height="50"/><text x="125" y="84">5 May</text><text x="125" y="99">Salary paid</text><text class="annotation-value" x="125" y="113">+€2,950</text></g>
-            <g class="annotation"><line x1="305" y1="171" x2="305" y2="126"/><rect x="265" y="77" width="82" height="50"/><text x="274" y="92">12 May</text><text x="274" y="107">Higher utilities</text><text class="annotation-value annotation-value--negative" x="274" y="121">−€120.45</text></g>
-            <g class="annotation"><line x1="505" y1="90" x2="505" y2="66"/><rect x="469" y="17" width="76" height="50"/><text x="478" y="32">20 May</text><text x="478" y="47">Market gain</text><text class="annotation-value" x="478" y="61">+€780.32</text></g>
-            <g class="annotation"><line x1="630" y1="87" x2="630" y2="65"/><rect x="594" y="16" width="72" height="50"/><text x="603" y="31">27 May</text><text x="603" y="46">FX impact</text><text class="annotation-value annotation-value--negative" x="603" y="60">−€369.87</text></g>
-          </svg></div>
+          <div class="chart-wrap" data-fin-position-chart data-chart-data="position-chart-data">
+            <svg role="img" tabindex="0" aria-labelledby="chart-svg-title chart-svg-desc"><title id="chart-svg-title">Financial position during May 2025</title><desc id="chart-svg-desc">Synthetic financial position data. Focus the chart and use arrow keys to inspect values.</desc></svg>
+            <div class="chart-tooltip" data-chart-tooltip hidden></div>
+            <p class="visually-hidden" data-chart-live aria-live="polite"></p>
+          </div>
+          <script type="application/json" id="position-chart-data">{"1m":{"title":"Financial position during May 2025","description":"Financial position during May 2025 rises to €42,580 using synthetic data.","points":[{"date":"2025-05-01","value":3800000},{"date":"2025-05-02","value":3852596},{"date":"2025-05-03","value":3909575},{"date":"2025-05-04","value":3957788},{"date":"2025-05-05","value":3990661,"milestone":true,"direction":"positive"},{"date":"2025-05-06","value":4021342},{"date":"2025-05-07","value":4036682},{"date":"2025-05-08","value":4019150},{"date":"2025-05-09","value":4047640},{"date":"2025-05-10","value":4006001},{"date":"2025-05-11","value":3986278},{"date":"2025-05-12","value":3997235,"milestone":true,"direction":"negative"},{"date":"2025-05-13","value":4012576},{"date":"2025-05-14","value":3997235},{"date":"2025-05-16","value":3990661},{"date":"2025-05-17","value":4067363},{"date":"2025-05-18","value":4130917},{"date":"2025-05-19","value":4161598},{"date":"2025-05-20","value":4163789},{"date":"2025-05-21","value":4168172,"milestone":true,"direction":"positive"},{"date":"2025-05-22","value":4209811},{"date":"2025-05-23","value":4133108},{"date":"2025-05-24","value":4161598},{"date":"2025-05-25","value":4170364},{"date":"2025-05-26","value":4194470},{"date":"2025-05-27","value":4253641},{"date":"2025-05-28","value":4220768,"milestone":true,"direction":"negative"},{"date":"2025-05-29","value":4222960},{"date":"2025-05-31","value":4258024}]},"3m":{"title":"Financial position over three months","description":"Financial position over three months rises to €42,580 using synthetic data.","points":[{"date":"2025-03-01","value":3650000},{"date":"2025-03-04","value":3690535},{"date":"2025-03-07","value":3674945},{"date":"2025-03-10","value":3734188},{"date":"2025-03-14","value":3721716},{"date":"2025-03-17","value":3787195},{"date":"2025-03-20","value":3768487},{"date":"2025-03-23","value":3837084},{"date":"2025-03-27","value":3812140},{"date":"2025-03-30","value":3865147},{"date":"2025-04-02","value":3846439},{"date":"2025-04-05","value":3930626},{"date":"2025-04-09","value":3890092},{"date":"2025-04-12","value":3955571},{"date":"2025-04-15","value":3936863},{"date":"2025-04-18","value":3992988},{"date":"2025-04-22","value":3968043},{"date":"2025-04-25","value":4058467},{"date":"2025-04-28","value":4033523},{"date":"2025-05-01","value":4086530},{"date":"2025-05-05","value":4052231},{"date":"2025-05-08","value":4120829},{"date":"2025-05-11","value":4102120},{"date":"2025-05-14","value":4161364},{"date":"2025-05-18","value":4136419},{"date":"2025-05-21","value":4195663},{"date":"2025-05-24","value":4180072},{"date":"2025-05-27","value":4245552},{"date":"2025-05-31","value":4258024}]},"6m":{"title":"Financial position over six months","description":"Financial position over six months rises to €42,580 using synthetic data.","points":[{"date":"2024-12-01","value":3425236},{"date":"2024-12-07","value":3400000},{"date":"2024-12-13","value":3479914},{"date":"2024-12-20","value":3458884},{"date":"2024-12-26","value":3559828},{"date":"2025-01-02","value":3530386},{"date":"2025-01-08","value":3618712},{"date":"2025-01-15","value":3580858},{"date":"2025-01-21","value":3690214},{"date":"2025-01-28","value":3652360},{"date":"2025-02-03","value":3723862},{"date":"2025-02-10","value":3681802},{"date":"2025-02-16","value":3782746},{"date":"2025-02-23","value":3736480},{"date":"2025-03-01","value":3845836},{"date":"2025-03-07","value":3807982},{"date":"2025-03-14","value":3900514},{"date":"2025-03-20","value":3862660},{"date":"2025-03-27","value":3972016},{"date":"2025-04-02","value":3934162},{"date":"2025-04-09","value":4022488},{"date":"2025-04-15","value":3984634},{"date":"2025-04-22","value":4085578},{"date":"2025-04-28","value":4051930},{"date":"2025-05-05","value":4152874},{"date":"2025-05-11","value":4115020},{"date":"2025-05-18","value":4199140},{"date":"2025-05-24","value":4169698},{"date":"2025-05-31","value":4258024}]},"ytd":{"title":"Financial position year to date","description":"Financial position year to date rises to €42,580 using synthetic data.","points":[{"date":"2025-01-01","value":3200000},{"date":"2025-01-06","value":3251112},{"date":"2025-01-11","value":3317558},{"date":"2025-01-17","value":3373782},{"date":"2025-01-22","value":3424894},{"date":"2025-01-27","value":3491340},{"date":"2025-02-02","value":3537341},{"date":"2025-02-07","value":3598676},{"date":"2025-02-12","value":3639566},{"date":"2025-02-18","value":3695789},{"date":"2025-02-23","value":3741790},{"date":"2025-02-28","value":3798014},{"date":"2025-03-06","value":3767346},{"date":"2025-03-11","value":3828681},{"date":"2025-03-17","value":3890016},{"date":"2025-03-22","value":3854237},{"date":"2025-03-27","value":3930905},{"date":"2025-04-02","value":3982018},{"date":"2025-04-07","value":3941128},{"date":"2025-04-12","value":4033130},{"date":"2025-04-18","value":4074020},{"date":"2025-04-23","value":4028019},{"date":"2025-04-28","value":4109798},{"date":"2025-05-04","value":4145577},{"date":"2025-05-09","value":4104687},{"date":"2025-05-14","value":4186467},{"date":"2025-05-20","value":4222245},{"date":"2025-05-25","value":4201801},{"date":"2025-05-31","value":4258024}]},"1y":{"title":"Financial position over one year","description":"Financial position over one year rises to €42,580 using synthetic data.","points":[{"date":"2024-06-01","value":3000000},{"date":"2024-06-14","value":3064968},{"date":"2024-06-27","value":3135843},{"date":"2024-07-10","value":3100406},{"date":"2024-07-23","value":3224436},{"date":"2024-08-05","value":3183093},{"date":"2024-08-18","value":3313029},{"date":"2024-08-31","value":3259874},{"date":"2024-09-13","value":3395716},{"date":"2024-09-26","value":3348467},{"date":"2024-10-09","value":3472497},{"date":"2024-10-22","value":3425248},{"date":"2024-11-04","value":3537466},{"date":"2024-11-17","value":3496122},{"date":"2024-11-30","value":3626059},{"date":"2024-12-13","value":3578809},{"date":"2024-12-26","value":3714652},{"date":"2025-01-08","value":3667402},{"date":"2025-01-21","value":3803245},{"date":"2025-02-03","value":3761902},{"date":"2025-02-16","value":3897745},{"date":"2025-03-01","value":3850495},{"date":"2025-03-14","value":3980432},{"date":"2025-03-27","value":3939088},{"date":"2025-04-09","value":4074931},{"date":"2025-04-22","value":4027682},{"date":"2025-05-05","value":4157618},{"date":"2025-05-18","value":4122181},{"date":"2025-05-31","value":4258024}]}}</script>
         </section>
 
         <section class="panel panel--secondary trends-panel" id="trends" aria-labelledby="trends-title"><h2 class="panel-title" id="trends-title">Current trends</h2><div class="trend-list">
@@ -579,20 +576,6 @@
         renderAccountPage();
       }));
 
-      const chartPaths = {
-        '1m': ['M55 256 L80 232 L105 206 L130 184 L155 169 L180 155 L205 148 L230 156 L255 143 L280 162 L305 171 L330 166 L355 159 L380 166 L405 169 L430 134 L455 105 L480 91 L505 90 L530 88 L555 69 L580 104 L605 91 L630 87 L655 76 L680 49 L705 64 L730 63 L740 47', 'Financial position during May 2025'],
-        '3m': ['M55 242 L80 229 L105 234 L130 215 L155 219 L180 198 L205 204 L230 182 L255 190 L280 173 L305 179 L330 152 L355 165 L380 144 L405 150 L430 132 L455 140 L480 111 L505 119 L530 102 L555 113 L580 91 L605 97 L630 78 L655 86 L680 67 L705 72 L730 51 L740 47', 'Financial position over three months'],
-        '6m': ['M55 245 L80 251 L105 232 L130 237 L155 213 L180 220 L205 199 L230 208 L255 182 L280 191 L305 174 L330 184 L355 160 L380 171 L405 145 L430 154 L455 132 L480 141 L505 115 L530 124 L555 103 L580 112 L605 88 L630 96 L655 72 L680 81 L705 61 L730 68 L740 47', 'Financial position over six months'],
-        'ytd': ['M55 254 L80 244 L105 231 L130 220 L155 210 L180 197 L205 188 L230 176 L255 168 L280 157 L305 148 L330 137 L355 143 L380 131 L405 119 L430 126 L455 111 L480 101 L505 109 L530 91 L555 83 L580 92 L605 76 L630 69 L655 77 L680 61 L705 54 L730 58 L740 47', 'Financial position year to date'],
-        '1y': ['M55 260 L80 249 L105 237 L130 243 L155 222 L180 229 L205 207 L230 216 L255 193 L280 201 L305 180 L330 188 L355 169 L380 176 L405 154 L430 162 L455 139 L480 147 L505 124 L530 131 L555 108 L580 116 L605 94 L630 101 L655 78 L680 86 L705 64 L730 70 L740 47', 'Financial position over one year']
-      };
-      document.querySelectorAll('[data-chart-period]').forEach(button => button.addEventListener('click', () => {
-        document.querySelectorAll('[data-chart-period]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-        const [line, label] = chartPaths[button.dataset.chartPeriod];
-        document.querySelector('[data-chart-line]').setAttribute('d', line);
-        document.querySelector('[data-chart-area]').setAttribute('d', `${line} L740 265 L55 265 Z`);
-        document.querySelector('#chart-svg-title').textContent = label;
-      }));
 
       document.addEventListener('keydown', event => {
         const editing = event.target instanceof Element && (event.target.matches('input, select, textarea') || event.target.isContentEditable);

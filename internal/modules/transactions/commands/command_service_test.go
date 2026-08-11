@@ -35,13 +35,20 @@ func (r *repositoryFake) Get(context.Context, uuid.UUID, uuid.UUID) (transaction
 func (r *repositoryFake) List(context.Context, uuid.UUID, transactions.Filter, pagination.Page) (pagination.Result[transactions.View], error) {
 	return pagination.Result[transactions.View]{}, nil
 }
+
+func (r *repositoryFake) ListAccountActivity(context.Context, uuid.UUID, uuid.UUID, pagination.Page) (pagination.Result[transactions.View], error) {
+	return pagination.Result[transactions.View]{}, nil
+}
 func (r *repositoryFake) Update(context.Context, transactions.Transaction) error        { return nil }
 func (r *repositoryFake) Delete(context.Context, uuid.UUID, uuid.UUID, time.Time) error { return nil }
 
-type accountQueriesFake struct{}
+type accountQueriesFake struct{ account accountqueries.AccountView }
 
-func (accountQueriesFake) Get(context.Context, uuid.UUID) (accountqueries.AccountView, error) {
-	return accounts.AccountView{Currency: accounts.CurrencyView{Code: "USD"}}, nil
+func (f accountQueriesFake) Get(context.Context, uuid.UUID, uuid.UUID) (accountqueries.AccountView, error) {
+	if f.account.Currency.Code == "" {
+		f.account.Currency.Code = "USD"
+	}
+	return f.account, nil
 }
 
 type categoryQueriesFake struct{ category categoryqueries.Category }
@@ -90,5 +97,21 @@ func TestCreateRejectsCategoryTypeMismatch(t *testing.T) {
 	_, err := service.Create(context.Background(), uuid.New(), transactions.Input{AccountID: uuid.New(), CategoryID: uuid.New(), Type: "expense", Amount: "1.00", OccurredAt: time.Now()})
 	if !errors.Is(err, transactions.ErrCategoryType) {
 		t.Fatalf("Create() error = %v", err)
+	}
+}
+
+func TestCreateRejectsActivityBeforeAccountOpening(t *testing.T) {
+	opening := time.Date(2026, time.July, 31, 0, 0, 0, 0, time.UTC)
+	service := commands.NewService(
+		&repositoryFake{},
+		accountQueriesFake{account: accounts.AccountView{Currency: accounts.CurrencyView{Code: "USD"}, OpeningBalanceAt: opening}},
+		categoryQueriesFake{category: categories.Category{Type: categories.Expense}},
+		&txManagerFake{}, id.GeneratorFunc(id.New), clock.SourceFunc(clock.Now),
+	)
+	_, err := service.Create(context.Background(), uuid.New(), transactions.Input{
+		AccountID: uuid.New(), CategoryID: uuid.New(), Type: "expense", Amount: "1.00", OccurredAt: opening.Add(-time.Second),
+	})
+	if !errors.Is(err, transactions.ErrBeforeAccountOpening) {
+		t.Fatalf("expected opening-baseline error, got %v", err)
 	}
 }

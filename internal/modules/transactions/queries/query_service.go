@@ -25,3 +25,11 @@ func (s *Service) List(
 ) (pagination.Result[transactions.View], error) {
 	return s.repository.List(ctx, userID, filter, page)
 }
+
+func (s *Service) ListAccountActivity(
+	ctx context.Context,
+	userID, accountID uuid.UUID,
+	page pagination.Page,
+) (pagination.Result[transactions.View], error) {
+	return s.repository.ListAccountActivity(ctx, userID, accountID, page)
+}

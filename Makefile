@@ -1,4 +1,4 @@
-.PHONY: run api fmt fmt-check lint swag templ
+.PHONY: run api fmt fmt-check lint swag templ templ-fmt
 .PHONY: test test-unit test-integration
 .PHONY: migrate-up migrate-down migrate-version sqlc compose-up compose-down
 
@@ -41,6 +41,9 @@ swag:
 
 templ:
 	go tool templ generate
+
+templ-fmt:
+	go tool templ fmt .
 
 test: test-unit
 

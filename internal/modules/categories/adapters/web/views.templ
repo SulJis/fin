@@ -6,7 +6,9 @@ import (
 	"github.com/suljis/fin/internal/modules/categories"
 )
 
-templ categoriesPage(data pageData) { @components.AppPage("Categories — Fin", components.NavigationCategories, categoriesContent(data)) }
+templ categoriesPage(data pageData) {
+	@components.AppPage("Categories — Fin", components.NavigationCategories, categoriesContent(data))
+}
 
 templ typeSelect(selected categories.Type) {
 	<select name="type" aria-label="Type" required>
@@ -17,7 +19,7 @@ templ typeSelect(selected categories.Type) {
 
 templ categoriesContent(data pageData) {
 	<main id="categories-content" class="page">
-		@components.PageHeader("Ledger / classification", "Categories", nil)
+		@components.PageHeading("Categories", "Organize ledger activity into consistent income and expense classifications.", nil, nil, nil)
 		<div class="content-grid">
 			@components.Panel("create-category", "Create category", nil, categoryForm(data))
 			@components.Panel("category-list", "All categories", nil, categoryList(data))
@@ -30,7 +32,8 @@ templ categoryForm(data pageData) {
 	<form method="post" action="/categories" hx-post="/categories" hx-target="#categories-content" hx-swap="outerHTML">
 		<div class="form-grid form-grid--single">
 			<label class="field">Name<input name="name" value={ data.Name } required/></label>
-			<label class="field">Type
+			<label class="field">
+				Type
 				@typeSelect(categories.Type(data.Type))
 			</label>
 			<div class="form-actions"><button type="submit">Create category</button></div>
@@ -51,7 +54,8 @@ templ categoryList(data pageData) {
 							<td>
 								<form class="inline-form" method="post" action={ templ.SafeURL("/categories/" + category.ID.String() + "/update") } hx-post={ "/categories/" + category.ID.String() + "/update" } hx-target="#categories-content" hx-swap="outerHTML">
 									<label class="field"><span class="visually-hidden">Name</span><input aria-label="Name" name="name" value={ category.Name } required/></label>
-									<label class="field"><span class="visually-hidden">Type</span>
+									<label class="field">
+										<span class="visually-hidden">Type</span>
 										@typeSelect(category.Type)
 									</label>
 									<button type="submit">Save</button>
@@ -64,11 +68,20 @@ templ categoryList(data pageData) {
 			</table>
 		</div>
 	}
-	@components.Pagination("Category pages", categoryPageURL(data.Page > 1, data.Page - 1), data.Page, categoryPageURL(data.HasNext, data.Page + 1), "#categories-content")
+	@components.Pagination("Category pages", categoryPageURL(data.Page > 1, data.Page-1), data.Page, categoryPageURL(data.HasNext, data.Page+1), "#categories-content")
 }
 
-templ statusPage(status int, message string) { @components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationCategories, statusContent(status, message)) }
-templ statusContent(status int, message string) {
-	<main class="page page--narrow">@components.PageHeader("Request error", fmt.Sprint(status), nil)@components.Panel("category-error", "Unable to complete request", nil, categoryErrorMessage(message))</main>
+templ statusPage(status int, message string) {
+	@components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationCategories, statusContent(status, message))
 }
-templ categoryErrorMessage(message string) { <p>{ message }</p> }
+
+templ statusContent(status int, message string) {
+	<main class="page page--narrow">
+		@components.PageHeading("Request error "+fmt.Sprint(status), "", nil, nil, nil)
+		@components.Panel("category-error", "Unable to complete request", nil, categoryErrorMessage(message))
+	</main>
+}
+
+templ categoryErrorMessage(message string) {
+	<p>{ message }</p>
+}

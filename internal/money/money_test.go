@@ -38,3 +38,18 @@ func TestParseRejectsInvalidAmounts(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSignedCents(t *testing.T) {
+	t.Parallel()
+	for input, want := range map[string]int64{"0": 0, "12.34": 1234, "-12.34": -1234, "+1.2": 120} {
+		got, err := money.ParseSignedCents(input)
+		if err != nil || got != want {
+			t.Errorf("ParseSignedCents(%q) = %d, %v; want %d", input, got, err, want)
+		}
+	}
+	for _, input := range []string{"", ".5", "1.", "1.234", "one"} {
+		if _, err := money.ParseSignedCents(input); !errors.Is(err, money.ErrInvalidSignedAmount) {
+			t.Errorf("ParseSignedCents(%q) error = %v", input, err)
+		}
+	}
+}

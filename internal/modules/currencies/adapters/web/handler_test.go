@@ -50,7 +50,10 @@ func TestCurrencyCatalogRendersReadOnlyRows(t *testing.T) {
 
 	response := serveCurrency(mux, http.MethodGet, "/currencies", "", false)
 	body := response.Body.String()
-	for _, value := range []string{"Currency catalog", "USD", "US Dollar", "New currency", "/currencies/USD/edit"} {
+	for _, value := range []string{
+		"Currency catalog", "Control the monetary units", "1 on this page", "USD", "US Dollar",
+		"New currency", "/currencies/USD/edit", `class="button--danger-quiet"`,
+	} {
 		if !strings.Contains(body, value) {
 			t.Fatalf("catalog missing %q: %s", value, body)
 		}
@@ -83,7 +86,10 @@ func TestCurrencyFormValidationRetargetsDrawer(t *testing.T) {
 	if response.Code != http.StatusUnprocessableEntity || response.Header().Get("HX-Retarget") != "#form-drawer-content" {
 		t.Fatalf("unexpected validation response: %d %v", response.Code, response.Header())
 	}
-	for _, value := range []string{`value="BTC"`, `value="₿"`, "Enter a currency name."} {
+	for _, value := range []string{
+		`id="currency-code"`, `aria-describedby="currency-code-help"`, `value="BTC"`,
+		`value="₿"`, "Enter a currency name.",
+	} {
 		if !strings.Contains(response.Body.String(), value) {
 			t.Fatalf("validation response missing %q: %s", value, response.Body.String())
 		}

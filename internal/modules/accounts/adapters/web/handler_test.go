@@ -14,6 +14,8 @@ import (
 	"github.com/suljis/fin/internal/currency"
 	"github.com/suljis/fin/internal/modules/accounts"
 	accountsweb "github.com/suljis/fin/internal/modules/accounts/adapters/web"
+	identity "github.com/suljis/fin/internal/modules/identity/queries"
+	"github.com/suljis/fin/internal/modules/transactions"
 	"github.com/suljis/fin/internal/pagination"
 )
 
@@ -22,13 +24,16 @@ type commandFake struct {
 	err      error
 }
 
-func (f commandFake) Create(context.Context, string, string) (uuid.UUID, error) {
+func (f commandFake) Create(context.Context, uuid.UUID, accounts.Input) (uuid.UUID, error) {
 	return f.createID, f.err
 }
-func (f commandFake) Rename(context.Context, uuid.UUID, string) error { return f.err }
-func (f commandFake) Archive(context.Context, uuid.UUID) error        { return f.err }
-func (f commandFake) Unarchive(context.Context, uuid.UUID) error      { return f.err }
-func (f commandFake) Delete(context.Context, uuid.UUID) error         { return f.err }
+
+func (f commandFake) Update(context.Context, uuid.UUID, uuid.UUID, accounts.Input) error {
+	return f.err
+}
+func (f commandFake) Archive(context.Context, uuid.UUID, uuid.UUID) error   { return f.err }
+func (f commandFake) Unarchive(context.Context, uuid.UUID, uuid.UUID) error { return f.err }
+func (f commandFake) Delete(context.Context, uuid.UUID, uuid.UUID) error    { return f.err }
 
 type accountQueryFake struct {
 	account accounts.AccountView
@@ -36,15 +41,30 @@ type accountQueryFake struct {
 	err     error
 }
 
-func (f accountQueryFake) Get(context.Context, uuid.UUID) (accounts.AccountView, error) {
+func (f accountQueryFake) Get(context.Context, uuid.UUID, uuid.UUID) (accounts.AccountView, error) {
 	return f.account, f.err
 }
 
 func (f accountQueryFake) List(
 	context.Context,
+	uuid.UUID,
+	accounts.Filter,
 	pagination.Page,
 ) (pagination.Result[accounts.AccountView], error) {
 	return f.list, f.err
+}
+
+func (f accountQueryFake) Position(context.Context, uuid.UUID) ([]accounts.CurrencyPosition, error) {
+	return nil, f.err
+}
+
+type transactionQueryFake struct {
+	items []transactions.View
+	err   error
+}
+
+func (f transactionQueryFake) ListAccountActivity(context.Context, uuid.UUID, uuid.UUID, pagination.Page) (pagination.Result[transactions.View], error) {
+	return pagination.Result[transactions.View]{Items: f.items, Page: pagination.New(1, 25), Total: len(f.items)}, f.err
 }
 
 type currencyQueryFake struct{ err error }
@@ -62,7 +82,7 @@ func (f currencyQueryFake) List(
 
 func newMux(commands commandFake, queries accountQueryFake) *http.ServeMux {
 	mux := http.NewServeMux()
-	accountsweb.NewHandler(commands, queries, currencyQueryFake{}).RegisterRoutes(mux)
+	accountsweb.NewHandler(commands, queries, transactionQueryFake{}, currencyQueryFake{}).RegisterRoutes(mux)
 	return mux
 }
 
@@ -78,13 +98,21 @@ func TestListRendersDocumentAndHTMXFragment(t *testing.T) {
 	full := serve(mux, http.MethodGet, "/accounts", "", false)
 	if full.Code != http.StatusOK || !strings.Contains(full.Body.String(), "<!doctype html>") ||
 		!strings.Contains(full.Body.String(), "New account") ||
+		!strings.Contains(full.Body.String(), "Balances, activity") ||
+		!strings.Contains(full.Body.String(), "Account register") ||
+		!strings.Contains(full.Body.String(), "1–1 of 11 accounts") ||
 		!strings.Contains(full.Body.String(), "Next") {
 		t.Fatalf("unexpected full page: %d %s", full.Code, full.Body.String())
+	}
+	for _, value := range []string{`class="interactive-row" data-row-link`, `class="row-link" href="/accounts/` + account.UUID.String() + `"`, `class="row-open-control" href="/accounts/` + account.UUID.String() + `" aria-label="Open Cash"`} {
+		if !strings.Contains(full.Body.String(), value) {
+			t.Fatalf("account list missing row-selection contract %q: %s", value, full.Body.String())
+		}
 	}
 
 	fragment := serve(mux, http.MethodGet, "/accounts", "", true)
 	if fragment.Code != http.StatusOK || strings.Contains(fragment.Body.String(), "<!doctype html>") ||
-		!strings.Contains(fragment.Body.String(), `id="account-list"`) {
+		!strings.Contains(fragment.Body.String(), `id="accounts-content"`) {
 		t.Fatalf("unexpected fragment: %d %s", fragment.Code, fragment.Body.String())
 	}
 }
@@ -94,7 +122,7 @@ func TestCreateValidationPreservesValues(t *testing.T) {
 		commandFake{err: accounts.ErrInvalidName},
 		accountQueryFake{list: pagination.Result[accounts.AccountView]{Page: pagination.New(1, 10)}},
 	)
-	form := url.Values{"name": {"Wallet"}, "currency_code": {"USD"}}.Encode()
+	form := url.Values{"name": {"Wallet"}, "currency_code": {"USD"}, "type": {"checking"}, "opening_balance": {"0.00"}, "opening_date": {"2026-07-31"}, "include_in_position": {"on"}}.Encode()
 	response := serve(mux, http.MethodPost, "/accounts", form, true)
 	if response.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422, got %d", response.Code)
@@ -110,18 +138,25 @@ func TestCreateValidationPreservesValues(t *testing.T) {
 func TestAccountFormRoutesRenderFocusedFragments(t *testing.T) {
 	id := uuid.New()
 	mux := newMux(commandFake{}, accountQueryFake{account: accounts.AccountView{
-		UUID: id, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD", Name: "US Dollar"},
+		UUID: id, Name: "Cash", Type: accounts.Savings,
+		Currency: accounts.CurrencyView{Code: "USD", Name: "US Dollar"},
 	}})
 
 	create := serve(mux, http.MethodGet, "/accounts/new", "", true)
 	if create.Code != http.StatusOK || strings.Contains(create.Body.String(), "<!doctype html>") ||
 		!strings.Contains(create.Body.String(), `value="USD" selected`) ||
+		!strings.Contains(create.Body.String(), `<select id="account-type" name="type" required>`) ||
+		!strings.Contains(create.Body.String(), `value="checking" selected`) ||
+		!strings.Contains(create.Body.String(), `aria-describedby="account-name-help"`) ||
 		!strings.Contains(create.Body.String(), `hx-target="#accounts-content"`) {
 		t.Fatalf("unexpected create fragment: %d %s", create.Code, create.Body.String())
 	}
 
 	rename := serve(mux, http.MethodGet, "/accounts/"+id.String()+"/edit?origin=detail", "", true)
 	if rename.Code != http.StatusOK || !strings.Contains(rename.Body.String(), `value="Cash"`) ||
+		!strings.Contains(rename.Body.String(), `<select id="account-type" name="type" required>`) ||
+		!strings.Contains(rename.Body.String(), `value="savings" selected`) ||
+		strings.Contains(rename.Body.String(), `@accountTypeSelect(data.Type)`) ||
 		!strings.Contains(rename.Body.String(), `name="origin" value="detail"`) ||
 		!strings.Contains(rename.Body.String(), `hx-target="#account-content"`) {
 		t.Fatalf("unexpected rename fragment: %d %s", rename.Code, rename.Body.String())
@@ -145,7 +180,7 @@ func TestDetailShowsArchiveStateAndMutationFragment(t *testing.T) {
 		`class="account-summary"`,
 		`id="account-activity"`,
 		`<nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/accounts">Accounts</a></li><li aria-current="page">Cash</li></ol></nav>`,
-		`href="/transactions?account_id=` + id.String() + `"`,
+		`href="/accounts/` + id.String() + `/edit?origin=detail"`,
 	} {
 		if !strings.Contains(page.Body.String(), value) {
 			t.Fatalf("account detail missing %q: %s", value, page.Body.String())
@@ -197,6 +232,7 @@ func serve(
 	if htmx {
 		request.Header.Set("HX-Request", "true")
 	}
+	request = request.WithContext(identity.WithPrincipal(request.Context(), identity.Principal{UserID: uuid.New()}))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	return response

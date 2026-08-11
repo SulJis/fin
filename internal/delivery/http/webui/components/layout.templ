@@ -1,60 +1,59 @@
 package components
 
-templ PageHeader(overline string, title string, actions templ.Component) {
-<header class="page-header">
-	<div>
-		if overline != "" {
-		<p class="overline">{ overline }</p>
-		}
-		<h1>{ title }</h1>
-	</div>
-	if actions != nil {
-	<div class="page-actions">@actions
-	</div>
-	}
-</header>
+type BreadcrumbItem struct {
+	Label string
+	Href  string
 }
 
-// BreadcrumbPageHeader gives every feature a compact, consistent path while
-// preserving a real page heading for document structure.
-templ BreadcrumbPageHeader(parentLabel string, parentHref string, title string, showTitle bool, actions templ.Component) {
-<header class="page-header page-header--breadcrumb">
-	<div>
-		@Breadcrumb(parentLabel, parentHref, title)
-		if showTitle {
-		<h1>{ title }</h1>
-		} else {
-		<h1 class="visually-hidden">{ title }</h1>
+// PageHeading gives top-level and nested working pages one semantic identity,
+// optional path, supporting context, title metadata, and action area.
+templ PageHeading(title string, description string, ancestors []BreadcrumbItem, titleMeta templ.Component, actions templ.Component) {
+	<header class="page-heading">
+		<div class="page-heading-copy">
+			if len(ancestors) > 0 {
+				@Breadcrumb(ancestors, title)
+			}
+			<div class="page-title-row">
+				<h1>{ title }</h1>
+				if titleMeta != nil {
+					@titleMeta
+				}
+			</div>
+			if description != "" {
+				<p class="page-description">{ description }</p>
+			}
+		</div>
+		if actions != nil {
+			<div class="page-actions">
+				@actions
+			</div>
 		}
-	</div>
-	if actions != nil {
-	<div class="page-actions">@actions
-	</div>
-	}
-</header>
+	</header>
 }
 
-templ Breadcrumb(parentLabel string, parentHref string, current string) {
-<nav class="breadcrumb" aria-label="Breadcrumb">
-	<ol>
-		if parentLabel != "" {
-		<li><a href={ templ.SafeURL(parentHref) }>{ parentLabel }</a></li>
-		}
-		<li aria-current="page">{ current }</li>
-	</ol>
-</nav>
+templ Breadcrumb(ancestors []BreadcrumbItem, current string) {
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<ol>
+			for _, item := range ancestors {
+				<li><a href={ templ.SafeURL(item.Href) }>{ item.Label }</a></li>
+			}
+			<li aria-current="page">{ current }</li>
+		</ol>
+	</nav>
 }
 
 templ Panel(id string, title string, actions templ.Component, content templ.Component) {
-<section id={ id } class="panel" aria-labelledby={ id + "-heading" }>
-	<header class="panel-header">
-		<h2 id={ id + "-heading" }>{ title }</h2>
-		if actions != nil {
-		<div class="panel-actions">@actions
+	<section id={ id } class="panel" aria-labelledby={ id + "-heading" }>
+		<header class="panel-header">
+			<h2 id={ id + "-heading" }>{ title }</h2>
+			if actions != nil {
+				<div class="panel-actions">
+					@actions
+				</div>
+			}
+		</header>
+		<div class="panel-body">
+			@content
 		</div>
-		}
-	</header>
-	<div class="panel-body">@content
-	</div>
-</section>
+	</section>
 }

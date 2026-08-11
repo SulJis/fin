@@ -39,6 +39,7 @@ type Handler struct {
 type formData struct {
 	Email         string
 	Error         string
+	Notice        string
 	EmailError    string
 	PasswordError string
 }
@@ -112,7 +113,11 @@ func requiresAuthentication(path string) bool {
 }
 
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
-	h.render(w, r, http.StatusOK, loginPage(formData{}), loginForm(formData{}))
+	data := formData{}
+	if r.URL.Query().Get("password_changed") == "1" {
+		data.Notice = "Password changed. Sign in with your new password."
+	}
+	h.render(w, r, http.StatusOK, loginPage(data), loginForm(data))
 }
 
 func (h *Handler) registerPage(w http.ResponseWriter, r *http.Request) {

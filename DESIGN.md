@@ -21,22 +21,39 @@ colors:
   dark-instrument-green: "#69a185"
 typography:
   headline:
-    fontFamily: "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "2.25rem"
     fontWeight: 700
     lineHeight: 1.08
     letterSpacing: "-0.04em"
   body:
-    fontFamily: "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.45
   label:
-    fontFamily: "SFMono-Regular, Consolas, Liberation Mono, monospace"
+    fontFamily: "IBM Plex Mono, SFMono-Regular, Consolas, monospace"
     fontSize: "0.66rem"
     fontWeight: 750
     lineHeight: 1.2
     letterSpacing: "0.03em"
+  scale:
+    display: "2.25rem"
+    display-compact: "2rem"
+    headline: "1.75rem"
+    section: "1.4rem"
+    subhead: "1.2rem"
+    title: "1rem"
+    root-wide: "1.125rem"
+    body: "0.875rem"
+    navigation: "0.8125rem"
+    metadata: "0.78rem"
+    label: "0.75rem"
+    compact: "0.72rem"
+    supporting: "0.7rem"
+    instrument: "0.66rem"
+    micro: "0.65rem"
+    micro-small: "0.64rem"
 rounded:
   control: "2px"
   overlay: "4px"
@@ -128,11 +145,13 @@ The current palette pairs neutral light surfaces with a calibrated instrument gr
 
 ## Typography
 
-**Display Font:** system sans-serif (`ui-sans-serif`, `system-ui`, `-apple-system`, `Segoe UI`, sans-serif)  
-**Body Font:** system sans-serif (`ui-sans-serif`, `system-ui`, `-apple-system`, `Segoe UI`, sans-serif)  
-**Label/Mono Font:** system monospace (`SFMono-Regular`, `Consolas`, `Liberation Mono`, monospace)
+**Display Font:** locally hosted IBM Plex Sans (`IBM Plex Sans`, system sans-serif fallback)
 
-**Character:** The sans family keeps instructions and workflows familiar. Monospace is functional instrumentation for amounts, dates, codes, and compact labels—not a terminal costume.
+**Body Font:** locally hosted IBM Plex Sans (`IBM Plex Sans`, system sans-serif fallback)
+
+**Measurement Font:** locally hosted IBM Plex Mono (`IBM Plex Mono`, system monospace fallback)
+
+**Character:** Plex Sans gives instructions, names, navigation, and workflows one calm human voice. Plex Mono is functional instrumentation for amounts, calendar markers, codes, and compact status metadata—not a terminal costume. Both are vendored with the application so the voice remains stable across platforms.
 
 ### Hierarchy
 
@@ -140,7 +159,7 @@ The current palette pairs neutral light surfaces with a calibrated instrument gr
 - **Title** (700, `1rem`): local feature and record emphasis.
 - **Body** (400, `0.875rem`, `1.45`): explanations and task copy, capped around 70 characters when prose runs long.
 - **Section Label** (700, `0.75rem`, `0.06em`): sparse panel headings; uppercase only where compact scanning benefits.
-- **Instrument Label** (750, `0.66rem`, `0.03em`): buttons, data labels, dates, and codes.
+- **Instrument Label** (700, `0.66rem`, `0.03em`): amounts, calendar markers, codes, and compact status metadata. Buttons and navigation stay in the sans family.
 - **Financial Number** (monospace, tabular numerals and slashed zero): aligned balances, rates, and comparative figures.
 
 ### Named Rules
@@ -170,11 +189,13 @@ Components are precise and tactile. Their shape stays compact, their states are 
 
 ### Buttons
 
-- **Shape:** compact, nearly square corners (`2px`) with a minimum `2rem` height; important touch contexts should increase the hit area toward `44px` without inflating the visual control.
+- **Shape:** compact, nearly square corners (`2px`) with a shared `2.25rem` visual height; coarse-pointer contexts increase the hit area to `44px`.
 - **Primary:** Instrument Green with white text and tactile hard-edged depth.
 - **Hover / Focus:** small brightness response, a `2px` semantic focus outline, and no layout shift. Active state moves by one pixel and compresses the shadow.
-- **Quiet:** working-surface background with a clear edge and no resting shadow.
+- **Quiet:** working-surface background, clear edge, and the same tactile resting depth as primary controls.
 - **Danger:** semantic negative fill and explicit destructive copy; never color alone.
+
+**Shared Control Contract.** Buttons, pagination links, sidebar navigation, and compact row actions use the same edge, depth, focus, and pressed-state mechanics. Variants only change semantic color and emphasis.
 
 ### Chips
 
@@ -197,11 +218,17 @@ Components are precise and tactile. Their shape stays compact, their states are 
 
 ### Navigation
 
-Desktop uses one persistent light sidebar with the Fin mark, primary routes, a square profile control, and local-data status. Page identity and breadcrumbs live in the working surface rather than a global top bar. Breadcrumbs are semantic paths: the current page is marked with `aria-current`, and detail pages link their parent route before the current record. A top-level path may stand in for a duplicated large page heading. At intermediate widths the sidebar compresses to icon navigation; mobile replaces it with fixed bottom navigation. Current location is expressed through `aria-current`, text contrast, surface treatment, and accent—not color alone.
+Desktop uses one persistent light sidebar with the Fin mark, primary routes, a square profile control, and local-data status. Page identity and breadcrumbs live in the working surface rather than a global top bar. One adaptive page-heading component gives top-level routes a visible title and concise purpose, while detail and full-page form routes add linked ancestors above the still-visible title. Breadcrumbs are semantic paths: the current page is marked with `aria-current`, and ancestors remain keyboard-accessible links. Page actions share the heading row on wide screens and wrap below it on narrow screens. Overview-specific currency and period controls live in a local reporting toolbar below its heading instead of making every page carry a global top bar. At intermediate widths the sidebar compresses to icon navigation; mobile replaces it with fixed bottom navigation. Current location is expressed through `aria-current`, text contrast, surface treatment, and accent—not color alone.
 
 ### Financial Data Regions
 
-Tables preserve meaningful headers, aligned amounts, and intentional horizontal scrolling when the data genuinely cannot reflow. Overview visualizations pair every graphical comparison with exact values and explanatory labels.
+Tables preserve meaningful headers, aligned amounts, and intentional horizontal scrolling when the data genuinely cannot reflow. The transaction ledger uses one restrained rule system and a tonal date gutter: each local calendar date occupies a larger row-spanning cell beside its transactions, with a stronger horizontal rule separating day groups and quieter hairlines separating entries within a day. Category and optional comment lead each entry, and running balance closes the financial columns. Row actions expose one Details control; destructive action belongs in the focused edit surface. Overview visualizations pair every graphical comparison with exact values and explanatory labels.
+
+**The Ledger Rhythm Rule.** Use quiet hairlines within a day and one stronger full-width rule between days.
+
+### Responsive Scale
+
+The application keeps a 16px root scale through ordinary laptop widths and fluidly reaches 18px on expansive desktop displays. The working canvas is bounded at `104rem`; sidebar width, spacing, and controls scale in the same rhythm rather than leaving a fixed MacBook-sized interface isolated in a 4K viewport.
 
 ### Focused Drawer
 

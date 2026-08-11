@@ -49,9 +49,9 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 
 ## 5. Add identity and sharing boundaries
 
-- Password registration, login/logout, revocable browser sessions, and self-service profiles are
-  available for the HTMX web application.
-- Add users, workspaces/households, memberships, and ownership.
+- Password registration, login/logout, self-service password changes, revocable browser sessions,
+  and self-service profiles are available for the HTMX web application.
+- Replace interim per-user account/category/transaction ownership with workspaces/households and memberships.
 - Pass actor and workspace scope to relevant services and queries.
 - Enforce authorization in services and SQL.
 - Test cross-workspace isolation before invitations and shared accounts.
@@ -65,6 +65,8 @@ Move the current layered, in-memory codebase incrementally. Every phase should l
 
 - Root-level pages using `templ`, normal forms, and optional HTMX cover accounts, currencies,
   categories, and income/expense transactions.
+- Account screens expose typed ledger baselines, native-currency balances, position summaries, and
+  paginated activity with running balances; the standalone transaction ledger remains filterable.
 - Continue improving the account and ledger journeys before adding secondary screens.
 - Add HTMX incrementally where partial updates improve a workflow.
 - Keep `/api/v1` JSON handlers separate and internally supported.

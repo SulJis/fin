@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -11,7 +12,7 @@ import (
 
 type Repository interface {
 	Add(context.Context, Account) (Account, error)
-	Get(context.Context, uuid.UUID) (Account, error)
+	Get(context.Context, uuid.UUID, uuid.UUID) (Account, error)
 	Save(context.Context, Account) (Account, error)
 	Remove(context.Context, Account) error
 }
@@ -19,13 +20,30 @@ type Repository interface {
 type CurrencyView = currency.View
 
 type AccountView struct {
-	UUID     uuid.UUID
-	Name     string
-	Currency CurrencyView
-	Archived bool
+	UUID                uuid.UUID
+	UserID              uuid.UUID
+	Name                string
+	Type                Type
+	Currency            CurrencyView
+	Archived            bool
+	OpeningBalanceCents int64
+	OpeningBalanceAt    time.Time
+	IncludeInPosition   bool
+	CurrentBalanceCents int64
+	LastActivityAt      *time.Time
+	TransactionCount    int
+}
+
+type Filter struct{ Search string }
+
+type CurrencyPosition struct {
+	Code, Name, Symbol string
+	BalanceCents       int64
+	AccountCount       int
 }
 
 type ReadRepository interface {
-	GetView(context.Context, uuid.UUID) (AccountView, error)
-	List(context.Context, pagination.Page) (pagination.Result[AccountView], error)
+	GetView(context.Context, uuid.UUID, uuid.UUID) (AccountView, error)
+	List(context.Context, uuid.UUID, Filter, pagination.Page) (pagination.Result[AccountView], error)
+	Position(context.Context, uuid.UUID) ([]CurrencyPosition, error)
 }

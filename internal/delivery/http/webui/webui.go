@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-//go:embed assets/*
+//go:embed assets/* assets/fonts/*
 var assets embed.FS
 
 func RegisterRoutes(mux *http.ServeMux) {
@@ -15,9 +15,23 @@ func RegisterRoutes(mux *http.ServeMux) {
 		asset("assets/app.js", "text/javascript; charset=utf-8"),
 	)
 	mux.HandleFunc(
+		"GET /assets/charts.js",
+		asset("assets/charts.js", "text/javascript; charset=utf-8"),
+	)
+	mux.HandleFunc(
+		"GET /assets/d3.v7.9.0.min.js",
+		asset("assets/d3.v7.9.0.min.js", "text/javascript; charset=utf-8"),
+	)
+	mux.HandleFunc(
 		"GET /assets/htmx.min.js",
 		asset("assets/htmx.min.js", "text/javascript; charset=utf-8"),
 	)
+	for _, name := range []string{
+		"IBMPlexSans-Regular.woff2", "IBMPlexSans-SemiBold.woff2", "IBMPlexSans-Bold.woff2",
+		"IBMPlexMono-Regular.woff2", "IBMPlexMono-SemiBold.woff2", "IBMPlexMono-Bold.woff2",
+	} {
+		mux.HandleFunc("GET /assets/fonts/"+name, asset("assets/fonts/"+name, "font/woff2"))
+	}
 }
 
 func asset(name, contentType string) http.HandlerFunc {

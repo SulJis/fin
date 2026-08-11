@@ -10,37 +10,72 @@ templ profilePage(data pageData) {
 }
 
 templ profileContent(data pageData) {
-	<main id="profile-content" class="page page--narrow">
-		@components.PageHeader("Workspace / preferences", "Profile", nil)
-		<div class="content-stack">
+	<main id="profile-content" class="page">
+		@components.PageHeading("Profile", "Manage the identity shown across this household workspace.", nil, nil, nil)
+		<div class="content-grid profile-layout">
 			@components.Panel("profile-details", "Personal details", nil, profileForm(data))
-			@components.Panel("profile-session", "Current session", nil, sessionActions(data))
+			@components.Panel("profile-session", "Account and session", nil, sessionActions(data))
 		</div>
 	</main>
 }
 
 templ profileForm(data pageData) {
 	@components.Alert(data.Error)
-	<p class="muted">Signed in as <strong>{ data.Profile.Email }</strong></p>
-	<form method="post" action="/profile" hx-post="/profile" hx-target="#profile-content" hx-swap="outerHTML">
-		<div class="form-grid">
-			<label class="field" for="first-name">First name<input id="first-name" name="first_name" value={ data.Profile.FirstName }/></label>
-			<label class="field" for="last-name">Last name<input id="last-name" name="last_name" value={ data.Profile.LastName }/></label>
-			<label class="field" for="display-name">Display name<input id="display-name" name="display_name" value={ data.Profile.DisplayName }/></label>
-			<label class="field" for="avatar-url">Avatar URL<input id="avatar-url" name="avatar_url" type="url" value={ data.Profile.AvatarURL }/></label>
-			<div class="form-actions"><button type="submit">Save profile</button></div>
-		</div>
+	<p class="section-intro">Use a familiar name for navigation and shared household views. Your email remains the sign-in identity.</p>
+	<form class="settings-form" method="post" action="/profile" hx-post="/profile" hx-target="#profile-content" hx-swap="outerHTML">
+		<fieldset class="form-section">
+			<legend>Name</legend>
+			<div class="form-grid">
+				<label class="field" for="first-name">First name<input id="first-name" name="first_name" value={ data.Profile.FirstName } autocomplete="given-name"/></label>
+				<label class="field" for="last-name">Last name<input id="last-name" name="last_name" value={ data.Profile.LastName } autocomplete="family-name"/></label>
+				<label class="field field--wide" for="display-name">Display name<input id="display-name" name="display_name" value={ data.Profile.DisplayName } autocomplete="nickname" aria-describedby="display-name-help"/><small id="display-name-help" class="form-help">Shown in the Fin workspace when a shorter household name is useful.</small></label>
+			</div>
+		</fieldset>
+		<fieldset class="form-section">
+			<legend>Profile image</legend>
+			<label class="field" for="avatar-url">Image URL <span class="field-label-note">Optional</span><input id="avatar-url" name="avatar_url" type="url" inputmode="url" value={ data.Profile.AvatarURL } placeholder="https://example.com/avatar.jpg" autocomplete="url" spellcheck="false" aria-describedby="avatar-url-help"/><small id="avatar-url-help" class="form-help">Use a direct http or https image address. Fin does not upload or copy the image.</small></label>
+		</fieldset>
+		<div class="form-actions"><button type="submit">Save changes</button></div>
 	</form>
 }
 
 templ sessionActions(data pageData) {
-	<p class="muted">End the browser session for { data.Profile.Email }.</p>
-	<form method="post" action="/logout" hx-post="/logout"><button class="button--danger" type="submit">Sign out</button></form>
+	<dl class="definition-list definition-list--stacked">
+		<div><dt>Sign-in email</dt><dd>{ data.Profile.Email }</dd></div>
+		<div><dt>Workspace</dt><dd>Personal household</dd></div>
+		<div><dt>Data location</dt><dd>Local Fin database</dd></div>
+	</dl>
+	<section class="account-security" aria-labelledby="change-password-title">
+		<h3 id="change-password-title">Change password</h3>
+		<p>Use 8 to 72 characters. Changing your password signs you out on every device.</p>
+		@components.Alert(data.PasswordFormError)
+		<form class="password-form" method="post" action="/profile/password" hx-post="/profile/password" hx-target="#profile-content" hx-swap="outerHTML">
+			<div class="form-grid form-grid--single">
+				<label class="field" for="current-password">
+					Current password<input id="current-password" name="current_password" type="password" autocomplete="current-password" maxlength="72" required aria-invalid={ validationState(data.CurrentPasswordError) } aria-describedby={ errorReference("current-password-error", data.CurrentPasswordError) }/>
+					@components.FieldError("current-password-error", data.CurrentPasswordError)
+				</label>
+				<label class="field" for="new-password">
+					New password<input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-invalid={ validationState(data.NewPasswordError) } aria-describedby={ errorReference("new-password-error", data.NewPasswordError) }/>
+					@components.FieldError("new-password-error", data.NewPasswordError)
+				</label>
+				<label class="field" for="confirm-password">
+					Confirm new password<input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-invalid={ validationState(data.ConfirmPasswordError) } aria-describedby={ errorReference("confirm-password-error", data.ConfirmPasswordError) }/>
+					@components.FieldError("confirm-password-error", data.ConfirmPasswordError)
+				</label>
+				<div class="form-actions"><button type="submit">Change password</button></div>
+			</div>
+		</form>
+	</section>
+	<div class="session-actions">
+		<p>Signing out ends this browser session. It does not remove household data.</p>
+		<form method="post" action="/logout" hx-post="/logout"><button class="button--danger" type="submit">Sign out</button></form>
+	</div>
 }
 
 templ statusContent(status int, message string) {
 	<main class="page page--narrow">
-		@components.PageHeader("Request error", fmt.Sprint(status), nil)
+		@components.PageHeading("Request error "+fmt.Sprint(status), "", nil, nil, nil)
 		@components.Panel("profile-error", "Unable to complete request", nil, profileErrorMessage(message))
 	</main>
 }
@@ -49,4 +84,6 @@ templ statusPage(status int, message string) {
 	@components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationProfile, statusContent(status, message))
 }
 
-templ profileErrorMessage(message string) { <p>{ message }</p> }
+templ profileErrorMessage(message string) {
+	<p>{ message }</p>
+}

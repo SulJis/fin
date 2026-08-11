@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/suljis/fin/internal/clock"
+	accountmodels "github.com/suljis/fin/internal/modules/accounts"
 	accounts "github.com/suljis/fin/internal/modules/accounts/queries"
 	categories "github.com/suljis/fin/internal/modules/categories/queries"
 	identity "github.com/suljis/fin/internal/modules/identity/queries"
@@ -33,7 +34,7 @@ type Queries interface {
 	List(context.Context, uuid.UUID, transactions.Filter, pagination.Page) (pagination.Result[transactions.View], error)
 }
 type AccountQueries interface {
-	List(context.Context, pagination.Page) (pagination.Result[accounts.AccountView], error)
+	List(context.Context, uuid.UUID, accountmodels.Filter, pagination.Page) (pagination.Result[accounts.AccountView], error)
 }
 type CategoryQueries interface {
 	List(context.Context, uuid.UUID, pagination.Page) (pagination.Result[categories.Category], error)
@@ -52,11 +53,22 @@ type pageData struct {
 	Categories                                                      []categories.Category
 	FilterAccount, FilterCategory, FilterType, FilterFrom, FilterTo string
 	Page                                                            int
+	Total, From, To                                                 int
 	PreviousURL, NextURL                                            string
 }
 
+type transactionDayGroup struct {
+	Day   time.Time
+	Items []transactions.View
+}
+
+func transactionFiltersActive(data pageData) bool {
+	return data.FilterAccount != "" || data.FilterCategory != "" || data.FilterType != "" ||
+		data.FilterFrom != "" || data.FilterTo != ""
+}
+
 type transactionFormData struct {
-	Title, Intro, Action, SubmitLabel                                         string
+	Title, Intro, Action, DeleteAction, SubmitLabel                           string
 	AccountID, CategoryID, Type, Amount, OccurredAt, OccurredUTC, Description string
 	TimezoneOffset, Error                                                     string
 	ActiveAccounts                                                            []accounts.AccountView
@@ -100,6 +112,14 @@ func (h *Handler) newForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := newTransactionForm(references, clock.Now().UTC())
+	if requested := r.URL.Query().Get("account_id"); requested != "" {
+		for _, account := range references.ActiveAccounts {
+			if account.UUID.String() == requested {
+				form.AccountID = requested
+				break
+			}
+		}
+	}
 	h.renderForm(w, r, http.StatusOK, form, false)
 }
 
@@ -157,6 +177,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 	form := readForm(r, true)
 	form.Action = "/transactions/" + id.String() + "/update"
+	form.DeleteAction = "/transactions/" + id.String() + "/delete"
 	input, err := parseInput(form)
 	if err == nil {
 		err = h.commands.Update(r.Context(), userID, id, input)
@@ -217,6 +238,10 @@ func (h *Handler) showList(w http.ResponseWriter, r *http.Request, status int) {
 	data := pageData{
 		Transactions: list.Items, Accounts: references.value.Accounts, Categories: references.value.Categories,
 		FilterAccount: r.URL.Query().Get("account_id"), FilterCategory: r.URL.Query().Get("category_id"), FilterType: r.URL.Query().Get("type"), FilterFrom: r.URL.Query().Get("occurred_from"), FilterTo: r.URL.Query().Get("occurred_to"), Page: page.Number,
+		Total: list.Total,
+	}
+	if len(data.Transactions) > 0 {
+		data.From, data.To = page.Offset()+1, page.Offset()+len(data.Transactions)
 	}
 	if page.Number > 1 {
 		data.PreviousURL = pageURL(r.URL.Query(), page.Number-1)
@@ -235,7 +260,7 @@ func (h *Handler) references(ctx context.Context, userID uuid.UUID) (referenceDa
 	accountsResult := make(chan queryResult[pagination.Result[accounts.AccountView]], 1)
 	categoriesResult := make(chan queryResult[pagination.Result[categories.Category]], 1)
 	go func() {
-		value, err := h.accountQueries.List(ctx, pagination.New(1, pagination.MaxPageSize))
+		value, err := h.accountQueries.List(ctx, userID, accountmodels.Filter{}, pagination.New(1, pagination.MaxPageSize))
 		accountsResult <- queryResult[pagination.Result[accounts.AccountView]]{value, err}
 	}()
 	go func() {
@@ -294,7 +319,8 @@ func (h *Handler) success(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/transactions", http.StatusSeeOther)
 		return
 	}
-	h.showList(w, r, http.StatusOK)
+	w.Header().Set("HX-Trigger", "transactionChanged")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func newTransactionForm(refs referenceData, now time.Time) transactionFormData {
@@ -307,7 +333,7 @@ func newTransactionForm(refs referenceData, now time.Time) transactionFormData {
 
 func editTransactionForm(item transactions.View, refs referenceData) transactionFormData {
 	accountID := item.AccountID.String()
-	return transactionFormData{Title: "Edit transaction", Intro: "Correct the recorded movement while keeping its account currency visible.", Action: "/transactions/" + item.ID.String() + "/update", SubmitLabel: "Save transaction", AccountID: accountID, CategoryID: item.CategoryID.String(), Type: string(item.Type), Amount: amount(item.AmountCents), OccurredAt: item.OccurredAt.UTC().Format("2006-01-02T15:04"), OccurredUTC: item.OccurredAt.UTC().Format(time.RFC3339), Description: item.Description, ActiveAccounts: entryAccounts(refs, accountID), Categories: refs.Categories, Edit: true}
+	return transactionFormData{Title: "Edit transaction", Intro: "Correct the recorded movement while keeping its account currency visible.", Action: "/transactions/" + item.ID.String() + "/update", DeleteAction: "/transactions/" + item.ID.String() + "/delete", SubmitLabel: "Save transaction", AccountID: accountID, CategoryID: item.CategoryID.String(), Type: string(item.Type), Amount: amount(item.AmountCents), OccurredAt: item.OccurredAt.UTC().Format("2006-01-02T15:04"), OccurredUTC: item.OccurredAt.UTC().Format(time.RFC3339), Description: item.Description, ActiveAccounts: entryAccounts(refs, accountID), Categories: refs.Categories, Edit: true}
 }
 
 func entryAccounts(refs referenceData, selected string) []accounts.AccountView {
@@ -399,11 +425,15 @@ func parseFilter(values url.Values) (transactions.Filter, error) {
 }
 
 func isTransactionValidationError(err error) bool {
-	return errors.Is(err, transactions.ErrInvalidInput) || errors.Is(err, transactions.ErrInvalidType) || errors.Is(err, transactions.ErrCategoryType) || errors.Is(err, transactions.ErrAccountNotFound) || errors.Is(err, transactions.ErrCategoryNotFound) || errors.Is(err, money.ErrInvalidAmount)
+	return errors.Is(err, transactions.ErrInvalidInput) || errors.Is(err, transactions.ErrInvalidType) || errors.Is(err, transactions.ErrCategoryType) || errors.Is(err, transactions.ErrAccountNotFound) || errors.Is(err, transactions.ErrCategoryNotFound) || errors.Is(err, transactions.ErrBeforeAccountOpening) || errors.Is(err, transactions.ErrAccountArchived) || errors.Is(err, money.ErrInvalidAmount)
 }
 
 func transactionValidationMessage(err error) string {
 	switch {
+	case errors.Is(err, transactions.ErrBeforeAccountOpening):
+		return "Choose a date on or after the account opening balance date."
+	case errors.Is(err, transactions.ErrAccountArchived):
+		return "Unarchive the account before adding new activity."
 	case errors.Is(err, transactions.ErrCategoryType):
 		return "Choose a category that matches the transaction type."
 	case errors.Is(err, transactions.ErrAccountNotFound):
@@ -427,8 +457,22 @@ func pageURL(values url.Values, page int) string {
 	copyValues.Set("page", strconv.Itoa(page))
 	return "/transactions?" + copyValues.Encode()
 }
-func amount(cents int64) string              { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
-func occurredDisplay(value time.Time) string { return value.UTC().Format("02 Jan 2006 15:04 UTC") }
+func amount(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+func transactionDayGroups(items []transactions.View) []transactionDayGroup {
+	groups := make([]transactionDayGroup, 0, len(items))
+	for _, item := range items {
+		day := item.OccurredAt.UTC().Truncate(24 * time.Hour)
+		if len(groups) == 0 || !groups[len(groups)-1].Day.Equal(day) {
+			groups = append(groups, transactionDayGroup{Day: day})
+		}
+		groups[len(groups)-1].Items = append(groups[len(groups)-1].Items, item)
+	}
+	return groups
+}
+
+func transactionDayWeekday(value time.Time) string { return value.UTC().Format("Mon") }
+func transactionDayPrimary(value time.Time) string { return value.UTC().Format("02 Jan") }
+func transactionDayYear(value time.Time) string    { return value.UTC().Format("2006") }
 func signedAmount(item transactions.View) string {
 	sign := "−"
 	if item.Type == transactions.Income {
@@ -437,11 +481,26 @@ func signedAmount(item transactions.View) string {
 	return sign + item.CurrencySymbol + amount(item.AmountCents) + " " + item.CurrencyCode
 }
 
+func balanceDisplay(item transactions.View) string {
+	cents, sign := item.BalanceAfterCents, ""
+	if cents < 0 {
+		sign, cents = "−", -cents
+	}
+	return fmt.Sprintf("%s%s%s %s", sign, item.CurrencySymbol, amount(cents), item.CurrencyCode)
+}
+
 func transactionTone(value transactions.Type) string {
 	if value == transactions.Income {
 		return "text-positive"
 	}
 	return "text-negative"
+}
+
+func balanceTone(cents int64) string {
+	if cents < 0 {
+		return "text-negative"
+	}
+	return "text-positive"
 }
 
 func principal(r *http.Request) (uuid.UUID, bool) {

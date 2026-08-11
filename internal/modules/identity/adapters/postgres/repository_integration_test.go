@@ -107,12 +107,36 @@ func TestIdentitySessionAndProfileLifecycle(t *testing.T) {
 		t.Fatalf("unexpected saved profile: %+v, %v", current, err)
 	}
 
-	if err = identityCommands.Logout(ctx, token); err != nil {
+	secondToken, err := identityCommands.Login(
+		ctx, "user@example.com", "correct-horse-battery-staple", "integration-test-2", "127.0.0.1",
+	)
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = identityQueries.Authenticate(ctx, token)
-	if !errors.Is(err, identity.ErrUnauthenticated) {
-		t.Fatalf("expected revoked session to be rejected, got %v", err)
+	if err = identityCommands.ChangePassword(
+		ctx, principal.UserID, "correct-horse-battery-staple", "new-correct-horse-battery-staple",
+	); err != nil {
+		t.Fatal(err)
+	}
+	for _, revokedToken := range []string{token, secondToken} {
+		_, err = identityQueries.Authenticate(ctx, revokedToken)
+		if !errors.Is(err, identity.ErrUnauthenticated) {
+			t.Fatalf("expected password change to revoke session, got %v", err)
+		}
+	}
+	if _, err = identityCommands.Login(
+		ctx, "user@example.com", "correct-horse-battery-staple", "integration-test", "127.0.0.1",
+	); !errors.Is(err, identity.ErrInvalidCredentials) {
+		t.Fatalf("expected old password to be rejected, got %v", err)
+	}
+	newToken, err := identityCommands.Login(
+		ctx, "user@example.com", "new-correct-horse-battery-staple", "integration-test", "127.0.0.1",
+	)
+	if err != nil {
+		t.Fatalf("expected new password to be accepted, got %v", err)
+	}
+	if err = identityCommands.Logout(ctx, newToken); err != nil {
+		t.Fatal(err)
 	}
 }
 

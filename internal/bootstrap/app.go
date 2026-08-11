@@ -108,9 +108,9 @@ func BuildHTTPDependencies(
 	profileQueries := profilequeries.NewService(profileRepository)
 	dependencies := finhttp.NewDependencies(
 		identityHandler,
-		profileweb.NewHandler(profileCommands, profileQueries),
+		profileweb.NewHandler(profileCommands, profileQueries, identityCommands),
 		accountshttp.NewHandler(accountCommands, accountQueries),
-		accountsweb.NewHandler(accountCommands, accountQueries, currencyQueries),
+		accountsweb.NewHandler(accountCommands, accountQueries, transactionQueries, currencyQueries),
 		currencieshttp.NewHandler(currencyCommands, currencyQueries),
 		currenciesweb.NewHandler(currencyCommands, currencyQueries),
 		categorieshttp.NewHandler(categoryCommands, categoryQueries),

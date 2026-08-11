@@ -401,6 +401,25 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "accounts.Type": {
+            "type": "string",
+            "enum": [
+                "checking",
+                "savings",
+                "cash",
+                "credit_card",
+                "investment",
+                "other"
+            ],
+            "x-enum-varnames": [
+                "Checking",
+                "Savings",
+                "Cash",
+                "CreditCard",
+                "Investment",
+                "Other"
+            ]
+        },
         "api.Pagination": {
             "type": "object",
             "properties": {
@@ -477,11 +496,35 @@ const docTemplate = `{
         "http.AccountView": {
             "type": "object",
             "properties": {
+                "archived": {
+                    "type": "boolean"
+                },
                 "currency": {
                     "$ref": "#/definitions/internal_modules_accounts_adapters_http.CurrencyView"
                 },
+                "current_balance_cents": {
+                    "type": "integer"
+                },
+                "include_in_position": {
+                    "type": "boolean"
+                },
+                "last_activity_at": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
+                },
+                "opening_balance_at": {
+                    "type": "string"
+                },
+                "opening_balance_cents": {
+                    "type": "integer"
+                },
+                "transaction_count": {
+                    "type": "integer"
+                },
+                "type": {
+                    "$ref": "#/definitions/accounts.Type"
                 },
                 "uuid": {
                     "type": "string"
@@ -494,7 +537,19 @@ const docTemplate = `{
                 "currency_code": {
                     "type": "string"
                 },
+                "include_in_position": {
+                    "type": "boolean"
+                },
                 "name": {
+                    "type": "string"
+                },
+                "opening_balance": {
+                    "type": "string"
+                },
+                "opening_balance_at": {
+                    "type": "string"
+                },
+                "type": {
                     "type": "string"
                 }
             }
@@ -502,7 +557,16 @@ const docTemplate = `{
         "http.UpdateAccountRequest": {
             "type": "object",
             "properties": {
+                "include_in_position": {
+                    "type": "boolean"
+                },
                 "name": {
+                    "type": "string"
+                },
+                "opening_balance": {
+                    "type": "string"
+                },
+                "type": {
                     "type": "string"
                 }
             }

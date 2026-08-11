@@ -1,23 +1,29 @@
 package components
 
 templ Alert(message string) {
-if message != "" {
-<p class="alert alert--error" role="alert">{ message }</p>
+	if message != "" {
+		<p class="alert alert--error" role="alert">{ message }</p>
+	}
 }
+
+templ Notice(message string) {
+	if message != "" {
+		<p class="alert alert--success" role="status">{ message }</p>
+	}
 }
 
 templ FieldError(id string, message string) {
-if message != "" {
-<small id={ id } class="field-error">{ message }</small>
-}
+	if message != "" {
+		<small id={ id } class="field-error">{ message }</small>
+	}
 }
 
 templ EmptyState(message string) {
-<div class="empty-state">
-	<p>{ message }</p>
-</div>
+	<div class="empty-state">
+		<p>{ message }</p>
+	</div>
 }
 
 templ StatusBadge(label string, tone string) {
-<span class={ "badge badge--" + tone }>{ label }</span>
+	<span class={ "badge badge--" + tone }>{ label }</span>
 }

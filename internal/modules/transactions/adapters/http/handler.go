@@ -247,7 +247,7 @@ func ids(r *http.Request, w http.ResponseWriter) (uuid.UUID, uuid.UUID, bool) {
 
 func writeError(r *http.Request, w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, transactions.ErrInvalidInput), errors.Is(err, transactions.ErrInvalidType), errors.Is(err, transactions.ErrCategoryType), errors.Is(err, money.ErrInvalidAmount):
+	case errors.Is(err, transactions.ErrInvalidInput), errors.Is(err, transactions.ErrInvalidType), errors.Is(err, transactions.ErrCategoryType), errors.Is(err, transactions.ErrBeforeAccountOpening), errors.Is(err, transactions.ErrAccountArchived), errors.Is(err, money.ErrInvalidAmount):
 		problem(r, w, 400, "INVALID_TRANSACTION", err.Error())
 	case errors.Is(err, transactions.ErrAccountNotFound), errors.Is(err, transactions.ErrCategoryNotFound):
 		problem(r, w, 400, "INVALID_REFERENCE", err.Error())

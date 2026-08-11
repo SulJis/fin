@@ -2,9 +2,10 @@ package commands
 
 import (
 	"context"
-	"github.com/google/uuid"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/suljis/fin/internal/clock"
 	"github.com/suljis/fin/internal/id"

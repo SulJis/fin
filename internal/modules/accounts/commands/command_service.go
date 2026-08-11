@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+
 	"github.com/google/uuid"
 
 	"github.com/suljis/fin/internal/clock"
@@ -26,9 +27,9 @@ func NewService(
 	return &CommandService{repository: repository, txManager: txManager, ids: ids, clock: clock}
 }
 
-func (s *CommandService) Create(ctx context.Context, name, currencyCode string) (uuid.UUID, error) {
+func (s *CommandService) Create(ctx context.Context, userID uuid.UUID, input accounts.Input) (uuid.UUID, error) {
 	now := s.clock.Now().UTC()
-	account, err := accounts.New(s.ids.New(), name, currencyCode, now)
+	account, err := accounts.NewOwned(s.ids.New(), userID, input, now)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -39,32 +40,32 @@ func (s *CommandService) Create(ctx context.Context, name, currencyCode string) 
 	return account.ID(), nil
 }
 
-func (s *CommandService) Rename(ctx context.Context, id uuid.UUID, name string) error {
+func (s *CommandService) Update(ctx context.Context, userID, id uuid.UUID, input accounts.Input) error {
 	now := s.clock.Now().UTC()
-	return s.change(ctx, id, func(account *accounts.Account) error {
-		return account.Rename(name, now)
+	return s.change(ctx, userID, id, func(account *accounts.Account) error {
+		return account.Update(input, now)
 	})
 }
 
-func (s *CommandService) Archive(ctx context.Context, id uuid.UUID) error {
+func (s *CommandService) Archive(ctx context.Context, userID, id uuid.UUID) error {
 	now := s.clock.Now().UTC()
-	return s.change(ctx, id, func(account *accounts.Account) error {
+	return s.change(ctx, userID, id, func(account *accounts.Account) error {
 		account.Archive(now)
 		return nil
 	})
 }
 
-func (s *CommandService) Unarchive(ctx context.Context, id uuid.UUID) error {
+func (s *CommandService) Unarchive(ctx context.Context, userID, id uuid.UUID) error {
 	now := s.clock.Now().UTC()
-	return s.change(ctx, id, func(account *accounts.Account) error {
+	return s.change(ctx, userID, id, func(account *accounts.Account) error {
 		account.Unarchive(now)
 		return nil
 	})
 }
 
-func (s *CommandService) Delete(ctx context.Context, id uuid.UUID) error {
+func (s *CommandService) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	return s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
-		account, err := s.repository.Get(txCtx, id)
+		account, err := s.repository.Get(txCtx, userID, id)
 		if err != nil {
 			return err
 		}
@@ -73,12 +74,11 @@ func (s *CommandService) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *CommandService) change(
-	ctx context.Context,
-	id uuid.UUID,
+	ctx context.Context, userID, id uuid.UUID,
 	change func(*accounts.Account) error,
 ) error {
 	return s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
-		account, err := s.repository.Get(txCtx, id)
+		account, err := s.repository.Get(txCtx, userID, id)
 		if err != nil {
 			return err
 		}

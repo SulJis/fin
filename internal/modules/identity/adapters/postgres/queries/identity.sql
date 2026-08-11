@@ -1,11 +1,21 @@
+-- name: GetUser :one
+SELECT id, email, password_hash, updated_at
+FROM identity.users
+WHERE id = $1;
+
 -- name: GetUserByEmail :one
-SELECT id, email, password_hash
+SELECT id, email, password_hash, updated_at
 FROM identity.users
 WHERE email = $1;
 
 -- name: AddUser :exec
 INSERT INTO identity.users (id, email, password_hash)
 VALUES ($1, $2, $3);
+
+-- name: SaveUser :exec
+UPDATE identity.users
+SET password_hash = $2, updated_at = $3
+WHERE id = $1;
 
 -- name: AddSession :exec
 INSERT INTO identity.sessions (
@@ -25,3 +35,8 @@ WHERE identity.sessions.token_hash = $1
 UPDATE identity.sessions
 SET revoked_at = $2, last_used_at = $2
 WHERE token_hash = $1 AND revoked_at IS NULL;
+
+-- name: RevokeSessions :exec
+UPDATE identity.sessions
+SET revoked_at = $2, last_used_at = $2
+WHERE user_id = $1 AND revoked_at IS NULL;

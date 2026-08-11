@@ -81,8 +81,33 @@ func (q *Queries) GetPrincipalBySessionHash(ctx context.Context, arg GetPrincipa
 	return i, err
 }
 
+const getUser = `-- name: GetUser :one
+SELECT id, email, password_hash, updated_at
+FROM identity.users
+WHERE id = $1
+`
+
+type GetUserRow struct {
+	ID           pgtype.UUID
+	Email        string
+	PasswordHash string
+	UpdatedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (GetUserRow, error) {
+	row := q.db.QueryRow(ctx, getUser, id)
+	var i GetUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash
+SELECT id, email, password_hash, updated_at
 FROM identity.users
 WHERE email = $1
 `
@@ -91,12 +116,18 @@ type GetUserByEmailRow struct {
 	ID           pgtype.UUID
 	Email        string
 	PasswordHash string
+	UpdatedAt    pgtype.Timestamptz
 }
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, email)
 	var i GetUserByEmailRow
-	err := row.Scan(&i.ID, &i.Email, &i.PasswordHash)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.UpdatedAt,
+	)
 	return i, err
 }
 
@@ -113,5 +144,38 @@ type RevokeSessionParams struct {
 
 func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
 	_, err := q.db.Exec(ctx, revokeSession, arg.TokenHash, arg.RevokedAt)
+	return err
+}
+
+const revokeSessions = `-- name: RevokeSessions :exec
+UPDATE identity.sessions
+SET revoked_at = $2, last_used_at = $2
+WHERE user_id = $1 AND revoked_at IS NULL
+`
+
+type RevokeSessionsParams struct {
+	UserID    pgtype.UUID
+	RevokedAt pgtype.Timestamptz
+}
+
+func (q *Queries) RevokeSessions(ctx context.Context, arg RevokeSessionsParams) error {
+	_, err := q.db.Exec(ctx, revokeSessions, arg.UserID, arg.RevokedAt)
+	return err
+}
+
+const saveUser = `-- name: SaveUser :exec
+UPDATE identity.users
+SET password_hash = $2, updated_at = $3
+WHERE id = $1
+`
+
+type SaveUserParams struct {
+	ID           pgtype.UUID
+	PasswordHash string
+	UpdatedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) SaveUser(ctx context.Context, arg SaveUserParams) error {
+	_, err := q.db.Exec(ctx, saveUser, arg.ID, arg.PasswordHash, arg.UpdatedAt)
 	return err
 }

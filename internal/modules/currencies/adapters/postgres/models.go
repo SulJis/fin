@@ -11,6 +11,52 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccountType string
+
+const (
+	AccountTypeChecking   AccountType = "checking"
+	AccountTypeSavings    AccountType = "savings"
+	AccountTypeCash       AccountType = "cash"
+	AccountTypeCreditCard AccountType = "credit_card"
+	AccountTypeInvestment AccountType = "investment"
+	AccountTypeOther      AccountType = "other"
+)
+
+func (e *AccountType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AccountType(s)
+	case string:
+		*e = AccountType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AccountType: %T", src)
+	}
+	return nil
+}
+
+type NullAccountType struct {
+	AccountType AccountType
+	Valid       bool // Valid is true if AccountType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAccountType) Scan(value interface{}) error {
+	if value == nil {
+		ns.AccountType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AccountType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAccountType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AccountType), nil
+}
+
 type TransactionType string
 
 const (
@@ -54,14 +100,42 @@ func (ns NullTransactionType) Value() (driver.Value, error) {
 }
 
 type Account struct {
-	ID         pgtype.UUID
-	Name       string
-	CurrencyID pgtype.UUID
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	ArchivedAt pgtype.Timestamptz
-	DeletedAt  pgtype.Timestamptz
-	Version    int64
+	ID                  pgtype.UUID
+	Name                string
+	CurrencyID          pgtype.UUID
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	ArchivedAt          pgtype.Timestamptz
+	DeletedAt           pgtype.Timestamptz
+	Version             int64
+	UserID              pgtype.UUID
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+}
+
+type AccountOwnerMap struct {
+	AccountID   pgtype.UUID
+	UserID      pgtype.UUID
+	OwnerNumber int64
+}
+
+type AccountOwnershipQuarantine struct {
+	ID                  pgtype.UUID
+	Name                string
+	CurrencyID          pgtype.UUID
+	AccountType         AccountType
+	OpeningBalanceCents int64
+	OpeningBalanceAt    pgtype.Timestamptz
+	IncludeInPosition   bool
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	ArchivedAt          pgtype.Timestamptz
+	DeletedAt           pgtype.Timestamptz
+	Version             int64
+	QuarantineReason    string
+	QuarantinedAt       pgtype.Timestamptz
 }
 
 type Category struct {
@@ -72,6 +146,12 @@ type Category struct {
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
 	DeletedAt pgtype.Timestamptz
+}
+
+type ClonedAccount struct {
+	OriginalID pgtype.UUID
+	UserID     pgtype.UUID
+	ClonedID   pgtype.UUID
 }
 
 type Currency struct {

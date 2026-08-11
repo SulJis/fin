@@ -6,10 +6,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/suljis/fin/internal/clock"
 	"github.com/suljis/fin/internal/id"
 	"github.com/suljis/fin/internal/modules/identity"
 	"github.com/suljis/fin/internal/transaction"
+)
+
+var (
+	ErrInvalidCurrentPassword = identity.ErrInvalidCurrentPassword
+	ErrInvalidPassword        = identity.ErrInvalidPassword
+	ErrPasswordUnchanged      = identity.ErrPasswordUnchanged
 )
 
 type Service struct {
@@ -117,6 +125,42 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	}
 	now := s.clock.Now().UTC()
 	return s.repository.RevokeSession(ctx, identity.HashToken(token), now)
+}
+
+func (s *Service) ChangePassword(
+	ctx context.Context,
+	userID uuid.UUID,
+	currentPassword, newPassword string,
+) error {
+	if len(newPassword) < 8 || len(newPassword) > 72 {
+		return identity.ErrInvalidPassword
+	}
+	user, err := s.repository.GetUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return identity.ErrUnauthenticated
+	}
+	if err = s.passwords.Compare(ctx, user.PasswordHash, currentPassword); err != nil {
+		return identity.ErrInvalidCurrentPassword
+	}
+	if err = s.passwords.Compare(ctx, user.PasswordHash, newPassword); err == nil {
+		return identity.ErrPasswordUnchanged
+	}
+	passwordHash, err := s.passwords.Hash(ctx, newPassword)
+	if err != nil {
+		return err
+	}
+	now := s.clock.Now().UTC()
+	user.PasswordHash = passwordHash
+	user.UpdatedAt = now
+	return s.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+		if saveErr := s.repository.SaveUser(txCtx, *user); saveErr != nil {
+			return saveErr
+		}
+		return s.repository.RevokeSessions(txCtx, userID, now)
+	})
 }
 
 func normalizeEmail(raw string) (string, error) {

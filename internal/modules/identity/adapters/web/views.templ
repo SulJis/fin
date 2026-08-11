@@ -2,7 +2,9 @@ package web
 
 import "github.com/suljis/fin/internal/delivery/http/webui/components"
 
-templ loginPage(data formData) { @components.PublicPage("Sign in — Fin", loginForm(data)) }
+templ loginPage(data formData) {
+	@components.PublicPage("Sign in — Fin", loginForm(data))
+}
 
 templ loginForm(data formData) {
 	<main id="identity-content" class="auth-card">
@@ -12,6 +14,7 @@ templ loginForm(data formData) {
 }
 
 templ loginFields(data formData) {
+	@components.Notice(data.Notice)
 	@components.Alert(data.Error)
 	<form method="post" action="/login" hx-post="/login" hx-target="#identity-content" hx-swap="outerHTML">
 		<div class="form-grid form-grid--single">
@@ -22,7 +25,9 @@ templ loginFields(data formData) {
 	</form>
 }
 
-templ registerPage(data formData) { @components.PublicPage("Create account — Fin", registerForm(data)) }
+templ registerPage(data formData) {
+	@components.PublicPage("Create account — Fin", registerForm(data))
+}
 
 templ registerForm(data formData) {
 	<main id="identity-content" class="auth-card">
@@ -35,10 +40,12 @@ templ registerFields(data formData) {
 	@components.Alert(data.Error)
 	<form method="post" action="/register" hx-post="/register" hx-target="#identity-content" hx-swap="outerHTML">
 		<div class="form-grid form-grid--single">
-			<label class="field" for="register-email">Email<input id="register-email" name="email" type="email" autocomplete="email" value={ data.Email } required aria-invalid={ validationState(data.EmailError) } aria-describedby={ errorReference("register-email-error", data.EmailError) }/>
+			<label class="field" for="register-email">
+				Email<input id="register-email" name="email" type="email" autocomplete="email" value={ data.Email } required aria-invalid={ validationState(data.EmailError) } aria-describedby={ errorReference("register-email-error", data.EmailError) }/>
 				@components.FieldError("register-email-error", data.EmailError)
 			</label>
-			<label class="field" for="register-password">Password<input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-invalid={ validationState(data.PasswordError) } aria-describedby={ errorReference("register-password-error", data.PasswordError) }/>
+			<label class="field" for="register-password">
+				Password<input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-invalid={ validationState(data.PasswordError) } aria-describedby={ errorReference("register-password-error", data.PasswordError) }/>
 				@components.FieldError("register-password-error", data.PasswordError)
 			</label>
 			<div class="form-actions"><button type="submit">Create account</button></div>
@@ -46,10 +53,16 @@ templ registerFields(data formData) {
 	</form>
 }
 
-templ errorPage() { @components.PublicPage("Error — Fin", errorContent()) }
+templ errorPage() {
+	@components.PublicPage("Error — Fin", errorContent())
+}
+
 templ errorContent() {
 	<main id="identity-content" class="auth-card">
 		@components.Panel("identity-error", "Something went wrong", nil, identityErrorMessage())
 	</main>
 }
-templ identityErrorMessage() { <p>Please try again.</p> }
+
+templ identityErrorMessage() {
+	<p>Please try again.</p>
+}

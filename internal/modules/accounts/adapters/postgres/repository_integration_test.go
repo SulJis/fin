@@ -47,7 +47,11 @@ func TestRepositoryCollectionLifecycleAndOptimisticLocking(t *testing.T) {
 	t.Cleanup(pool.Close)
 	repository := accountspostgres.NewRepository(pool)
 	now := time.Date(2026, time.July, 11, 10, 0, 0, 0, time.UTC)
-	account, err := accounts.New(uuid.New(), "Cash", "usd", now)
+	userID := uuid.New()
+	if _, err = pool.Exec(ctx, `INSERT INTO identity.users (id, email, password_hash) VALUES ($1, $2, 'test')`, userID, userID.String()+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	account, err := accounts.NewOwned(uuid.New(), userID, accounts.Input{Name: "Cash", CurrencyCode: "usd", Type: "cash", OpeningBalanceCents: 12500, OpeningBalanceAt: now, IncludeInPosition: true}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,11 +62,11 @@ func TestRepositoryCollectionLifecycleAndOptimisticLocking(t *testing.T) {
 	if stored.CurrencyCode() != "USD" || stored.Version() != 1 {
 		t.Fatalf("unexpected stored account")
 	}
-	view, err := repository.GetView(ctx, stored.ID())
-	if err != nil || view.Currency.Code != "USD" || view.Currency.Name != "US Dollar" {
+	view, err := repository.GetView(ctx, userID, stored.ID())
+	if err != nil || view.Currency.Code != "USD" || view.Currency.Name != "US Dollar" || view.CurrentBalanceCents != 12500 {
 		t.Fatalf("unexpected account view: %+v, %v", view, err)
 	}
-	list, err := repository.List(ctx, pagination.New(1, 10))
+	list, err := repository.List(ctx, userID, accounts.Filter{}, pagination.New(1, 10))
 	if err != nil || list.Total != 1 || len(list.Items) != 1 {
 		t.Fatalf("unexpected account list: %+v, %v", list, err)
 	}
@@ -87,7 +91,7 @@ func TestRepositoryCollectionLifecycleAndOptimisticLocking(t *testing.T) {
 	if err = repository.Remove(ctx, stored); err != nil {
 		t.Fatal(err)
 	}
-	_, err = repository.Get(ctx, stored.ID())
+	_, err = repository.Get(ctx, userID, stored.ID())
 	if !errors.Is(err, accounts.ErrNotFound) {
 		t.Fatalf("expected not found, got %v", err)
 	}

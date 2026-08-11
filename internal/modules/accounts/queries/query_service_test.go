@@ -13,22 +13,28 @@ import (
 
 type readRepositoryFake struct{ page pagination.Page }
 
-func (f *readRepositoryFake) GetView(context.Context, uuid.UUID) (accounts.AccountView, error) {
+func (f *readRepositoryFake) GetView(context.Context, uuid.UUID, uuid.UUID) (accounts.AccountView, error) {
 	return accounts.AccountView{}, nil
 }
 
 func (f *readRepositoryFake) List(
 	_ context.Context,
+	_ uuid.UUID,
+	_ accounts.Filter,
 	page pagination.Page,
 ) (pagination.Result[accounts.AccountView], error) {
 	f.page = page
 	return pagination.Result[accounts.AccountView]{Page: page}, nil
 }
 
+func (f *readRepositoryFake) Position(context.Context, uuid.UUID) ([]accounts.CurrencyPosition, error) {
+	return nil, nil
+}
+
 func TestQueryServicePassesSharedPageToReadRepository(t *testing.T) {
 	repository := &readRepositoryFake{}
 	page := pagination.New(2, 25)
-	_, err := queries.NewService(repository).List(context.Background(), page)
+	_, err := queries.NewService(repository).List(context.Background(), uuid.New(), accounts.Filter{}, page)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,11 +15,14 @@ type Principal struct {
 }
 
 type Repository interface {
+	GetUser(context.Context, uuid.UUID) (*User, error)
 	GetUserByEmail(context.Context, string) (*User, error)
 	AddUser(context.Context, User) error
+	SaveUser(context.Context, User) error
 	AddSession(context.Context, Session) error
 	GetPrincipalBySessionHash(context.Context, []byte, time.Time) (Principal, error)
 	RevokeSession(context.Context, []byte, time.Time) error
+	RevokeSessions(context.Context, uuid.UUID, time.Time) error
 }
 
 type PasswordHasher interface {

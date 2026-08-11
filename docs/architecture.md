@@ -22,7 +22,8 @@ Application services contain orchestration, validation, authorization, and trans
 
 Identity and profile are separate feature boundaries. The browser uses revocable, opaque session
 credentials in an HTTP-only cookie; only a SHA-256 hash is persisted. Registration creates the user
-and initial session atomically, while profile data is optional and created on first update. HTML
+and initial session atomically. Changing a password verifies the current credential, then saves the
+new hash and revokes every session in one transaction. Profile data is optional and created on first update. HTML
 browser routes are mounted directly at the root (`/accounts`, `/transactions`, and similar) and
 require a valid session except for login, registration, the root navigation index, health, documentation,
 and static assets. JSON routes under `/api/v1` also require a valid session and return a JSON
@@ -104,6 +105,14 @@ projections for query services and may include joined display data that does not
 model. A command handler may perform a command and then query the resulting projection when an API
 response needs it.
 
+Accounts are presently owned by an authenticated user; the future household membership migration
+will replace that interim owner with a workspace scope. An account records a fixed currency and
+opening-balance timestamp, a signed opening balance, a practical account type, and whether it
+participates in native-currency position summaries. Transactions must share the account owner and
+cannot predate the opening-balance timestamp. Account balance and last-activity values are direct
+SQL read projections; account detail composes them with the transaction module's paginated activity
+query, which supplies running balances.
+
 This is not full CQRS. Do not add buses, separate read databases, asynchronous projections, or event sourcing without a measured need.
 
 ## Module collaboration
@@ -116,6 +125,9 @@ This is not full CQRS. Do not add buses, separate read databases, asynchronous p
   transaction scope and calls participating commands through the transaction context.
 - A composed read such as an overview page runs independent module queries concurrently and maps
   their projections into its own view model.
+- Until those module queries are available, the root overview renders a mock projection inside the
+  shared authenticated shell and page-heading contract. It must not import feature queries or imply
+  that the displayed values are current; panels can move into composed reads one at a time.
 
 ## Boundaries
 
@@ -158,11 +170,22 @@ The web application is the primary interface for general users.
   design tokens, reusable templ components, and local assets. Feature screens compose it through
   display-ready view models and retain ownership of feature-specific markup.
 - The shared layer lives under `internal/delivery/http/webui`. It owns the document and application
-  shells, active navigation, embedded `/assets/app.css` and `/assets/htmx.min.js`, and small
+  shells, active navigation, embedded application assets, locally vendored IBM Plex Sans and Mono
+  webfonts, and small
   presentation components. Feature templates preserve their own form fields, HTMX roots, and
   feature-specific tables.
+- Authenticated screens use one adaptive in-content page heading: top-level routes provide a title
+  and concise purpose, while nested routes add linked breadcrumb ancestors and keep the current
+  title visible. Page-specific controls such as Overview reporting context stay in the working
+  surface instead of creating a global top bar.
 - Support themes through semantic CSS tokens and progressively enhance server-owned workflows; do
   not couple the UI system to a client-side component framework.
+- Application CSS and JavaScript references carry one shared asset revision. Bump it whenever either
+  file changes so cached assets cannot run against newer server-rendered markup.
+- Primary record rows use a shared tactile selection contract: a real named link remains the
+  no-JavaScript path, its compact chevron link provides the explicit open control, and local
+  JavaScript lets clicks on unused row space follow that primary link. Rows with competing actions
+  do not use this contract.
 - Light and dark colors follow `prefers-color-scheme`; there is no client-side theme state. The
   canonical visual direction is `docs/design/07-structured-signal-spending.html`, while
   `docs/design/ui-system.html` showcases only production primitives against the production CSS.
@@ -174,9 +197,21 @@ The web application is the primary interface for general users.
 - Transaction date/time controls use the browser's current offset when JavaScript is available and
   convert the submitted wall time to UTC. The normal-form fallback is explicitly labelled and parsed
   as UTC; no timezone preference is persisted yet.
+- The transaction ledger is a day-grouped read surface. Server-rendered UTC groups preserve the
+  no-JavaScript table, while local UI code relabels and groups the already ordered rows by the
+  viewer's calendar day. Each group uses a row-spanning date header beside its entries; the compact
+  table action opens details, while deletion remains inside the edit surface. Its running balance is
+  calculated per account over the full ledger before list filters and pagination are applied.
+- Account create/edit uses the same drawer/full-page contract. Currency and opening date become
+  immutable after creation, while name, type, signed opening balance, and position inclusion remain
+  editable. Migration `000005` preserves accounts with no inferable owner in
+  `account_ownership_quarantine` for explicit operator recovery rather than guessing ownership.
 - Use HTMX for partial updates, filters, pagination, focused forms, and explicit inline editing.
 - Use small JavaScript modules or Alpine.js for local UI state.
-- Use a focused chart library for finance visualizations.
+- Use locally vendored D3.js for finance visualizations. Fin owns focused SVG chart renderers and
+  small shared primitives for lifecycle, resizing, formatting, theming, and accessibility rather
+  than a universal chart configuration layer. Charts receive display-ready data and never calculate
+  financial truth in the browser.
 - Keep root-level HTML routes separate from JSON routes under `/api/v1/...`.
 - Keep explicit view models so `templ` components do not affect services.
 

@@ -18,7 +18,11 @@ func TestRegisterRoutesServesLocalUIAssets(t *testing.T) {
 	}{
 		{path: "/assets/app.css", contentType: "text/css", content: "--color-bg"},
 		{path: "/assets/app.js", contentType: "text/javascript", content: "shouldSwap"},
+		{path: "/assets/charts.js", contentType: "text/javascript", content: "FinCharts"},
+		{path: "/assets/d3.v7.9.0.min.js", contentType: "text/javascript", content: "d3js.org v7.9.0"},
 		{path: "/assets/htmx.min.js", contentType: "text/javascript", content: "htmx"},
+		{path: "/assets/fonts/IBMPlexSans-Regular.woff2", contentType: "font/woff2", content: "wOF2"},
+		{path: "/assets/fonts/IBMPlexMono-Regular.woff2", contentType: "font/woff2", content: "wOF2"},
 	} {
 		request := httptest.NewRequest(http.MethodGet, test.path, nil)
 		response := httptest.NewRecorder()
