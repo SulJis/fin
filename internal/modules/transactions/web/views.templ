@@ -1,0 +1,238 @@
+package web
+
+import (
+	"fmt"
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
+	accounts "github.com/suljis/fin/internal/modules/accounts"
+	categories "github.com/suljis/fin/internal/modules/categories"
+)
+
+templ transactionsPage(data pageData) {
+	@components.AppPage("Transactions — Fin", components.NavigationTransactions, transactionsContent(data))
+}
+
+templ transactionsContent(data pageData) {
+	<main id="transactions-content" class="page">
+		@components.PageHeading("Transactions", "Inspect and maintain the household ledger without losing financial context.", nil, nil, transactionPageActions())
+		<div class="content-stack">
+			@components.Panel("transaction-filters", "Filter ledger", transactionFilterState(data), transactionFilters(data))
+			@components.Panel("transaction-list", "Transaction ledger", transactionResultState(data), transactionList(data))
+		</div>
+		@components.Drawer("Transaction")
+	</main>
+}
+
+templ transactionPageActions() {
+	@components.DrawerLink("New transaction", "/transactions/new", true)
+}
+
+templ transactionFilterState(data pageData) {
+	if transactionFiltersActive(data) {
+		@components.StatusBadge("Filtered", "positive")
+	} else {
+		@components.StatusBadge("All records", "muted")
+	}
+}
+
+templ transactionResultState(data pageData) {
+	if len(data.Transactions) == 0 {
+		<span class="record-count number">0 transactions</span>
+	} else {
+		<span class="record-count number">{ fmt.Sprintf("%d–%d of %d", data.From, data.To, data.Total) }</span>
+	}
+}
+
+templ transactionFilters(data pageData) {
+	<form class="filter-bar" method="get" action="/transactions" hx-get="/transactions" hx-target="#transactions-content" hx-swap="outerHTML">
+		<label>
+			Account
+			@accountFilter(data.Accounts, data.FilterAccount)
+		</label>
+		<label>
+			Category
+			@categoryFilter(data.Categories, data.FilterCategory)
+		</label>
+		<label>
+			Type
+			@filterTypeSelect(data.FilterType)
+		</label>
+		<label>From date<input type="date" name="occurred_from" value={ data.FilterFrom }/></label>
+		<label>To date<input type="date" name="occurred_to" value={ data.FilterTo }/></label>
+		<div class="filter-actions">
+			<button type="submit">Apply filters</button>
+			if transactionFiltersActive(data) {
+				<a class="button button--quiet" href="/transactions">Clear</a>
+			}
+		</div>
+	</form>
+}
+
+templ transactionList(data pageData) {
+	if len(data.Transactions) == 0 {
+		<div class="empty-state empty-state--action">
+			<div><p>No transactions match this view.</p><p><a href="/transactions/new">Add a transaction</a> or clear the filters.</p></div>
+		</div>
+	} else {
+		<div class="data-region" tabindex="0" role="region" aria-label="Transaction ledger">
+			<table class="data-table transaction-table" data-transaction-ledger>
+				<thead><tr><th scope="col" class="date-column">Date</th><th scope="col">Transaction</th><th scope="col" class="amount-column">Amount</th><th scope="col">Account</th><th scope="col" class="amount-column">Balance</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead>
+				for _, group := range transactionDayGroups(data.Transactions) {
+					<tbody data-transaction-day-group>
+						for index, item := range group.Items {
+							<tr data-transaction-row data-transaction-occurred={ item.OccurredAt.UTC().Format("2006-01-02T15:04:05Z07:00") }>
+								if index == 0 {
+									<th class="transaction-date-cell" scope="rowgroup" rowspan={ fmt.Sprint(len(group.Items)) } data-transaction-date-cell>
+										<time datetime={ group.Day.Format("2006-01-02") } data-transaction-day>
+											<span class="transaction-date-weekday">{ transactionDayWeekday(group.Day) }</span>
+											<span class="transaction-date-primary">{ transactionDayPrimary(group.Day) }</span>
+											<span class="transaction-date-year">{ transactionDayYear(group.Day) }</span>
+										</time>
+									</th>
+								}
+								<th scope="row"><span class="transaction-category">{ item.CategoryName }</span>
+									if item.Description != "" {
+										<small class="transaction-comment">{ item.Description }</small>
+									}
+								</th>
+								<td class={ "amount-column number " + transactionTone(item.Type) }>{ signedAmount(item) }</td>
+								<td><a href={ templ.SafeURL("/accounts/" + item.AccountID.String()) }>{ item.AccountName }</a><small class="table-meta number">{ item.CurrencyCode }</small></td>
+								<td class={ "amount-column number " + balanceTone(item.BalanceAfterCents) }>{ balanceDisplay(item) }</td>
+								<td class="row-actions">
+									@components.DrawerLink("Details", "/transactions/"+item.ID.String()+"/edit", false)
+								</td>
+							</tr>
+						}
+					</tbody>
+				}
+			</table>
+		</div>
+	}
+	@components.Pagination("Transaction pages", data.PreviousURL, data.Page, data.NextURL, "#transactions-content")
+}
+
+templ transactionFormPage(data transactionFormData) {
+	@components.AppPage(data.Title+" — Fin", components.NavigationTransactions, transactionFormPageContent(data))
+}
+
+templ transactionFormPageContent(data transactionFormData) {
+	<main class="page page--narrow">
+		@components.PageHeading(data.Title, "", []components.BreadcrumbItem{{Label: "Transactions", Href: "/transactions"}}, nil, transactionBackAction())
+		<section id="transaction-form" class="panel transaction-form-panel" aria-label={ data.Title }>
+			<div class="panel-body">@transactionForm(data)</div>
+		</section>
+	</main>
+}
+
+templ transactionBackAction() {
+	<a class="button button--quiet" href="/transactions">Back to ledger</a>
+}
+
+templ transactionForm(data transactionFormData) {
+	@components.Alert(data.Error)
+	<p class="drawer-intro">{ data.Intro }</p>
+	if len(data.ActiveAccounts) == 0 || len(data.Categories) == 0 {
+		<div class="prerequisite">
+			<strong>Complete the ledger setup first.</strong>
+			if len(data.ActiveAccounts) == 0 {
+				<p>Add or unarchive an account before recording activity.</p><a class="button button--primary" href="/accounts/new">Add account</a>
+			}
+			if len(data.Categories) == 0 {
+				<p>Add an income or expense category before recording activity.</p><a class="button button--primary" href="/categories">Manage categories</a>
+			}
+		</div>
+	} else {
+		<form class="drawer-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } hx-target="#form-drawer-content" hx-swap="innerHTML" data-transaction-form>
+			<input type="hidden" name="timezone_offset_minutes" value={ data.TimezoneOffset } data-timezone-offset/>
+			<fieldset class="drawer-section transaction-essential-fields">
+				<legend>Transaction</legend>
+				<div class="form-grid">
+					<div class="field field--wide">
+						<span>Type</span>
+						<div class="segmented-control" role="radiogroup" aria-label="Transaction type">
+							<label><input type="radio" name="type" value="expense" checked?={ data.Type == "expense" }/>Expense</label>
+							<label><input type="radio" name="type" value="income" checked?={ data.Type == "income" }/>Income</label>
+						</div>
+					</div>
+					<label class="field field--amount field--wide">Amount<div class="input-affix"><input name="amount" inputmode="decimal" value={ data.Amount } placeholder="0.00" autocomplete="off" required autofocus/><span data-account-currency>—</span></div></label>
+					<label class="field">
+						Account
+						@accountSelect(data.ActiveAccounts, data.AccountID)
+					</label>
+					<label class="field">
+						Category
+						@categorySelect(data.Categories, data.CategoryID)
+					</label>
+				</div>
+			</fieldset>
+			<details class="transaction-details" open?={ data.Edit || data.Description != "" || data.PreserveLocal }>
+				<summary>More details</summary>
+				<div class="transaction-details-fields">
+					<label class="field">Description<input name="description" value={ data.Description } placeholder="Merchant, source, or note" autocomplete="off"/></label>
+					<label class="field">Date and time <span class="field-label-note" data-timezone-label>UTC</span><input type="datetime-local" name="occurred_at" value={ data.OccurredAt } required data-occurred-input data-occurred-utc={ data.OccurredUTC } data-preserve-local?={ data.PreserveLocal }/></label>
+				</div>
+			</details>
+			<div class="form-actions"><button type="submit">{ data.SubmitLabel }</button><a class="button button--quiet" href="/transactions" data-drawer-close>Cancel</a></div>
+		</form>
+		if data.Edit && data.DeleteAction != "" {
+			<section class="transaction-delete-zone" aria-labelledby="transaction-delete-heading">
+				<div><h3 id="transaction-delete-heading">Delete transaction</h3><p>Remove this entry permanently from the ledger.</p></div>
+				<form method="post" action={ templ.SafeURL(data.DeleteAction) } hx-post={ data.DeleteAction } hx-confirm="Delete this transaction from the ledger?"><button class="button--danger-quiet" type="submit">Delete transaction</button></form>
+			</section>
+		}
+	}
+}
+
+templ accountSelect(items []accounts.AccountView, selected string) {
+	<select name="account_id" required aria-label="Account" data-account-select>
+		<option value="">Select account</option>
+		for _, account := range items {
+			<option value={ account.UUID.String() } selected?={ selected == account.UUID.String() } data-currency={ account.Currency.Code }>{ account.Name } — { account.Currency.Code }</option>
+		}
+	</select>
+}
+
+templ categorySelect(items []categories.Category, selected string) {
+	<select name="category_id" required aria-label="Category" data-category-select>
+		<option value="">Select category</option>
+		for _, category := range items {
+			<option value={ category.ID.String() } selected?={ selected == category.ID.String() } data-category-type={ string(category.Type) }>{ category.Name }</option>
+		}
+	</select>
+}
+
+templ accountFilter(items []accounts.AccountView, selected string) {
+	<select name="account_id" aria-label="Filter by account">
+		<option value="">All accounts</option>
+		for _, item := range items {
+			<option value={ item.UUID.String() } selected?={ selected == item.UUID.String() }>{ item.Name }</option>
+		}
+	</select>
+}
+
+templ categoryFilter(items []categories.Category, selected string) {
+	<select name="category_id" aria-label="Filter by category">
+		<option value="">All categories</option>
+		for _, item := range items {
+			<option value={ item.ID.String() } selected?={ selected == item.ID.String() }>{ item.Name }</option>
+		}
+	</select>
+}
+
+templ filterTypeSelect(selected string) {
+	<select name="type" aria-label="Filter by type"><option value="">All types</option><option value="income" selected?={ selected == "income" }>Income</option><option value="expense" selected?={ selected == "expense" }>Expense</option></select>
+}
+
+templ statusPage(status int, message string) {
+	@components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationTransactions, statusContent(status, message))
+}
+
+templ statusContent(status int, message string) {
+	<main class="page page--narrow">
+		@components.PageHeading("Request error "+fmt.Sprint(status), "", nil, nil, nil)
+		@components.Panel("transaction-error", "Unable to complete request", nil, transactionErrorMessage(message))
+	</main>
+}
+
+templ transactionErrorMessage(message string) {
+	<p>{ message }</p>
+}

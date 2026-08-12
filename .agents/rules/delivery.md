@@ -1,10 +1,10 @@
 # Delivery rules
 
 - Delivery adapters parse input, call a service/query, and map results or errors.
-- Keep feature delivery under `internal/modules/<feature>/adapters/http` for JSON and
-  `internal/modules/<feature>/adapters/web` for HTML. Shared server and response mechanics remain in
+- Keep feature delivery under `internal/modules/<feature>/http` for JSON and
+  `internal/modules/<feature>/web` for HTML. Shared server and response mechanics remain in
   `internal/delivery/http`.
-- Inject command and query APIs separately; composed screens call only public query packages and
+- Inject command and query APIs separately; composed screens call only public root query APIs and
   run independent module queries concurrently.
 - Keep `/...` HTML routes separate from `/api/v1/...` JSON routes.
 - Use templ and semantic HTML first; add HTMX when partial updates help.

@@ -1,104 +1,90 @@
 # Migration roadmap
 
-Move the current layered, in-memory codebase incrementally. Every phase should leave Fin runnable and tested.
+Fin's baseline is a PostgreSQL-backed modular monolith with password identity, revocable browser
+sessions, user-owned finance records, an internal JSON API, and a server-rendered templ/HTMX web
+application. Accounts, currencies, categories, transactions, identity, profile, and overview live as
+feature-root application packages with direct `postgres`, `http`, `web`, or `security` subpackages
+when needed.
 
-## 1. Protect the baseline
+The milestones below describe unfinished product work. Every increment should leave Fin runnable,
+migrated, and tested.
 
-- Add focused tests for account lifecycle and money behavior.
-- Keep current application and HTTP tests passing.
-- Treat memory adapters as temporary development/test implementations.
-- Remove accidental binaries and OS files from version control concerns.
+## 1. Complete ledger operations
 
-**Exit:** existing behavior is covered well enough to refactor safely.
+- Add atomic transfers as an intent-oriented operation; do not model them as two unrelated CRUD
+  transactions.
+- Keep exact integer-cent amounts, account opening baselines, and user authorization intact.
+- Give the transfer coordinator one transaction boundary and test rollback, conservation, and
+  concurrency-sensitive behavior against PostgreSQL.
+- Continue improving account and transaction workflows without introducing command buses, generic
+  repositories, or mandatory domain layers.
 
-## 2. Add PostgreSQL persistence
+**Exit:** income, expense, and transfer activity reconcile correctly and survive failures atomically.
 
-- Add account and currency migrations and sqlc queries.
-- Define narrow persistence ports from application-service needs.
-- Implement those ports in PostgreSQL adapters using pgx/sqlc.
-- Add a transaction abstraction only for atomic multi-step operations.
-- Make the PostgreSQL-backed JSON API the data boundary for the web application.
-- Integration-test queries, constraints, mappings, and transactions.
+## 2. Introduce workspace isolation
 
-**Exit:** accounts survive restart and API operations use persistent data.
+- Replace interim per-user ownership with workspaces or households and memberships.
+- Pass actor and workspace scope through root feature APIs and enforce it in services and SQL.
+- Migrate existing records without guessing ownership; quarantine data that cannot be assigned
+  safely.
+- Test cross-workspace reads, writes, composed views, invitations, and membership changes.
 
-## 3. Normalize feature modules
+**Exit:** unrelated workspaces cannot read or mutate one another's finance records.
 
-- Keep all feature slices under `internal/modules/<feature>` with root models and ports, separate
-  command/query packages, and feature-owned adapters.
-- Remove grouping directories such as `ledger` when they do not enforce a real bounded context.
-- Expose cross-module behavior only through public command/query APIs.
-- Use the shared context-carried transaction contract for atomic orchestration.
-- Keep focused shared primitives such as Money outside feature modules without creating a generic
-  shared layer.
+## 3. Harden identity and security
 
-**Exit:** all current features use the canonical module anatomy and obsolete paths are removed.
+- Add CSRF protection, authentication rate limiting, audit logging, and secure hosted cookie/TLS
+  configuration.
+- Add workspace selection and workspace-scoped API credentials before stabilizing the JSON API for
+  external consumers.
+- Add account recovery and email verification with expiring, single-use credentials.
+- Add OAuth providers only with explicit linking, revocation, and workspace behavior.
+- Cover credential expiry, denial, replay, revocation, and abuse controls at the appropriate service,
+  PostgreSQL, HTTP, and browser boundaries.
 
-## 4. Complete the ledger
+**Exit:** hosted authentication and authorization have tested abuse controls and audit evidence.
 
-- Persistent, user-owned income and expense CRUD, typed categories, and exact integer-cent amounts
-  are available through JSON and HTML.
-- Add atomic transfer operations separately; do not model transfers as ordinary CRUD rows.
-- Keep transaction-script command services behind persistence ports and use public queries for
-  account/category information owned by other modules.
-- Introduce money or transfer domain types only for concrete invariants.
-- Use direct SQL-backed query DTOs for ledgers and lists.
-- Integration-test atomic transfers and concurrency-sensitive changes.
+## 4. Expand the web product
 
-**Exit:** core finance tracking persists and reconciles correctly.
+- Refine the account, ledger, category, currency, profile, and overview journeys while preserving
+  semantic HTML and normal-form fallbacks.
+- Use HTMX for focused server-owned interactions; keep financial truth out of browser state.
+- Add critical browser tests at representative widths, themes, and keyboard paths.
+- Define an external API compatibility policy only when real consumers exist.
 
-## 5. Add identity and sharing boundaries
+**Exit:** core household-finance workflows are accessible, resilient, and covered end to end.
 
-- Password registration, login/logout, self-service password changes, revocable browser sessions,
-  and self-service profiles are available for the HTMX web application.
-- Replace interim per-user account/category/transaction ownership with workspaces/households and memberships.
-- Pass actor and workspace scope to relevant services and queries.
-- Enforce authorization in services and SQL.
-- Test cross-workspace isolation before invitations and shared accounts.
-- Extend TLS-protected email/password login to API clients, then add workspace-scoped credentials,
-  rate limiting, audit logging, and workspace selection.
-- Add browser device authorization for OAuth providers such as Google.
+## 5. Add reporting and investments
 
-**Exit:** unrelated users cannot read or modify each other's resources, and an authenticated client can use a password over TLS or complete an OAuth browser flow.
-
-## 6. Build the web product
-
-- Root-level pages using `templ`, normal forms, and optional HTMX cover accounts, currencies,
-  categories, and income/expense transactions.
-- Account screens expose typed ledger baselines, native-currency balances, position summaries, and
-  paginated activity with running balances; the standalone transaction ledger remains filterable.
-- Continue improving the account and ledger journeys before adding secondary screens.
-- Add HTMX incrementally where partial updates improve a workflow.
-- Keep `/api/v1` JSON handlers separate and internally supported.
-- Add CSRF protection, sessions, validation, and critical browser tests.
-
-**Exit:** core ledger workflows are usable in a browser; HTMX enhances rather than defines correctness.
-
-## 7. Add reporting and investments
-
-- Build net-worth and cash-flow views with reporting ports, SQL adapters, and screen-specific DTOs.
-- Define reporting currency, rate source, valuation time, and missing-data behavior.
-- Add trades, holdings, prices, and performance as an investments module.
-- Use richer domain types selectively for lot accounting and calculations.
+- Define reporting currency, exchange-rate provenance, valuation time, and missing-data behavior.
+- Build reconciled net-worth and cash-flow views with screen-specific read projections.
+- Add trades, holdings, prices, and performance as a separate investments feature.
+- Introduce richer value or domain types only for proven calculation invariants such as lot
+  accounting and realized gains.
 - Add indexes or PostgreSQL views before stored projections.
 
-**Exit:** dashboard totals reconcile with ledger and investment inputs on representative data.
+**Exit:** reports and investments reconcile with representative ledger and market inputs.
 
-## 8. Harden for hosting
+## 6. Prepare and operate hosting
 
-- Add deployment automation, backups and restore tests, observability, and reliable background jobs.
-- Complete tenant-isolation and security testing.
-- Define API compatibility when external consumers exist.
-- Keep billing outside finance feature logic.
+- Add deployment automation, secrets management, observability, reliable background jobs, and
+  production migrations.
+- Automate backups and verify restores regularly in a production-like environment.
+- Complete tenant-isolation, security, load, and failure-mode testing.
+- Keep one deployment and database until scaling, ownership, or failure-isolation evidence justifies
+  a split.
 
-**Exit:** critical workflows, restore, and isolation are verified in a production-like environment.
+**Exit:** critical workflows, recovery, isolation, and operations are verified for hosted use.
 
 ## Rules throughout
 
-- Move code while delivering features; avoid a repository-wide rewrite.
-- Default to small services plus ports and adapters.
-- Use CRUD where rules are simple and richer modeling where complexity is proven.
-- Do not scaffold empty contexts or reproduce every technical layer per feature.
-- Keep one database and synchronous reads/writes by default.
-- Delete obsolete paths after callers migrate.
-- Update `docs/architecture.md` when a durable decision changes.
+- Keep application code in each feature's root Go package and infrastructure in direct feature
+  subpackages.
+- Expose one-way cross-feature dependencies through narrow consumer-owned interfaces against root
+  DTOs and `*Commands` or `*Queries` types.
+- Default to transaction scripts and CRUD; add behavioral models or coordinators only for concrete
+  invariants and cross-feature workflows.
+- Do not mandate aggregates, domain packages, command/query buses, generic repositories, or uniform
+  feature scaffolding.
+- Keep one PostgreSQL database and synchronous reads and writes by default.
+- Update architecture and operational documentation when a durable capability or setup changes.

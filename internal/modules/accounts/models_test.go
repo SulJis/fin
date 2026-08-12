@@ -56,17 +56,33 @@ func TestAccountLifecycleBehavior(t *testing.T) {
 func TestOwnedAccountValidatesTypeAndOpeningBaseline(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, time.July, 31, 0, 0, 0, 0, time.UTC)
-	account, err := accounts.NewOwned(uuid.New(), uuid.New(), accounts.Input{
+	account, err := accounts.NewOwned(uuid.New(), uuid.New(), accounts.CreateInput{
 		Name: "Credit card", CurrencyCode: "usd", Type: "credit_card",
 		OpeningBalanceCents: -12500, OpeningBalanceAt: now, IncludeInPosition: true,
 	}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if account.Type() != accounts.CreditCard || account.OpeningBalanceCents() != -12500 || !account.IncludeInPosition() {
-		t.Fatalf("unexpected account: type=%s opening=%d included=%t", account.Type(), account.OpeningBalanceCents(), account.IncludeInPosition())
+	if account.Type() != accounts.CreditCard || account.OpeningBalanceCents() != -12500 ||
+		!account.IncludeInPosition() {
+		t.Fatalf(
+			"unexpected account: type=%s opening=%d included=%t",
+			account.Type(),
+			account.OpeningBalanceCents(),
+			account.IncludeInPosition(),
+		)
 	}
-	_, err = accounts.NewOwned(uuid.New(), uuid.New(), accounts.Input{Name: "Cash", CurrencyCode: "USD", Type: "wallet", OpeningBalanceAt: now}, now)
+	_, err = accounts.NewOwned(
+		uuid.New(),
+		uuid.New(),
+		accounts.CreateInput{
+			Name:             "Cash",
+			CurrencyCode:     "USD",
+			Type:             "wallet",
+			OpeningBalanceAt: now,
+		},
+		now,
+	)
 	if !errors.Is(err, accounts.ErrInvalidType) {
 		t.Fatalf("expected invalid type, got %v", err)
 	}

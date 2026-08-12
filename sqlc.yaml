@@ -3,59 +3,59 @@ version: "2"
 sql:
     - engine: "postgresql"
       schema: "db/migrations" # DDL files: CREATE TABLE, etc.
-      queries: "internal/modules/accounts/adapters/postgres/queries"
+      queries: "internal/modules/accounts/postgres/queries"
       gen:
           go:
               package: "postgres"
-              out: "internal/modules/accounts/adapters/postgres"
+              out: "internal/modules/accounts/postgres"
               sql_package: "pgx/v5"
               emit_interface: false
               emit_empty_slices: true
     - engine: "postgresql"
       schema: "db/migrations"
-      queries: "internal/modules/currencies/adapters/postgres/queries"
+      queries: "internal/modules/currencies/postgres/queries"
       gen:
           go:
               package: "postgres"
-              out: "internal/modules/currencies/adapters/postgres"
+              out: "internal/modules/currencies/postgres"
               sql_package: "pgx/v5"
               emit_interface: false
               emit_empty_slices: true
     - engine: "postgresql"
       schema: "db/migrations"
-      queries: "internal/modules/categories/adapters/postgres/queries"
+      queries: "internal/modules/categories/postgres/queries"
       gen:
           go:
               package: "postgres"
-              out: "internal/modules/categories/adapters/postgres"
+              out: "internal/modules/categories/postgres"
               sql_package: "pgx/v5"
               emit_interface: false
               emit_empty_slices: true
     - engine: "postgresql"
       schema: "db/migrations"
-      queries: "internal/modules/transactions/adapters/postgres/queries"
+      queries: "internal/modules/transactions/postgres/queries"
       gen:
           go:
               package: "postgres"
-              out: "internal/modules/transactions/adapters/postgres"
+              out: "internal/modules/transactions/postgres"
               sql_package: "pgx/v5"
               emit_interface: false
               emit_empty_slices: true
     - engine: "postgresql"
       schema: "db/migrations"
-      queries: "internal/modules/identity/adapters/postgres/queries"
+      queries: "internal/modules/identity/postgres/queries"
       gen:
           go:
               package: "postgres"
-              out: "internal/modules/identity/adapters/postgres"
+              out: "internal/modules/identity/postgres"
               sql_package: "pgx/v5"
               emit_interface: false
     - engine: "postgresql"
       schema: "db/migrations"
-      queries: "internal/modules/profile/adapters/postgres/queries"
+      queries: "internal/modules/profile/postgres/queries"
       gen:
           go:
               package: "postgres"
-              out: "internal/modules/profile/adapters/postgres"
+              out: "internal/modules/profile/postgres"
               sql_package: "pgx/v5"
               emit_interface: false

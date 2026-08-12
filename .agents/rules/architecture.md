@@ -1,27 +1,31 @@
 # Architecture rules
 
-- Put every feature slice under `internal/modules/<feature>` with root `models.go` and `ports.go`,
-  separate `commands` and `queries` packages, and feature-owned implementations under `adapters`.
-- Build dependencies as `adapter -> command/query -> root model/port <- adapter`.
-- Services must not import HTTP, sqlc, pgx, or provider SDK packages.
-- Default to small transaction-script services and CRUD; add rich domain types only for concrete complex rules.
-- Small command/query packages may use one service file each; split by operation only when useful.
-- Keep modest rich models in `models.go`. Add a `domain` package only when substantial rules justify it.
-- Define narrow interfaces near the consuming feature. Avoid generic repositories and interfaces mirroring one implementation.
-- Group code by capability. Do not add a bounded-context directory unless it enforces real language,
-  ownership, or dependency boundaries; directory depth alone is not architecture.
-- Do not scaffold empty contexts or reproduce all technical layers in every feature.
-- Keep infrastructure in feature-owned packages such as `accounts/adapters/postgres` and
-  `accounts/adapters/http`; do not create empty adapter packages.
-- Prefer collection repositories (`Add`, `Get`, `Save`, `Remove`) when a lightweight model owns
-  state changes. Do not put business operations such as `Rename` or `Archive` on repositories.
-- Keep command/write models separate from view-shaped read models and query services.
-- Cross-module calls may target only another module's exported `commands` or `queries` package.
-  Never import another module's root package, ports, command/query internals, or adapters.
+- Put every feature under `internal/modules/<feature>`. Its application API is one root Go package;
+  use cohesive files such as `models.go`, `ports.go`, `commands.go`, and `queries.go` only when they
+  help navigation. Files are organizational tools, not layers or boundaries.
+- Expose concrete root `Commands` and `Queries` types through `NewCommands` and `NewQueries`.
+- Keep infrastructure in direct feature subpackages such as `accounts/postgres`, `accounts/http`,
+  and `accounts/web`. Do not add an organizational-only `adapters` directory.
+- Build dependencies as `delivery/infrastructure -> feature root <- delivery/infrastructure`.
+  Feature roots must not import HTTP, sqlc, pgx, templ, or provider SDK packages.
+- Default to small transaction scripts and CRUD. Add behavioral domain types only for concrete
+  invariants, and coordinators only for workflows spanning peer features.
+- Use selective encapsulation. Keep constructors, private state, and behavioral methods when they
+  protect meaningful invariants; use plain structs for passive records. Do not require trivial
+  getters or restore constructors.
+- Define separate narrow write and read interfaces beside their consumers. Avoid generic
+  repositories and interfaces that merely mirror one implementation.
+- Keep command/write models separate from view-shaped read projections. A command must not load a
+  joined read projection as mutable state.
+- Cross-module calls target another feature's exported root DTOs and `*Commands` or `*Queries` API
+  through a consumer-owned narrow interface. Never import a peer's delivery, security, or
+  persistence subpackage.
 - Keep dependencies one-way. Put workflows that coordinate peer modules in a separate consumer
-  module; run independent query calls concurrently when composing a view from several modules.
+  feature; run independent query calls concurrently when composing a view.
+- Do not mandate aggregates, domain packages, command/query buses, generic repositories, bounded
+  context wrappers, or uniform feature scaffolding.
 - Put stable sqlc query sources in the owning feature's `postgres/queries` directory. Use Squirrel
-  inside that feature's PostgreSQL adapter when a query has dynamic predicates, filtering, or sort.
-- Use `internal/pagination` and the shared HTTP collection envelope for all paginated queries.
-- Keep focused cross-module primitives such as `internal/money`, `internal/pagination`, and
+  in that PostgreSQL package for dynamic predicates, filtering, or sorting.
+- Use `internal/pagination` and the shared HTTP collection envelope for paginated queries.
+- Keep focused cross-feature primitives such as `internal/money`, `internal/pagination`, and
   `internal/transaction`; do not turn them into generic shared dumping grounds.

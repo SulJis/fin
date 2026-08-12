@@ -67,7 +67,8 @@ func ParseSignedCents(amount string) (int64, error) {
 		value = strings.TrimPrefix(value, "+")
 	}
 	parts := strings.Split(value, ".")
-	if len(parts) > 2 || parts[0] == "" || (len(parts) == 2 && (parts[1] == "" || len(parts[1]) > 2)) {
+	if len(parts) > 2 || parts[0] == "" ||
+		(len(parts) == 2 && (parts[1] == "" || len(parts[1]) > 2)) {
 		return 0, ErrInvalidSignedAmount
 	}
 	whole, err := strconv.ParseInt(parts[0], 10, 64)

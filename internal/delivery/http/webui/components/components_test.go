@@ -84,7 +84,9 @@ func TestPageHeadingRendersNestedPathAndVisibleTitle(t *testing.T) {
 	}
 
 	for _, value := range []string{
-		`<nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/accounts">Accounts</a></li><li aria-current="page">Cash</li></ol></nav>`,
+		`<nav class="breadcrumb" aria-label="Breadcrumb"><ol>` +
+			`<li><a href="/accounts">Accounts</a></li>` +
+			`<li aria-current="page">Cash</li></ol></nav>`,
 		`<h1>Cash</h1>`,
 		`<span class="badge badge--positive">Active</span>`,
 	} {

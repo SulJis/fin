@@ -37,7 +37,6 @@
     const positionChange = document.querySelector("[data-overview-position-change]");
     const positionConclusion = document.querySelector("[data-overview-position-conclusion]");
     const buttons = [...panel.querySelectorAll("[data-chart-period]")];
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const bisect = d3.bisector((point) => point.date).center;
     const margins = { top: 18, right: 18, bottom: 34, left: 56 };
     let activePeriod = buttons.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.chartPeriod || "1m";
@@ -99,7 +98,7 @@
       live.textContent = `${date.format(point.date)}, ${currency.format(point.value / 100)}`;
     };
 
-    const render = (animate = false) => {
+    const render = () => {
       const width = Math.max(root.clientWidth, 620);
       const height = Math.max(root.clientHeight, 304);
       const innerWidth = width - margins.left - margins.right;
@@ -163,17 +162,8 @@
         .x((point) => x(point.date))
         .y((point) => y(point.value))
         .curve(d3.curveLinear);
-      const duration = animate && !reducedMotion.matches ? 180 : 0;
-
-      areaPath.interrupt();
-      linePath.interrupt();
-      if (duration > 0) {
-        areaPath.datum(points).transition().duration(duration).attr("d", area);
-        linePath.datum(points).transition().duration(duration).attr("d", line);
-      } else {
-        areaPath.datum(points).attr("d", area);
-        linePath.datum(points).attr("d", line);
-      }
+      areaPath.datum(points).attr("d", area);
+      linePath.datum(points).attr("d", line);
       milestoneGroup.selectAll("circle")
         .data(points.filter((point) => point.milestone), (point) => point.date.toISOString())
         .join("circle")
@@ -205,7 +195,10 @@
       }
       if (positionConclusion) positionConclusion.textContent = periods[period].conclusion;
       inspectionVisible = selectedIndex >= 0;
-      render(true);
+      // Period changes replace the entire time series. Drawing the new series in
+      // the same frame keeps the control responsive and avoids interrupted path
+      // transitions when people compare ranges quickly.
+      render();
       if (inspectionVisible) showInspection(points.length - 1);
     };
 
@@ -236,9 +229,9 @@
       button.addEventListener("click", handler);
     });
 
-    const observer = new ResizeObserver(() => render(false));
+    const observer = new ResizeObserver(render);
     observer.observe(root);
-    render(false);
+    render();
 
     instances.set(root, {
       dispose() {

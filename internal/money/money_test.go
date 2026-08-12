@@ -32,7 +32,9 @@ func TestParseStoresExactCents(t *testing.T) {
 
 func TestParseRejectsInvalidAmounts(t *testing.T) {
 	t.Parallel()
-	for _, input := range []string{"", "0", "0.00", "-1", "+1", ".5", "1.", "1.234", "one", "999999999999999999"} {
+	for _, input := range []string{
+		"", "0", "0.00", "-1", "+1", ".5", "1.", "1.234", "one", "999999999999999999",
+	} {
 		if _, err := money.Parse(input, "USD"); !errors.Is(err, money.ErrInvalidAmount) {
 			t.Errorf("Parse(%q) error = %v", input, err)
 		}

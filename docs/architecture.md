@@ -7,7 +7,7 @@ Fin is a **feature-oriented modular monolith**: one Go application, one PostgreS
 Accounts, currencies, categories, transactions, identity, and profile are peer feature modules under
 `internal/modules`. The former `ledger` directory was removed because it added nesting without a
 distinct language, API, or dependency boundary. Each module owns its delivery, PostgreSQL, and other
-implementations under `adapters`. Transaction amounts are positive integer cents and direction comes
+implementations in direct subpackages such as `postgres`, `http`, and `web`. Transaction amounts are positive integer cents and direction comes
 from the income/expense type. The reusable `internal/money` value object owns exact parsing and
 formatting. Transfers are not CRUD transactions and remain a separate atomic operation. Migrations
 are embedded in the migration CLI and are never run automatically by the API.
@@ -15,7 +15,7 @@ are embedded in the migration CLI and are never run automatically by the API.
 The default feature shape is simple ports and adapters:
 
 ```text
-HTTP/web adapter -> command or query -> narrow port <- PostgreSQL adapter
+HTTP/web package -> feature Commands or Queries -> narrow port <- PostgreSQL package
 ```
 
 Application services contain orchestration, validation, authorization, and transaction intent. They do not import sqlc, pgx, or HTTP packages. Infrastructure remains replaceable and integration-testable. This is dependency inversion and separation of concerns; it does not require a rich DDD model.
@@ -46,26 +46,26 @@ Create them only as real boundaries arrive; do not scaffold empty contexts.
 
 ## Default feature shape
 
-A feature has this default shape:
+A feature may use this shape when each part is present:
 
 ```text
 internal/modules/accounts/
   models.go
   ports.go
-  commands/
-    command_service.go
-  queries/
-    query_service.go
-  adapters/
-    http/               # JSON delivery, when present
-    web/                # HTML/templ delivery, when present
-    postgres/           # sqlc/pgx implementation
+  commands.go
+  commands_test.go
+  queries.go
+  queries_test.go
+  http/                 # JSON delivery, when present
+  web/                  # HTML/templ delivery, when present
+  postgres/             # sqlc/pgx implementation
 ```
 
-Commands and queries are separate packages for every feature, but a small package may group its
-operations in one service file. Do not create empty adapter packages. Keep modest rich behavior in
-`models.go`; add a module-local `domain` package only when substantial rules make that separation
-useful. Adapter subpackages remain dependency-inverted and physically owned by their feature.
+Application code is one feature-root Go package. `Commands` and `Queries` are concrete exported
+types constructed by `NewCommands` and `NewQueries`; files such as `commands.go` and `queries.go`
+are optional navigation aids, not layers. Add files by cohesion and split a Go package only for a
+useful dependency boundary. Do not create empty infrastructure packages or uniform scaffolding.
+Direct infrastructure subpackages remain dependency-inverted and physically owned by their feature.
 
 For ordinary CRUD:
 
@@ -75,8 +75,14 @@ For ordinary CRUD:
 - a sqlc adapter implements that port;
 - the service returns a result or DTO.
 
-Do not require an aggregate, command bus, or generic repository. Interfaces describe what a feature
-needs rather than reproducing every method of a database type.
+Do not require an aggregate, domain package, command/query bus, generic repository, or uniform
+feature anatomy. Interfaces describe what a consumer needs rather than reproducing every method of
+a database type.
+
+Use selective encapsulation. Constructors, private fields, and behavioral methods are appropriate
+when they protect a meaningful invariant, as the current `Account` does for immutable currency and
+opening time. Passive records such as categories can remain plain structs. Do not add trivial
+getters or `Restore` functions merely for architectural symmetry.
 
 ## When to add domain modeling
 
@@ -117,10 +123,10 @@ This is not full CQRS. Do not add buses, separate read databases, asynchronous p
 
 ## Module collaboration
 
-- A module exposes application behavior through its `commands` and `queries` packages.
-- Another module never imports its root models/ports, command/query internals, or adapters.
-- One-way dependencies call the provider's public command or query API. For example, transaction
-  commands use public account and category queries rather than reading their tables directly.
+- A module exposes application behavior through root `*Commands`, `*Queries`, and root DTOs.
+- Another module never imports its peer's HTTP, web, security, or persistence packages.
+- A consumer defines narrow interfaces against the provider's exported root API. For example,
+  transaction commands use account and category query APIs rather than reading their tables directly.
 - A workflow coordinating peer modules belongs to a separate consumer/coordinator module. It owns
   transaction scope and calls participating commands through the transaction context.
 - A composed read such as an overview page runs independent module queries concurrently and maps
@@ -132,12 +138,12 @@ This is not full CQRS. Do not add buses, separate read databases, asynchronous p
 ## Boundaries
 
 - Feature services depend on narrow ports owned near the consuming feature.
-- A feature owns its `adapters` subpackages physically; imports point inward to root contracts and
-  command/query APIs.
+- A feature owns direct infrastructure subpackages such as `postgres`, `http`, and `web`; imports
+  point inward to root contracts and application APIs.
 - Collection repositories expose `Add`, `Get`, `Save`, `Remove`, and collection queries instead of
   business-operation methods such as `Rename` or `Archive`.
 - PostgreSQL adapters contain sqlc and pgx types, which never cross the feature boundary.
-- Fixed SQL lives in the owning feature's `adapters/postgres/queries` directory and is generated with sqlc.
+- Fixed SQL lives in the owning feature's `postgres/queries` directory and is generated with sqlc.
   Dynamic feature-local queries use Squirrel; do not add dynamic SQL to a shared persistence layer.
 - Every list query uses `internal/pagination` and every JSON list response uses the shared
   `data.items` plus `data.pagination` envelope.
@@ -148,7 +154,7 @@ This is not full CQRS. Do not add buses, separate read databases, asynchronous p
 - Capture the current time once per application operation and pass it to each related state transition.
 - Put stable cross-feature value vocabulary in focused packages such as `internal/money` and
 	`internal/currency`; do not duplicate currency display models in feature query packages.
-- Cross-module access uses only public command/query APIs, stable identifiers, and DTOs.
+- Cross-module access uses only public root command/query APIs, stable identifiers, and DTOs.
 - Avoid generic repositories and `common`, `shared`, or `utils` dumping grounds.
 
 ## Transaction boundaries

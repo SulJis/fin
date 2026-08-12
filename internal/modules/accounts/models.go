@@ -56,12 +56,19 @@ func (t Type) Label() string {
 	}
 }
 
-type Input struct {
+type CreateInput struct {
 	Name                string
 	CurrencyCode        string
 	Type                string
 	OpeningBalanceCents int64
 	OpeningBalanceAt    time.Time
+	IncludeInPosition   bool
+}
+
+type UpdateInput struct {
+	Name                string
+	Type                string
+	OpeningBalanceCents int64
 	IncludeInPosition   bool
 }
 
@@ -81,13 +88,13 @@ type Account struct {
 }
 
 func New(id uuid.UUID, name, currencyCode string, now time.Time) (Account, error) {
-	return NewOwned(id, uuid.Nil, Input{
+	return NewOwned(id, uuid.Nil, CreateInput{
 		Name: name, CurrencyCode: currencyCode, Type: string(Other), OpeningBalanceAt: now,
 		IncludeInPosition: true,
 	}, now)
 }
 
-func NewOwned(id, userID uuid.UUID, input Input, now time.Time) (Account, error) {
+func NewOwned(id, userID uuid.UUID, input CreateInput, now time.Time) (Account, error) {
 	name, err := normalizeName(input.Name)
 	if err != nil {
 		return Account{}, err
@@ -104,9 +111,17 @@ func NewOwned(id, userID uuid.UUID, input Input, now time.Time) (Account, error)
 		return Account{}, ErrInvalidOpening
 	}
 	return Account{
-		id: id, userID: userID, name: name, currencyCode: currencyCode, accountType: accountType,
-		openingBalanceCents: input.OpeningBalanceCents, openingBalanceAt: input.OpeningBalanceAt.UTC(),
-		includeInPosition: input.IncludeInPosition, createdAt: now, updatedAt: now, version: 1,
+		id:                  id,
+		userID:              userID,
+		name:                name,
+		currencyCode:        currencyCode,
+		accountType:         accountType,
+		openingBalanceCents: input.OpeningBalanceCents,
+		openingBalanceAt:    input.OpeningBalanceAt.UTC(),
+		includeInPosition:   input.IncludeInPosition,
+		createdAt:           now,
+		updatedAt:           now,
+		version:             1,
 	}, nil
 }
 
@@ -120,14 +135,22 @@ func Restore(
 	version int64,
 ) Account {
 	return Account{
-		id: id, userID: userID, name: name, currencyCode: currencyCode, accountType: accountType,
-		openingBalanceCents: openingBalanceCents, openingBalanceAt: openingBalanceAt,
-		includeInPosition: includeInPosition,
-		createdAt:         createdAt, updatedAt: updatedAt, archivedAt: archivedAt, version: version,
+		id:                  id,
+		userID:              userID,
+		name:                name,
+		currencyCode:        currencyCode,
+		accountType:         accountType,
+		openingBalanceCents: openingBalanceCents,
+		openingBalanceAt:    openingBalanceAt,
+		includeInPosition:   includeInPosition,
+		createdAt:           createdAt,
+		updatedAt:           updatedAt,
+		archivedAt:          archivedAt,
+		version:             version,
 	}
 }
 
-func (a *Account) Update(input Input, now time.Time) error {
+func (a *Account) Update(input UpdateInput, now time.Time) error {
 	name, err := normalizeName(input.Name)
 	if err != nil {
 		return err

@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/suljis/fin/internal/transaction"
 )
 
 type Principal struct {
@@ -14,15 +12,18 @@ type Principal struct {
 	Email  string
 }
 
-type Repository interface {
+type WriteRepository interface {
 	GetUser(context.Context, uuid.UUID) (*User, error)
 	GetUserByEmail(context.Context, string) (*User, error)
 	AddUser(context.Context, User) error
 	SaveUser(context.Context, User) error
 	AddSession(context.Context, Session) error
-	GetPrincipalBySessionHash(context.Context, []byte, time.Time) (Principal, error)
 	RevokeSession(context.Context, []byte, time.Time) error
 	RevokeSessions(context.Context, uuid.UUID, time.Time) error
+}
+
+type ReadRepository interface {
+	GetPrincipalBySessionHash(context.Context, []byte, time.Time) (Principal, error)
 }
 
 type PasswordHasher interface {
@@ -33,5 +34,3 @@ type PasswordHasher interface {
 type TokenGenerator interface {
 	Generate() (token string, hash []byte, err error)
 }
-
-type TxManager = transaction.Manager

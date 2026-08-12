@@ -500,7 +500,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "currency": {
-                    "$ref": "#/definitions/internal_modules_accounts_adapters_http.CurrencyView"
+                    "$ref": "#/definitions/internal_modules_accounts_http.CurrencyView"
                 },
                 "current_balance_cents": {
                     "type": "integer"
@@ -571,7 +571,7 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_modules_accounts_adapters_http.CurrencyView": {
+        "internal_modules_accounts_http.CurrencyView": {
             "type": "object",
             "properties": {
                 "code": {

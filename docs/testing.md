@@ -70,7 +70,7 @@ A test using `httptest` with memory adapters is a component test, not a database
 
 Use `t.Parallel()` only when the test and all dependencies are isolated and concurrency-safe. Pure calculations and per-test fakes are good candidates. Do not parallelize tests sharing a database, mutable store, global variable, process environment, logger output, clock override, or server lifecycle.
 
-Fin targets Go 1.25, so table tests do not need the pre-Go-1.22 range-variable capture workaround.
+Fin targets Go 1.26, so table tests do not need the pre-Go-1.22 range-variable capture workaround.
 
 For database tests, choose one isolation strategy per package: clean committed data between serial tests, create a schema/database per test, or use an outer transaction only when transaction behavior itself is not under test.
 

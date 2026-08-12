@@ -10,7 +10,7 @@ import (
 	"github.com/suljis/fin/internal/pagination"
 )
 
-type Repository interface {
+type WriteRepository interface {
 	Add(context.Context, Account) (Account, error)
 	Get(context.Context, uuid.UUID, uuid.UUID) (Account, error)
 	Save(context.Context, Account) (Account, error)
@@ -60,7 +60,19 @@ type PositionReport struct {
 
 type ReadRepository interface {
 	GetView(context.Context, uuid.UUID, uuid.UUID) (AccountView, error)
-	List(context.Context, uuid.UUID, Filter, pagination.Page) (pagination.Result[AccountView], error)
+	List(
+		context.Context,
+		uuid.UUID,
+		Filter,
+		pagination.Page,
+	) (pagination.Result[AccountView], error)
 	Position(context.Context, uuid.UUID) ([]CurrencyPosition, error)
-	PositionReport(context.Context, uuid.UUID, string, time.Time, time.Time, int) (PositionReport, error)
+	PositionReport(
+		context.Context,
+		uuid.UUID,
+		string,
+		time.Time,
+		time.Time,
+		int,
+	) (PositionReport, error)
 }
