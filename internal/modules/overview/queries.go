@@ -3,6 +3,7 @@ package overview
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/suljis/fin/internal/clock"
 	accounts "github.com/suljis/fin/internal/modules/accounts"
+	investments "github.com/suljis/fin/internal/modules/investments"
 	transactions "github.com/suljis/fin/internal/modules/transactions"
 	"github.com/suljis/fin/internal/pagination"
 )
@@ -40,9 +42,23 @@ type TransactionQueries interface {
 	) (pagination.Result[transactions.View], error)
 }
 
+type InvestmentQueries interface {
+	Summary(context.Context, uuid.UUID) ([]investments.CurrencySummary, error)
+}
+
+type ledgerTransactionQueries interface {
+	ListLedger(
+		context.Context,
+		uuid.UUID,
+		transactions.Filter,
+		pagination.Page,
+	) (pagination.Result[transactions.LedgerEvent], error)
+}
+
 type Queries struct {
 	accounts     AccountQueries
 	transactions TransactionQueries
+	investments  InvestmentQueries
 	clock        clock.Source
 }
 
@@ -55,8 +71,13 @@ func NewQueries(
 	accounts AccountQueries,
 	transactions TransactionQueries,
 	clock clock.Source,
+	investmentQueries ...InvestmentQueries,
 ) *Queries {
-	return &Queries{accounts: accounts, transactions: transactions, clock: clock}
+	queries := &Queries{accounts: accounts, transactions: transactions, clock: clock}
+	if len(investmentQueries) > 0 {
+		queries.investments = investmentQueries[0]
+	}
+	return queries
 }
 
 func (s *Queries) Get(
@@ -65,19 +86,36 @@ func (s *Queries) Get(
 	requestedCurrency string,
 ) (Projection, error) {
 	asOf := s.clock.Now().UTC()
-	recentResult := make(chan queryResult[pagination.Result[transactions.View]], 1)
+	recentResult := make(chan queryResult[[]Transaction], 1)
+	investmentResult := make(chan queryResult[[]investments.CurrencySummary], 1)
 	go func() {
-		value, err := s.transactions.List(
-			ctx, userID, transactions.Filter{To: &asOf}, pagination.New(1, recentTransactionLimit),
-		)
-		recentResult <- queryResult[pagination.Result[transactions.View]]{value: value, err: err}
+		if s.investments == nil {
+			investmentResult <- queryResult[[]investments.CurrencySummary]{}
+			return
+		}
+		value, err := s.investments.Summary(ctx, userID)
+		investmentResult <- queryResult[[]investments.CurrencySummary]{value: value, err: err}
+	}()
+	go func() {
+		filter, page := transactions.Filter{To: &asOf}, pagination.New(1, recentTransactionLimit)
+		if ledger, ok := s.transactions.(ledgerTransactionQueries); ok {
+			value, err := ledger.ListLedger(ctx, userID, filter, page)
+			recentResult <- queryResult[[]Transaction]{value: mapLedgerEvents(value.Items), err: err}
+			return
+		}
+		value, err := s.transactions.List(ctx, userID, filter, page)
+		recentResult <- queryResult[[]Transaction]{value: mapTransactions(value.Items), err: err}
 	}()
 
 	positions, err := s.accounts.Position(ctx, userID)
 	if err != nil {
 		return Projection{}, fmt.Errorf("list position currencies: %w", err)
 	}
-	projection := Projection{Currencies: currencies(positions)}
+	investmentSummaries := <-investmentResult
+	if investmentSummaries.err != nil {
+		return Projection{}, fmt.Errorf("list investment values: %w", investmentSummaries.err)
+	}
+	projection := Projection{Currencies: mergedCurrencies(positions, investmentSummaries.value)}
 	selected, ok := selectCurrency(projection.Currencies, requestedCurrency)
 	if ok {
 		projection.Currency = selected
@@ -92,16 +130,40 @@ func (s *Queries) Get(
 		projection.Accounts = mapAccounts(report.Accounts)
 		projection.Periods = periods(report.History, day, asOf)
 		if len(report.History) > 0 {
-			projection.CurrentBalanceCents = report.History[len(report.History)-1].BalanceCents
+			projection.CashBalanceCents = report.History[len(report.History)-1].BalanceCents
 		}
+		for _, summary := range investmentSummaries.value {
+			if summary.Code == selected.Code {
+				projection.InvestmentValueCents = summary.ValueCents
+				projection.UnpricedInvestmentCount = summary.UnpricedCount
+				break
+			}
+		}
+		projection.CurrentBalanceCents = projection.CashBalanceCents + projection.InvestmentValueCents
 	}
 
 	recent := <-recentResult
 	if recent.err != nil {
 		return Projection{}, fmt.Errorf("list recent transactions: %w", recent.err)
 	}
-	projection.RecentTransactions = mapTransactions(recent.value.Items)
+	projection.RecentTransactions = recent.value
 	return projection, nil
+}
+
+func mergedCurrencies(accountItems []accounts.CurrencyPosition, investmentItems []investments.CurrencySummary) []Currency {
+	result := currencies(accountItems)
+	seen := make(map[string]bool, len(result))
+	for _, item := range result {
+		seen[item.Code] = true
+	}
+	for _, item := range investmentItems {
+		if seen[item.Code] {
+			continue
+		}
+		result = append(result, Currency{Code: item.Code, Name: item.Name, Symbol: item.Symbol})
+	}
+	slices.SortFunc(result, func(a, b Currency) int { return strings.Compare(a.Code, b.Code) })
+	return result
 }
 
 func selectCurrency(items []Currency, requested string) (Currency, bool) {
@@ -137,18 +199,49 @@ func mapTransactions(items []transactions.View) []Transaction {
 	result := make([]Transaction, len(items))
 	for i, item := range items {
 		result[i] = Transaction{
-			ID:             item.ID,
-			AccountID:      item.AccountID,
-			Type:           string(item.Type),
-			AmountCents:    item.AmountCents,
-			OccurredAt:     item.OccurredAt,
-			Description:    item.Description,
-			CategoryName:   item.CategoryName,
-			AccountName:    item.AccountName,
-			CurrencyCode:   item.CurrencyCode,
-			CurrencyName:   item.CurrencyName,
-			CurrencySymbol: item.CurrencySymbol,
+			ID:                   item.ID,
+			Kind:                 string(transactions.ActivityTransaction),
+			AccountID:            item.AccountID,
+			Type:                 string(item.Type),
+			AmountCents:          item.AmountCents,
+			OccurredAt:           item.OccurredAt,
+			Description:          item.Description,
+			CategoryName:         item.CategoryName,
+			AccountName:          item.AccountName,
+			CurrencyCode:         item.CurrencyCode,
+			CurrencyName:         item.CurrencyName,
+			CurrencySymbol:       item.CurrencySymbol,
+			InvestmentPositionID: item.InvestmentPositionID,
+			InvestmentRole:       item.InvestmentRole,
 		}
+	}
+	return result
+}
+
+func mapLedgerEvents(items []transactions.LedgerEvent) []Transaction {
+	result := make([]Transaction, 0, len(items))
+	for _, event := range items {
+		if event.Transaction != nil {
+			item := mapTransactions([]transactions.View{*event.Transaction})[0]
+			item.Kind = string(event.Kind)
+			result = append(result, item)
+			continue
+		}
+		if event.Transfer == nil {
+			continue
+		}
+		item := event.Transfer
+		result = append(result, Transaction{
+			ID: item.ID, AccountID: item.Source.AccountID, Kind: string(transactions.ActivityTransfer),
+			Type: string(transactions.Expense), AmountCents: item.Source.AmountCents,
+			OccurredAt: item.OccurredAt, Description: item.Description, CategoryName: "Transfer",
+			AccountName: item.SourceAccountName, CurrencyCode: item.SourceCurrencyCode,
+			CurrencySymbol: item.SourceCurrencySymbol, DestinationAccountID: item.Destination.AccountID,
+			DestinationAmountCents:    item.Destination.AmountCents,
+			DestinationAccountName:    item.DestinationAccountName,
+			DestinationCurrencyCode:   item.DestinationCurrencyCode,
+			DestinationCurrencySymbol: item.DestinationCurrencySymbol, ExchangeRate: item.ExchangeRate,
+		})
 	}
 	return result
 }

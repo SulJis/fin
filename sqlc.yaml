@@ -59,3 +59,12 @@ sql:
               out: "internal/modules/profile/postgres"
               sql_package: "pgx/v5"
               emit_interface: false
+    - engine: "postgresql"
+      schema: "db/migrations"
+      queries: "internal/modules/investments/postgres/queries"
+      gen:
+          go:
+              package: "postgres"
+              out: "internal/modules/investments/postgres"
+              sql_package: "pgx/v5"
+              emit_interface: false

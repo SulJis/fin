@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -25,6 +26,10 @@ import (
 	identitypostgres "github.com/suljis/fin/internal/modules/identity/postgres"
 	identitysecurity "github.com/suljis/fin/internal/modules/identity/security"
 	identityweb "github.com/suljis/fin/internal/modules/identity/web"
+	investments "github.com/suljis/fin/internal/modules/investments"
+	investmentspostgres "github.com/suljis/fin/internal/modules/investments/postgres"
+	investmentstwelvedata "github.com/suljis/fin/internal/modules/investments/twelvedata"
+	investmentsweb "github.com/suljis/fin/internal/modules/investments/web"
 	overview "github.com/suljis/fin/internal/modules/overview"
 	overviewweb "github.com/suljis/fin/internal/modules/overview/web"
 	profile "github.com/suljis/fin/internal/modules/profile"
@@ -81,7 +86,20 @@ func BuildHTTPDependencies(
 		systemClock,
 	)
 	transactionQueries := transactions.NewQueries(transactionRepository)
-	overviewQueries := overview.NewQueries(accountQueries, transactionQueries, systemClock)
+	investmentRepository := investmentspostgres.NewRepository(pool)
+	var quoteProvider investments.QuoteProvider
+	if cfg.Investments.TwelveDataAPIKey != "" {
+		quoteProvider = investmentstwelvedata.New(
+			&http.Client{Timeout: cfg.Investments.QuoteTimeout},
+			cfg.Investments.TwelveDataBaseURL,
+			cfg.Investments.TwelveDataAPIKey,
+		)
+	}
+	investmentCommands := investments.NewCommands(
+		investmentRepository, accountQueries, quoteProvider, txManager, ids, systemClock,
+	)
+	investmentQueries := investments.NewQueries(investmentRepository, systemClock)
+	overviewQueries := overview.NewQueries(accountQueries, transactionQueries, systemClock, investmentQueries)
 	identityRepository := identitypostgres.NewRepository(pool)
 	identityCommands := identity.NewCommands(
 		identityRepository,
@@ -109,6 +127,10 @@ func BuildHTTPDependencies(
 		profileweb.NewHandler(profileCommands, profileQueries, identityCommands),
 		accountshttp.NewHandler(accountCommands, accountQueries),
 		accountsweb.NewHandler(accountCommands, accountQueries, transactionQueries, currencyQueries),
+		investmentsweb.NewHandler(
+			investmentCommands, investmentQueries, accountQueries, currencyQueries,
+			quoteProvider != nil,
+		),
 		currencieshttp.NewHandler(currencyCommands, currencyQueries),
 		currenciesweb.NewHandler(currencyCommands, currencyQueries),
 		categorieshttp.NewHandler(categoryCommands, categoryQueries),

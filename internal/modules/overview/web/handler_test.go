@@ -125,6 +125,31 @@ func TestOverviewRendersRealProjectionAndHTMXFragment(t *testing.T) {
 	}
 }
 
+func TestOverviewRendersTransferAsOnePairedActivity(t *testing.T) {
+	transferID := uuid.New()
+	fake := &queriesFake{projection: overview.Projection{RecentTransactions: []overview.Transaction{{
+		ID: transferID, Kind: "transfer", OccurredAt: time.Now(), AmountCents: 10000,
+		AccountName: "Daily cash", CurrencyCode: "USD", CurrencySymbol: "$",
+		DestinationAmountCents: 9235, DestinationAccountName: "Euro reserve",
+		DestinationCurrencyCode: "EUR", DestinationCurrencySymbol: "€",
+	}}}}
+	handler := overviewweb.NewHandler(fake)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, authenticatedRequest("/"))
+	body := response.Body.String()
+	for _, value := range []string{
+		"Recent activity", "/transfers/" + transferID.String() + "/edit",
+		"Daily cash → Euro reserve", "−$100.00", "+€92.35", "USD → EUR",
+		"New transfer",
+	} {
+		if !strings.Contains(body, value) {
+			t.Fatalf("overview missing transfer value %q: %s", value, body)
+		}
+	}
+}
+
 func TestOverviewRendersActionableEmptyStates(t *testing.T) {
 	handler := overviewweb.NewHandler(&queriesFake{})
 	mux := http.NewServeMux()

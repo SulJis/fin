@@ -2,6 +2,7 @@ package web
 
 import (
 "fmt"
+"github.com/google/uuid"
 "github.com/suljis/fin/internal/delivery/http/webui/components"
 	"github.com/suljis/fin/internal/modules/accounts"
 	"github.com/suljis/fin/internal/modules/transactions"
@@ -187,6 +188,7 @@ templ accountActivity(data accountPageData) {
 		<p>Record income or an expense to start explaining how this balance changes.</p>
 		if !data.Account.Archived {
 		@components.DrawerLink("Add transaction", "/transactions/new?account_id="+data.Account.UUID.String(), true)
+		@components.DrawerLink("New transfer", "/transfers/new?account_id="+data.Account.UUID.String(), false)
 		}
 	</div>
 	} else {
@@ -231,7 +233,14 @@ templ accountActivityRow(item transactions.View) {
 	<td class={ "amount-column number " + transactionTone(item.Type) }>{ signedAmount(item) }</td>
 	<td class={ "amount-column number " + moneyTone(item.BalanceAfterCents) }>{ moneyDisplay(item.CurrencySymbol,
 		item.CurrencyCode, item.BalanceAfterCents) }</td>
-	<td class="row-actions">@components.DrawerLink("Edit", "/transactions/"+item.ID.String()+"/edit", false)
+	<td class="row-actions">
+		if item.InvestmentPositionID != uuid.Nil {
+			<a class="button button--quiet" href={ templ.SafeURL("/portfolio/"+item.InvestmentPositionID.String()) }>Position</a>
+		} else if item.TransferID != uuid.Nil {
+			@components.DrawerLink("Details", "/transfers/"+item.TransferID.String()+"/edit", false)
+		} else {
+			@components.DrawerLink("Edit", "/transactions/"+item.ID.String()+"/edit", false)
+		}
 	</td>
 </tr>
 }
@@ -292,6 +301,7 @@ if data.Account.Archived {
 templ accountPageActions(data accountPageData) {
 if !data.Account.Archived {
 @components.DrawerLink("New transaction", "/transactions/new?account_id="+data.Account.UUID.String(), true)
+@components.DrawerLink("New transfer", "/transfers/new?account_id="+data.Account.UUID.String(), false)
 }
 @components.DrawerLink("Edit account", "/accounts/"+data.Account.UUID.String()+"/edit?origin=detail", false)
 }

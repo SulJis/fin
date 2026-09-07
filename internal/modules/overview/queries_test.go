@@ -10,6 +10,7 @@ import (
 
 	"github.com/suljis/fin/internal/clock"
 	"github.com/suljis/fin/internal/modules/accounts"
+	"github.com/suljis/fin/internal/modules/investments"
 	"github.com/suljis/fin/internal/modules/overview"
 	"github.com/suljis/fin/internal/modules/transactions"
 	"github.com/suljis/fin/internal/pagination"
@@ -49,6 +50,55 @@ type transactionQueriesFake struct {
 	err    error
 	filter transactions.Filter
 	page   pagination.Page
+}
+
+type ledgerTransactionQueriesFake struct {
+	transactionQueriesFake
+	ledger pagination.Result[transactions.LedgerEvent]
+}
+
+type investmentQueriesFake struct {
+	summaries []investments.CurrencySummary
+	err       error
+}
+
+func (f *investmentQueriesFake) Summary(context.Context, uuid.UUID) ([]investments.CurrencySummary, error) {
+	return f.summaries, f.err
+}
+
+func TestOverviewAddsInvestmentsToNetWorth(t *testing.T) {
+	now := time.Date(2026, time.August, 12, 12, 0, 0, 0, time.UTC)
+	accountFake := &accountQueriesFake{
+		positions: []accounts.CurrencyPosition{{Code: "EUR", Name: "Euro", Symbol: "€"}},
+		report:    accounts.PositionReport{History: []accounts.PositionPoint{{At: now, BalanceCents: 125_000}}},
+	}
+	investmentFake := &investmentQueriesFake{summaries: []investments.CurrencySummary{
+		{Code: "EUR", Name: "Euro", Symbol: "€", ValueCents: 275_000, PositionCount: 2, UnpricedCount: 1},
+	}}
+
+	projection, err := overview.NewQueries(
+		accountFake,
+		&transactionQueriesFake{},
+		clock.SourceFunc(func() time.Time { return now }),
+		investmentFake,
+	).Get(context.Background(), uuid.New(), "EUR")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if projection.CashBalanceCents != 125_000 || projection.InvestmentValueCents != 275_000 ||
+		projection.CurrentBalanceCents != 400_000 || projection.UnpricedInvestmentCount != 1 {
+		t.Fatalf("unexpected net worth projection: %+v", projection)
+	}
+}
+
+func (f *ledgerTransactionQueriesFake) ListLedger(
+	_ context.Context,
+	_ uuid.UUID,
+	filter transactions.Filter,
+	page pagination.Page,
+) (pagination.Result[transactions.LedgerEvent], error) {
+	f.filter, f.page = filter, page
+	return f.ledger, f.err
 }
 
 func (f *transactionQueriesFake) List(
@@ -172,6 +222,41 @@ func TestOverviewProjectionHonorsRequestedCurrency(t *testing.T) {
 			projection.Currency,
 			accountFake.requestedCode,
 		)
+	}
+}
+
+func TestOverviewProjectionMapsTransferAsOneRecentActivity(t *testing.T) {
+	now := time.Date(2026, time.August, 11, 12, 30, 0, 0, time.UTC)
+	transferID, sourceID, destinationID := uuid.New(), uuid.New(), uuid.New()
+	transactionFake := &ledgerTransactionQueriesFake{ledger: pagination.Result[transactions.LedgerEvent]{
+		Items: []transactions.LedgerEvent{{
+			Kind: transactions.ActivityTransfer,
+			Transfer: &transactions.TransferView{
+				Transfer: transactions.Transfer{
+					ID: transferID, OccurredAt: now,
+					Source:       transactions.Transaction{AccountID: sourceID, AmountCents: 10000},
+					Destination:  transactions.Transaction{AccountID: destinationID, AmountCents: 9235},
+					ExchangeRate: "0.9235",
+				},
+				SourceAccountName: "Daily cash", SourceCurrencyCode: "USD", SourceCurrencySymbol: "$",
+				DestinationAccountName: "Euro reserve", DestinationCurrencyCode: "EUR", DestinationCurrencySymbol: "€",
+			},
+		}},
+	}}
+	projection, err := overview.NewQueries(
+		&accountQueriesFake{}, transactionFake, clock.SourceFunc(func() time.Time { return now }),
+	).Get(context.Background(), uuid.New(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projection.RecentTransactions) != 1 {
+		t.Fatalf("expected one logical activity, got %+v", projection.RecentTransactions)
+	}
+	item := projection.RecentTransactions[0]
+	if item.Kind != "transfer" || item.ID != transferID || item.AccountID != sourceID ||
+		item.DestinationAccountID != destinationID || item.AmountCents != 10000 ||
+		item.DestinationAmountCents != 9235 || item.ExchangeRate != "0.9235" {
+		t.Fatalf("unexpected transfer activity: %+v", item)
 	}
 }
 

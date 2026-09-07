@@ -14,12 +14,13 @@ import (
 )
 
 type Config struct {
-	Env      string         `env:"ENV" envDefault:"development"`
-	Logging  LoggingConfig  `                                   envPrefix:"LOGGING_"`
-	HTTP     HTTPConfig     `                                   envPrefix:"HTTP_"`
-	Swagger  SwaggerConfig  `                                   envPrefix:"SWAGGER_"`
-	Postgres PostgresConfig `                                   envPrefix:"POSTGRES_"`
-	Identity IdentityConfig `                                   envPrefix:"IDENTITY_"`
+	Env         string            `env:"ENV" envDefault:"development"`
+	Logging     LoggingConfig     `                                   envPrefix:"LOGGING_"`
+	HTTP        HTTPConfig        `                                   envPrefix:"HTTP_"`
+	Swagger     SwaggerConfig     `                                   envPrefix:"SWAGGER_"`
+	Postgres    PostgresConfig    `                                   envPrefix:"POSTGRES_"`
+	Identity    IdentityConfig    `                                   envPrefix:"IDENTITY_"`
+	Investments InvestmentsConfig `                              envPrefix:"INVESTMENTS_"`
 }
 
 type LoggingConfig struct {
@@ -57,6 +58,12 @@ type IdentityConfig struct {
 	SessionTTL time.Duration `env:"SESSION_TTL" envDefault:"720h"`
 }
 
+type InvestmentsConfig struct {
+	TwelveDataAPIKey  string        `env:"TWELVE_DATA_API_KEY"`
+	TwelveDataBaseURL string        `env:"TWELVE_DATA_BASE_URL" envDefault:"https://api.twelvedata.com"`
+	QuoteTimeout      time.Duration `env:"QUOTE_TIMEOUT" envDefault:"5s"`
+}
+
 func LoadConfig() (Config, error) {
 	// Load .env if present; silently ignored when the file does not exist
 	// so production environments can rely purely on real env vars.
@@ -76,6 +83,8 @@ func loadConfig(options env.Options) (Config, error) {
 	cfg.Swagger.Host = strings.TrimSpace(cfg.Swagger.Host)
 	cfg.Swagger.BasePath = strings.TrimSpace(cfg.Swagger.BasePath)
 	cfg.Swagger.Schemes = strings.ToLower(strings.TrimSpace(cfg.Swagger.Schemes))
+	cfg.Investments.TwelveDataAPIKey = strings.TrimSpace(cfg.Investments.TwelveDataAPIKey)
+	cfg.Investments.TwelveDataBaseURL = strings.TrimRight(strings.TrimSpace(cfg.Investments.TwelveDataBaseURL), "/")
 
 	if err := cfg.Validate(); err != nil {
 		return Config{}, fmt.Errorf("validate config: %w", err)
@@ -112,6 +121,12 @@ func (c Config) Validate() error {
 	}
 	if c.Identity.SessionTTL <= 0 {
 		errs = append(errs, fmt.Errorf("IDENTITY_SESSION_TTL must be greater than 0"))
+	}
+	if c.Investments.QuoteTimeout <= 0 {
+		errs = append(errs, fmt.Errorf("INVESTMENTS_QUOTE_TIMEOUT must be greater than 0"))
+	}
+	if c.Investments.TwelveDataBaseURL == "" {
+		errs = append(errs, fmt.Errorf("INVESTMENTS_TWELVE_DATA_BASE_URL is required"))
 	}
 
 	if c.Swagger.BasePath == "" || !strings.HasPrefix(c.Swagger.BasePath, "/") {

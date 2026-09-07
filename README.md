@@ -11,10 +11,12 @@ Fin is an early-stage personal finance and investment tracker written in Go. Its
 - Generated Swagger UI
 - PostgreSQL-backed account storage
 - Password registration, browser sessions, and profile editing
+- OVDP, deposit, and ETF portfolio tracking with native-currency net worth
+- Generated fixed-income schedules and optional Twelve Data EOD ETF prices
 - Automated application and HTTP tests
 
-The web UI and authentication are early-stage. Ledger transactions, investments, sharing,
-budgeting, and OAuth are not complete yet.
+The web UI and authentication are early-stage. Investment trading/performance, sharing, budgeting,
+and OAuth are not complete yet.
 
 ## Direction
 
@@ -60,9 +62,13 @@ Copy `.env.example` to `.env` to override development defaults. Common values ar
 ENV=development
 LOGGING_LEVEL=debug
 HTTP_PORT=8080
+INVESTMENTS_TWELVE_DATA_API_KEY=
 ```
 
 Do not commit `.env` files or credentials.
+
+The Twelve Data key is optional. When configured, Portfolio can cache the latest ETF end-of-day
+close. Manual dated prices remain available and are the default for fully offline installations.
 
 ## Test and generate
 

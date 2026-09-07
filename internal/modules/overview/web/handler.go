@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -143,12 +144,12 @@ func overviewGridClass(data pageData) string {
 }
 
 func periodSummary(currency overview.Currency, period overview.Period) periodView {
-	change := signedMoney(currency.Symbol, period.ChangeCents) + " over " + periodName(period.Key)
-	conclusion, tone := "Your position held steady during this period.", ""
+	change := "Cash " + signedMoney(currency.Symbol, period.ChangeCents) + " over " + periodName(period.Key)
+	conclusion, tone := "Your cash-account position held steady during this period.", ""
 	if period.ChangeCents > 0 {
-		conclusion, tone = "Your position increased during this period.", "text-positive"
+		conclusion, tone = "Your cash-account position increased during this period.", "text-positive"
 	} else if period.ChangeCents < 0 {
-		conclusion, tone = "Your position decreased during this period.", "text-negative"
+		conclusion, tone = "Your cash-account position decreased during this period.", "text-negative"
 	}
 	return periodView{
 		Key:        period.Key,
@@ -176,7 +177,7 @@ func periodName(key string) string {
 
 func chartTitle(period overview.Period) string {
 	return fmt.Sprintf(
-		"Position from %s to %s",
+		"Cash position from %s to %s",
 		period.From.Format("2 Jan 2006"),
 		period.To.Format("2 Jan 2006"),
 	)
@@ -187,7 +188,7 @@ func chartDescription(currency overview.Currency, period overview.Period) string
 		return "No position history is available for this period."
 	}
 	ending := period.Points[len(period.Points)-1].BalanceCents
-	return fmt.Sprintf("%s position ending at %s.", currency.Code, money(currency.Symbol, ending))
+	return fmt.Sprintf("%s cash-account position ending at %s.", currency.Code, money(currency.Symbol, ending))
 }
 
 func transactionDayGroups(items []overview.Transaction) []transactionDayGroup {
@@ -242,6 +243,15 @@ func transactionAmount(item overview.Transaction) string {
 	return signedNumber(cents)
 }
 
+func transferSourceAmount(item overview.Transaction) string {
+	return "−" + item.CurrencySymbol + strings.TrimPrefix(signedNumber(item.AmountCents), "+")
+}
+
+func transferDestinationAmount(item overview.Transaction) string {
+	return "+" + item.DestinationCurrencySymbol +
+		strings.TrimPrefix(signedNumber(item.DestinationAmountCents), "+")
+}
+
 func signedNumber(cents int64) string {
 	sign := ""
 	if cents > 0 {
@@ -260,10 +270,50 @@ func transactionTone(item overview.Transaction) string {
 }
 
 func transactionLabel(item overview.Transaction) string {
+	if item.Kind == "transfer" {
+		if item.Description != "" {
+			return "Transfer — " + item.Description
+		}
+		return "Transfer"
+	}
 	if item.Description != "" {
 		return item.CategoryName + " — " + item.Description
 	}
 	return item.CategoryName
+}
+
+func activityEditURL(item overview.Transaction) string {
+	if item.InvestmentPositionID != uuid.Nil {
+		return "/portfolio/" + item.InvestmentPositionID.String()
+	}
+	if item.Kind == "transfer" {
+		return "/transfers/" + item.ID.String() + "/edit"
+	}
+	return "/transactions/" + item.ID.String() + "/edit"
+}
+
+func activityDrawerTitle(item overview.Transaction) string {
+	if item.InvestmentPositionID != uuid.Nil {
+		return "Investment position"
+	}
+	if item.Kind == "transfer" {
+		return "Transfer"
+	}
+	return "Transaction"
+}
+
+func activityAccount(item overview.Transaction) string {
+	if item.Kind == "transfer" {
+		return item.AccountName + " → " + item.DestinationAccountName
+	}
+	return item.AccountName
+}
+
+func activityCurrency(item overview.Transaction) string {
+	if item.Kind == "transfer" && item.CurrencyCode != item.DestinationCurrencyCode {
+		return item.CurrencyCode + " → " + item.DestinationCurrencyCode
+	}
+	return item.CurrencyCode
 }
 
 func moneyTone(cents int64) string {

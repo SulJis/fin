@@ -9,7 +9,12 @@ Accounts, currencies, categories, transactions, identity, and profile are peer f
 distinct language, API, or dependency boundary. Each module owns its delivery, PostgreSQL, and other
 implementations in direct subpackages such as `postgres`, `http`, and `web`. Transaction amounts are positive integer cents and direction comes
 from the income/expense type. The reusable `internal/money` value object owns exact parsing and
-formatting. Transfers are not CRUD transactions and remain a separate atomic operation. Migrations
+formatting. Transfers are not CRUD transactions: a transfer parent owns source and destination
+ledger movements plus an optional categorized commission movement, and its intent-oriented commands
+create, edit, or delete the set atomically. Cross-currency transfers accept any two of source amount,
+destination amount, and effective rate, derive the third with exact cent rounding, and validate all
+three when supplied; saved transfer history supplies explicit dated
+rate suggestions rather than an implicit global cache or external provider. Migrations
 are embedded in the migration CLI and are never run automatically by the API.
 
 The default feature shape is simple ports and adapters:
@@ -41,7 +46,8 @@ A feature slice and a bounded context are related but different:
   ownership, or dependency rules.
 - Contexts are not mandatory directory wrappers. Add one only when the boundary is real.
 
-Possible future contexts include investments, reporting, collaboration, budgeting, and integrations.
+Possible future contexts include reporting, collaboration, budgeting, and integrations. Investments
+are now a concrete feature boundary rather than a speculative context wrapper.
 Create them only as real boundaries arrive; do not scaffold empty contexts.
 
 ## Default feature shape
@@ -167,6 +173,11 @@ adapters resolve the transaction from context and otherwise use their configured
 Use explicit transactions for multi-step and cross-module workflows. A single SQL statement already
 has PostgreSQL statement atomicity. Delivery adapters do not open business transactions.
 
+Transfer commands own one shared transaction for their parent event and every ledger movement.
+Standalone income/expense commands cannot load or mutate transfer-owned movements. Browser ledger
+queries present one logical transfer event, while account activity projects the net movement for the
+selected account; the internal JSON API remains limited to standalone income and expense records.
+
 ## Web application
 
 The web application is the primary interface for general users.
@@ -208,10 +219,16 @@ The web application is the primary interface for general users.
   viewer's calendar day. Each group uses a row-spanning date header beside its entries; the compact
   table action opens details, while deletion remains inside the edit surface. Its running balance is
   calculated per account over the full ledger before list filters and pagination are applied.
-- The Overview reuses the ledger's day-grouped transaction pattern and puts account evidence beside
-  the selected native-currency position. Its real history supports one-, three-, and six-month,
+- Investments own OVDP, deposit, and ETF positions, generated-but-editable contractual schedules,
+  and dated valuation evidence. Fixed income uses gross ACT/365 accrual and ETFs use a cached EOD
+  quote with a manual fallback. Optional funding and receipt links create uncategorized,
+  investment-owned ledger movements in the same transaction as the portfolio change.
+- The Overview reuses the ledger's day-grouped transaction pattern and puts cash and investment
+  evidence beside selected native-currency net worth. Its real cash history supports one-, three-, and six-month,
   year-to-date, and one-year comparisons; causal “what changed” analysis remains deferred. Reporting
   controls collapse to a compact dialog trigger on narrow screens so they do not reserve an empty toolbar.
+  Different currencies are never combined; investment valuation history remains deferred, so the chart
+  is explicitly cash position rather than historical net worth.
 - Transaction entry keeps type, amount, account, and category in the essential path. Description and
   date/time remain available in a native details disclosure; edit forms open that disclosure when
   existing context needs review.

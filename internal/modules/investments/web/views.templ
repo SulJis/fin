@@ -1,0 +1,311 @@
+package web
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/suljis/fin/internal/delivery/http/webui/components"
+	"github.com/suljis/fin/internal/modules/accounts"
+	"github.com/suljis/fin/internal/modules/investments"
+)
+
+templ portfolioPage(data listData) {
+	@components.AppPage("Portfolio — Fin", components.NavigationPortfolio, portfolioContent(data))
+}
+
+templ portfolioContent(data listData) {
+	<main id="portfolio-content" class="page portfolio-page" aria-label="Portfolio">
+		@components.PageHeading("Portfolio", "Current investment value, valuation evidence, and the money due next.", nil, nil, portfolioActions(data))
+		@components.Notice(data.Message)
+		if len(data.Positions) == 0 {
+			<section class="panel portfolio-empty" aria-labelledby="portfolio-empty-title">
+				<div class="empty-state empty-state--action">
+					<div>
+						<h2 id="portfolio-empty-title">No positions yet</h2>
+						<p>Add an OVDP, deposit, or ETF to include investments in net worth.</p>
+					</div>
+					<a class="button button--primary" href="/portfolio/new">Add first position</a>
+				</div>
+			</section>
+		}
+		if len(data.Positions) > 0 {
+			<div class="portfolio-layout">
+				<div class="portfolio-main">
+					<section class="panel portfolio-summary" aria-labelledby="portfolio-summary-title">
+						<header class="panel-header"><h2 id="portfolio-summary-title">Value by currency</h2><span>Native values · no FX conversion</span></header>
+						<ul class="portfolio-summary-list">
+							for _, summary := range data.Summaries {
+								<li>
+									<span><strong>{ summary.Code }</strong><small>{ fmt.Sprintf("%d positions", summary.PositionCount) }</small></span>
+									<span>
+										<strong class="number">{ money(summary.Symbol, summary.ValueCents) }</strong>
+										if summary.UnpricedCount > 0 {
+											<small class="text-warning">{ fmt.Sprintf("%d unpriced", summary.UnpricedCount) }</small>
+										}
+									</span>
+								</li>
+							}
+						</ul>
+					</section>
+					<section class="panel portfolio-register" aria-labelledby="portfolio-register-title">
+						<header class="panel-header"><h2 id="portfolio-register-title">Holdings register</h2><span>{ fmt.Sprintf("%d positions", len(data.Positions)) }</span></header>
+						<div class="data-region" tabindex="0" role="region" aria-label="Investment positions">
+							<table class="data-table portfolio-table"><thead><tr><th scope="col">Position</th><th scope="col">Type</th><th scope="col">Terms</th><th scope="col" class="amount-column">Current value</th><th scope="col">Next event</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead><tbody>
+								for _, position := range data.Positions {
+									<tr class="interactive-row" data-row-link>
+										<th scope="row"><a class="row-link" href={ templ.SafeURL("/portfolio/" + position.ID.String()) }>{ position.Name }</a><small class="table-secondary">{ position.CurrencyCode }</small></th>
+										<td>{ position.Type.Label() }</td>
+										<td>@positionTerms(position)</td>
+										<td class="amount-column number">
+										if position.Unpriced {
+											<span class="text-warning">Unpriced</span>
+										} else {
+											{ money(position.Symbol, position.CurrentValueCents) }
+										}
+											@valuationEvidence(position)
+										</td>
+										<td>@nextPayment(position)</td>
+										<td class="row-open-cell"><a class="row-open-control" href={ templ.SafeURL("/portfolio/" + position.ID.String()) } aria-label={ "Open " + position.Name }>›</a></td>
+									</tr>
+								}
+							</tbody></table>
+						</div>
+					</section>
+				</div>
+				@paymentAgenda(data.Upcoming)
+			</div>
+		}
+		@components.Drawer("Investment position")
+	</main>
+}
+
+templ portfolioActions(data listData) {
+	<div class="row-actions-group">
+		if data.QuoteEnabled && len(data.Positions) > 0 {
+			<form method="post" action="/portfolio/refresh"><button class="button button--quiet" type="submit">Refresh ETF prices</button></form>
+		}
+		@components.DrawerLink("New position", "/portfolio/new", true)
+	</div>
+}
+
+templ positionTerms(position investments.PositionView) {
+	if position.Type == investments.ETF {
+		<span class="number">{ position.Quantity } × { position.Ticker }</span>
+	}
+	if position.Type != investments.ETF {
+		<span class="number">{ position.AnnualRate }%</span><small class="table-secondary">Matures { date(*position.MaturityOn) }</small>
+	}
+}
+
+templ valuationEvidence(position investments.PositionView) {
+	if position.Type == investments.ETF && position.Quote != nil {
+		<small class={ "table-secondary " + staleClass(position.Stale) }>{ position.Quote.Source } · { date(position.Quote.ValuedOn) }</small>
+	}
+	if position.Type != investments.ETF && position.AccruedCents > 0 {
+		<small class="table-secondary">Includes { money(position.Symbol, position.AccruedCents) } accrued</small>
+	}
+}
+
+templ nextPayment(position investments.PositionView) {
+	if position.NextPayment == nil {
+		<span class="muted">None scheduled</span>
+	} else {
+		<span>{ paymentKind(position.NextPayment.Kind) }</span><small class="table-secondary number">{ date(position.NextPayment.DueOn) } · { money(position.Symbol, position.NextPayment.ExpectedCents) }</small>
+	}
+}
+
+templ paymentAgenda(items []investments.PaymentView) {
+	<aside class="panel payment-agenda" aria-labelledby="payment-agenda-title">
+		<header class="panel-header"><h2 id="payment-agenda-title">Next payments</h2><span>{ fmt.Sprintf("%d scheduled", len(items)) }</span></header>
+		if len(items) == 0 {
+			<div class="panel-body"><p class="muted">No unpaid coupons, interest, or maturities.</p></div>
+		}
+		if len(items) > 0 {
+			<ol>
+				for _, item := range items {
+					<li class={ overdueClass(item.Overdue) }>
+						<time datetime={ item.DueOn.Format("2006-01-02") }><strong>{ item.DueOn.Format("02") }</strong><span>{ item.DueOn.Format("Jan") }</span></time>
+						<a href={ templ.SafeURL("/portfolio/" + item.PositionID.String()) }><strong>{ item.PositionName }</strong><span>{ paymentKind(item.Kind) }</span></a>
+						<span class="number">{ money(item.CurrencySymbol, item.ExpectedCents) } <small>{ item.CurrencyCode }</small></span>
+						if item.Overdue {
+							<span class="badge badge--warning">Overdue</span>
+						}
+					</li>
+				}
+			</ol>
+		}
+	</aside>
+}
+
+templ positionPage(data detailData) {
+	@components.AppPage(data.Position.Name+" — Fin", components.NavigationPortfolio, positionContent(data))
+}
+
+templ positionContent(data detailData) {
+	<main class="page investment-detail">
+		@components.PageHeading(data.Position.Name, "Inspect terms, valuation evidence, and contractual cash events.", []components.BreadcrumbItem{{Label: "Portfolio", Href: "/portfolio"}}, positionStatus(data.Position), positionActions(data.Position))
+		@components.Alert(data.Error)
+		<div class="investment-detail-grid">
+			<section class="panel investment-value" aria-labelledby="investment-value-title">
+				<header class="panel-header"><h2 id="investment-value-title">Current value</h2><span>{ data.Position.CurrencyCode }</span></header>
+				<div class="panel-body">
+					if data.Position.Unpriced {
+						<strong class="investment-value-number text-warning">Unpriced</strong>
+						<p>Add a manual price or refresh market data before this ETF contributes to net worth.</p>
+					} else {
+						<strong class="investment-value-number number">{ money(data.Position.Symbol, data.Position.CurrentValueCents) }</strong>
+						@valuationEvidence(data.Position)
+					}
+					@positionFacts(data.Position)
+				</div>
+			</section>
+			if data.Position.Type == investments.ETF {
+				@quotePanel(data)
+			} else {
+				@schedulePanel(data)
+			}
+		</div>
+	</main>
+}
+
+templ positionStatus(position investments.PositionView) {
+	@components.StatusBadge(position.Type.Label(), "positive")
+}
+
+templ positionActions(position investments.PositionView) {
+	<div class="row-actions-group">
+		@components.DrawerLink("Edit position", "/portfolio/"+position.ID.String()+"/edit", false)
+		<form method="post" action={ templ.SafeURL("/portfolio/"+position.ID.String()+"/archive") }><button class="button button--danger-quiet" type="submit">Archive</button></form>
+	</div>
+}
+
+templ positionFacts(position investments.PositionView) {
+	<dl class="investment-facts">
+		<div><dt>Opened</dt><dd>{ date(position.OpenedOn) }</dd></div>
+		if position.MaturityOn != nil {
+			<div><dt>Maturity</dt><dd>{ date(*position.MaturityOn) }</dd></div>
+		}
+		if position.AcquisitionValueCents > 0 {
+			<div><dt>Acquisition value</dt><dd class="number">{ money(position.Symbol, position.AcquisitionValueCents) }</dd></div>
+		}
+		if position.Type == investments.OVDP {
+			<div><dt>Face value</dt><dd class="number">{ money(position.Symbol, position.FaceValueCents) } × { position.Quantity }</dd></div>
+		}
+		if position.Type == investments.Deposit {
+			<div><dt>Principal</dt><dd class="number">{ money(position.Symbol, position.PrincipalCents) }</dd></div>
+		}
+	</dl>
+}
+
+templ quotePanel(data detailData) {
+	<section class="panel investment-evidence" aria-labelledby="quote-title">
+		<header class="panel-header">
+			<h2 id="quote-title">ETF valuation</h2>
+			<span>
+				{ data.Position.Ticker }
+				if data.Position.MICCode != "" {
+					<small> · { data.Position.MICCode }</small>
+				}
+			</span>
+		</header>
+		<div class="panel-body">
+			if data.Position.Quote != nil {
+				<dl class="investment-facts"><div><dt>Price</dt><dd class="number">{ money(data.Position.Symbol, data.Position.Quote.PriceCents) }</dd></div><div><dt>Valuation date</dt><dd>{ date(data.Position.Quote.ValuedOn) }</dd></div><div><dt>Source</dt><dd>{ data.Position.Quote.Source }</dd></div></dl>
+			}
+			<div class="investment-form-pair">
+				if data.QuoteEnabled {
+					<form method="post" action={ templ.SafeURL("/portfolio/"+data.Position.ID.String()+"/refresh") }><button type="submit">Refresh EOD price</button></form>
+				}
+				<form class="compact-form" method="post" action={ templ.SafeURL("/portfolio/"+data.Position.ID.String()+"/quotes") }><label class="field">Manual unit price<input name="price" inputmode="decimal" required/></label><label class="field">Valued on<input type="date" name="valued_on" value={ time.Now().UTC().Format("2006-01-02") } required/></label><button type="submit">Save manual price</button></form>
+			</div>
+		</div>
+	</section>
+}
+
+templ schedulePanel(data detailData) {
+	<section class="panel investment-schedule" aria-labelledby="schedule-title"><header class="panel-header"><h2 id="schedule-title">Payment schedule</h2><span>Gross contractual amounts</span></header>
+		if len(data.Position.Payments) == 0 {
+			<div class="panel-body"><p class="muted">No payments are scheduled.</p></div>
+		}
+		if len(data.Position.Payments) > 0 {
+			<div class="data-region" tabindex="0" role="region" aria-label="Payment schedule"><table class="data-table"><thead><tr><th scope="col">Due</th><th scope="col">Event</th><th scope="col" class="amount-column">Expected</th><th scope="col">Status or receipt</th></tr></thead><tbody>
+				for _, payment := range data.Position.Payments {
+					<tr>
+						<td class="number">{ date(payment.DueOn) }</td>
+						<td>
+							{ paymentKind(payment.Kind) }
+							if payment.Edited {
+								<small class="table-secondary">Edited</small>
+							}
+						</td>
+						<td class="amount-column number">{ money(data.Position.Symbol, payment.ExpectedCents) }</td>
+						<td>
+							if payment.ReceivedAt != nil {
+								<span class="badge badge--positive">Received</span><small class="table-secondary number">{ money(data.Position.Symbol, payment.ReceivedCents) } · { date(*payment.ReceivedAt) }</small><form method="post" action={ templ.SafeURL("/portfolio/payments/"+payment.ID.String()+"/reverse") }><button class="button button--quiet" type="submit">Reverse receipt</button></form>
+							} else if payment.Kind == investments.Capitalization && !payment.DueOn.After(time.Now().UTC()) {
+								<span class="badge badge--positive">Capitalized</span><small class="table-secondary">Included in current value</small>
+							} else {
+								<div class="payment-actions">@receivePaymentForm(payment, data.Position, data.Accounts)@editPaymentForm(payment)</div>
+							}
+						</td>
+					</tr>
+				}
+			</tbody></table></div>
+		}
+		<div class="panel-body schedule-add"><details><summary>Add an irregular payment</summary><form class="compact-form" method="post" action={ templ.SafeURL("/portfolio/"+data.Position.ID.String()+"/payments") }><label class="field">Event<select name="kind"><option value="interest">Interest</option><option value="coupon">Coupon</option><option value="capitalization">Capitalization</option><option value="redemption">Redemption</option></select></label><label class="field">Due on<input type="date" name="due_on" required/></label><label class="field">Expected amount<input name="amount" inputmode="decimal" required/></label><button type="submit">Add payment</button></form></details></div>
+	</section>
+}
+
+templ editPaymentForm(payment investments.Payment) {
+	<details class="receive-payment"><summary>Edit expected</summary><form class="compact-form" method="post" action={ templ.SafeURL("/portfolio/payments/"+payment.ID.String()+"/edit") }><label class="field">Event<select name="kind"><option value="interest" selected?={ payment.Kind==investments.Interest }>Interest</option><option value="coupon" selected?={ payment.Kind==investments.Coupon }>Coupon</option><option value="capitalization" selected?={ payment.Kind==investments.Capitalization }>Capitalization</option><option value="redemption" selected?={ payment.Kind==investments.Redemption }>Redemption</option></select></label><label class="field">Due on<input type="date" name="due_on" value={ payment.DueOn.Format("2006-01-02") } required/></label><label class="field">Expected amount<input name="amount" inputmode="decimal" value={ amountInput(payment.ExpectedCents) } required/></label><button type="submit">Save expected payment</button></form></details>
+}
+
+templ receivePaymentForm(payment investments.Payment, position investments.PositionView, accountItems []accounts.AccountView) {
+	<details class="receive-payment"><summary>Mark received</summary><form class="compact-form" method="post" action={ templ.SafeURL("/portfolio/payments/"+payment.ID.String()+"/receive") }><label class="field">Received on<input type="date" name="received_on" value={ time.Now().UTC().Format("2006-01-02") } required/></label><label class="field">Amount<input name="amount" inputmode="decimal" value={ amountInput(payment.ExpectedCents) } required/></label><label class="field">Receiving account <span class="field-label-note">Optional</span><select name="account_id"><option value="">Do not link</option>
+		for _, account := range accountItems {
+			if !account.Archived && stringsEqual(account.Currency.Code, position.CurrencyCode) {
+				<option value={ account.UUID.String() }>{ account.Name }</option>
+			}
+		}
+	</select></label><button type="submit">Confirm receipt</button></form></details>
+}
+
+templ positionFormPage(data formData) { @components.AppPage(data.Title+" — Fin", components.NavigationPortfolio, positionFormPageContent(data)) }
+templ positionFormPageContent(data formData) { <main class="page page--narrow">@components.PageHeading(data.Title, "", []components.BreadcrumbItem{{Label: "Portfolio", Href: "/portfolio"}}, nil, nil)@components.Panel("investment-form", data.Title, nil, positionForm(data))</main> }
+
+templ positionForm(data formData) {
+	@components.Alert(data.Error)
+	<form class="drawer-form investment-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } data-investment-form>
+		<fieldset class="drawer-section"><legend>Position</legend><div class="form-grid form-grid--single">
+			<label class="field">Type<select name="type" data-investment-type required><option value="deposit" selected?={ data.Input.Type=="deposit" }>Deposit</option><option value="ovdp" selected?={ data.Input.Type=="ovdp" }>OVDP</option><option value="etf" selected?={ data.Input.Type=="etf" }>ETF</option></select></label>
+			<label class="field">Name<input name="name" value={ data.Input.Name } placeholder="Bank deposit or fund name" required autofocus/></label>
+			<label class="field">Currency<select name="currency_code" required><option value="">Select currency</option>
+				for _, currency := range data.Currencies {
+					<option value={ currency.Code } selected?={ currency.Code==data.Input.CurrencyCode }>{ currency.Code } — { currency.Name }</option>
+				}
+			</select></label>
+			<label class="field">Opened or acquired on<input type="date" name="opened_on" value={ data.Input.OpenedOn } required/></label>
+			<label class="field">Acquisition value <span class="field-label-note">Optional</span><input name="acquisition_value" inputmode="decimal" value={ data.Input.AcquisitionValue }/></label>
+			<label class="field">Funding account <span class="field-label-note">Optional</span><select name="funding_account_id"><option value="">Do not link cash</option>
+				for _, account := range data.Accounts {
+					if !account.Archived {
+						<option value={ account.UUID.String() } selected?={ account.UUID==data.Input.FundingAccountID }>{ account.Name } · { account.Currency.Code }</option>
+					}
+				}
+			</select></label>
+		</div></fieldset>
+		<fieldset class="drawer-section" data-investment-fields="deposit"><legend>Deposit terms</legend><div class="form-grid form-grid--single"><label class="field">Principal<input name="deposit_principal" inputmode="decimal" value={ data.Input.Principal }/></label>@fixedIncomeFields(data.Input, "deposit")<label class="check-field"><input type="checkbox" name="deposit_capitalizes_interest" checked?={ data.Input.CapitalizesInterest }/><span><strong>Capitalize interest</strong><small>Interest remains in the position rather than being paid out.</small></span></label></div></fieldset>
+		<fieldset class="drawer-section" data-investment-fields="ovdp"><legend>OVDP terms</legend><div class="form-grid form-grid--single"><label class="field">Quantity<input name="ovdp_quantity" inputmode="decimal" value={ data.Input.Quantity }/></label><label class="field">Face value per bond<input name="ovdp_face_value" inputmode="decimal" value={ data.Input.FaceValue }/></label>@fixedIncomeFields(data.Input, "ovdp")</div></fieldset>
+		<fieldset class="drawer-section" data-investment-fields="etf"><legend>ETF identity</legend><div class="form-grid form-grid--single"><label class="field">Ticker<input name="etf_ticker" value={ data.Input.Ticker } placeholder="VWCE"/></label><label class="field">Exchange MIC <span class="field-label-note">Recommended</span><input name="etf_mic_code" value={ data.Input.MICCode } placeholder="XETR"/></label><label class="field">Quantity<input name="etf_quantity" inputmode="decimal" value={ data.Input.Quantity }/></label></div></fieldset>
+		<div class="form-actions"><button type="submit">{ submitLabel(data.Edit) }</button><a class="button button--quiet" href="/portfolio" data-drawer-close>Cancel</a></div>
+	</form>
+}
+
+templ fixedIncomeFields(input investments.PositionInput, prefix string) {<label class="field">Annual rate (%)<input name={ prefix+"_annual_rate" } inputmode="decimal" value={ input.AnnualRate }/></label><label class="field">Maturity date<input type="date" name={ prefix+"_maturity_on" } value={ input.MaturityOn }/></label><label class="field">Payment cadence<select name={ prefix+"_payment_frequency_months" }><option value="1" selected?={ input.PaymentFrequencyMonths==1 }>Monthly</option><option value="3" selected?={ input.PaymentFrequencyMonths==3 }>Quarterly</option><option value="6" selected?={ input.PaymentFrequencyMonths==6 }>Semiannual</option><option value="12" selected?={ input.PaymentFrequencyMonths==12 }>Annual or maturity-only</option></select></label>}
+
+templ portfolioStatusPage(status int, text string) { @components.AppPage(fmt.Sprintf("%d — Fin", status), components.NavigationPortfolio, portfolioStatusContent(text)) }
+templ portfolioStatusContent(text string) { <main class="page page--narrow">@components.PageHeading("Portfolio unavailable", text, nil, nil, nil)<a class="button button--quiet" href="/portfolio">Return to portfolio</a></main> }
+
+func staleClass(stale bool) string { if stale { return "text-warning" }; return "" }
+func overdueClass(overdue bool) string { if overdue { return "is-overdue" }; return "" }
+func submitLabel(edit bool) string { if edit { return "Save position" }; return "Create position" }

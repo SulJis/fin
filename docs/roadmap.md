@@ -11,11 +11,12 @@ migrated, and tested.
 
 ## 1. Complete ledger operations
 
-- Add atomic transfers as an intent-oriented operation; do not model them as two unrelated CRUD
-  transactions.
-- Keep exact integer-cent amounts, account opening baselines, and user authorization intact.
-- Give the transfer coordinator one transaction boundary and test rollback, conservation, and
-  concurrency-sensitive behavior against PostgreSQL.
+- Atomic transfers are implemented as an intent-oriented parent operation with exact source and
+  destination movements, optional source- or destination-side commission, manual FX provenance,
+  and one transaction boundary for create, correction, and deletion.
+- Transfer history provides dated, explicitly applied currency-pair rate suggestions; provider-backed
+  daily rates remain deferred until reporting provenance is defined.
+- Keep extending reconciliation and concurrency coverage as import and collaboration workflows arrive.
 - Continue improving account and transaction workflows without introducing command buses, generic
   repositories, or mandatory domain layers.
 
@@ -58,7 +59,9 @@ migrated, and tested.
 
 - Define reporting currency, exchange-rate provenance, valuation time, and missing-data behavior.
 - Build reconciled net-worth and cash-flow views with screen-specific read projections.
-- Add trades, holdings, prices, and performance as a separate investments feature.
+- OVDP, deposit, and ETF holdings, fixed-income schedules, dated ETF prices, optional linked cash
+  movements, and native-currency Overview net worth are implemented as a separate investments feature.
+- Add sales, distributions, fees, tax lots, historical valuation, and performance reporting.
 - Introduce richer value or domain types only for proven calculation invariants such as lot
   accounting and realized gains.
 - Add indexes or PostgreSQL views before stored projections.

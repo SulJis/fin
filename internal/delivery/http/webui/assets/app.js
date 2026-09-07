@@ -16,10 +16,22 @@ const syncCurrencyPreset = (select) => {
 };
 
 document.addEventListener("change", (event) => {
+	if (event.target.matches("[data-investment-type]")) syncInvestmentForm(event.target.closest("form"));
   if (event.target.matches("[data-currency-preset]")) syncCurrencyPreset(event.target);
   if (event.target.matches("[data-transaction-form] [name='type']")) syncTransactionForm(event.target.closest("form"));
   if (event.target.matches("[data-account-select]")) syncAccountCurrency(event.target.closest("form"));
   if (event.target.matches("[data-occurred-input]")) syncTimezone(event.target.closest("form"));
+  if (event.target.matches("[data-transfer-form] select, [data-transfer-form] [data-occurred-input]")) {
+    const form = event.target.closest("form");
+    syncTransferForm(form, event.target.name);
+    if (["source_account_id", "destination_account_id", "occurred_at"].includes(event.target.name)) loadRateSuggestion(form);
+  }
+});
+
+document.addEventListener("input", (event) => {
+  if (!event.target.matches("[data-transfer-form] [name='source_amount'], [data-transfer-form] [name='destination_amount'], [data-transfer-form] [name='exchange_rate'], [data-transfer-form] [name='commission_amount']")) return;
+  delete event.target.dataset.derived;
+  syncTransferForm(event.target.closest("form"), event.target.name);
 });
 
 const localDateTimeValue = (date) => {
@@ -64,6 +76,145 @@ const syncTransactionForm = (form) => {
   const zone = form.querySelector("[data-timezone-label]");
   if (zone) zone.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local time";
 };
+
+const selectedCurrency = (form, name) => {
+  const select = form?.querySelector(`[name='${name}']`);
+  return select?.selectedOptions[0]?.dataset.currency || "";
+};
+
+const moneyValue = (form, name) => {
+  const value = Number(form?.querySelector(`[name='${name}']`)?.value);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+};
+
+const derivedTransferValue = (input, value) => {
+  const numeric = Number(value);
+  if (!input || !Number.isFinite(numeric) || numeric <= 0) return;
+  input.value = String(value);
+  input.dataset.derived = "true";
+};
+
+const decimalRate = (value) => value.toFixed(12).replace(/0+$/, "").replace(/\.$/, "");
+
+const syncInvestmentForm = (form) => {
+  const type = form?.querySelector("[data-investment-type]")?.value;
+  if (!type) return;
+  form.querySelectorAll("[data-investment-fields]").forEach((section) => {
+    const active = section.dataset.investmentFields === type;
+    section.hidden = !active;
+    section.querySelectorAll("input, select").forEach((field) => {
+      field.disabled = !active;
+    });
+  });
+};
+
+const syncTransferForm = (form, changedName = "") => {
+  if (!form) return;
+  const sourceCurrency = selectedCurrency(form, "source_account_id");
+  const destinationCurrency = selectedCurrency(form, "destination_account_id");
+  const sourceCurrencyLabel = form.querySelector("[data-source-currency]");
+  const destinationCurrencyLabel = form.querySelector("[data-destination-currency]");
+  if (sourceCurrencyLabel) sourceCurrencyLabel.textContent = sourceCurrency || "—";
+  if (destinationCurrencyLabel) destinationCurrencyLabel.textContent = destinationCurrency || "—";
+
+  const rateRegion = form.querySelector("[data-exchange-rate-field]");
+  const rateInput = form.querySelector("[name='exchange_rate']");
+  const sourceInput = form.querySelector("[name='source_amount']");
+  const destinationInput = form.querySelector("[name='destination_amount']");
+  const valueHelp = form.querySelector("[data-transfer-value-help]");
+  const sameCurrency = Boolean(sourceCurrency && sourceCurrency === destinationCurrency);
+  if (rateRegion) rateRegion.hidden = sameCurrency || !sourceCurrency || !destinationCurrency;
+  if (rateInput) {
+    rateInput.disabled = sameCurrency;
+    rateInput.required = false;
+    if (sameCurrency) rateInput.value = "";
+  }
+  if (destinationInput) {
+    destinationInput.readOnly = sameCurrency;
+    if (sameCurrency && sourceInput?.value) {
+      destinationInput.value = sourceInput.value;
+      destinationInput.dataset.derived = "true";
+    }
+  }
+  if (sourceInput) sourceInput.required = sameCurrency;
+  const direction = form.querySelector("[data-rate-direction]");
+  if (direction) direction.textContent = sourceCurrency && destinationCurrency ? `1 ${sourceCurrency} = … ${destinationCurrency}` : "";
+
+  if (!sameCurrency && sourceCurrency && destinationCurrency) {
+    const fields = [sourceInput, destinationInput, rateInput];
+    const derived = fields.find((field) => field?.dataset.derived === "true");
+    if (derived && changedName && derived.name !== changedName) derived.value = "";
+    const source = moneyValue(form, "source_amount");
+    const destination = moneyValue(form, "destination_amount");
+    const rate = moneyValue(form, "exchange_rate");
+    const present = [source, destination, rate].filter(Boolean).length;
+    if (present === 2) {
+      if (!source && destination && rate) derivedTransferValue(sourceInput, (destination / rate).toFixed(2));
+      if (!destination && source && rate) derivedTransferValue(destinationInput, (Math.round((source * rate + Number.EPSILON) * 100) / 100).toFixed(2));
+      if (!rate && source && destination) derivedTransferValue(rateInput, decimalRate(destination / source));
+    }
+    const completed = ["source_amount", "destination_amount", "exchange_rate"].filter((name) => moneyValue(form, name)).length;
+    sourceInput?.setCustomValidity(completed < 2 ? "Enter any two of amount sent, amount received, and exchange rate." : "");
+    if (valueHelp) {
+      const calculated = fields.find((field) => field?.dataset.derived === "true" && field.value);
+      const labels = { source_amount: "Amount sent", destination_amount: "Amount received", exchange_rate: "Exchange rate" };
+      valueHelp.textContent = calculated ? `${labels[calculated.name]} was calculated from the other two values.` : "Enter any two values; Fin calculates the third.";
+    }
+  } else {
+    sourceInput?.setCustomValidity("");
+    if (valueHelp) valueHelp.textContent = sameCurrency ? "The received amount matches the sent amount." : "Enter any two values; Fin calculates the third.";
+  }
+
+  const sourceAmount = moneyValue(form, "source_amount");
+  const feeSide = form.querySelector("[data-commission-side]")?.value || "";
+  const feeCurrency = feeSide === "destination" ? destinationCurrency : feeSide === "source" ? sourceCurrency : "";
+  const feeCurrencyLabel = form.querySelector("[data-commission-currency]");
+  if (feeCurrencyLabel) feeCurrencyLabel.textContent = feeCurrency || "—";
+  const feeFields = form.querySelector("[data-commission-fields]");
+  if (feeFields) feeFields.hidden = !feeSide;
+  for (const field of feeFields?.querySelectorAll("input, select") || []) {
+    field.disabled = !feeSide;
+    field.required = Boolean(feeSide);
+  }
+  const fee = moneyValue(form, "commission_amount");
+  const summary = form.querySelector("[data-transfer-summary]");
+  if (summary && sourceAmount && destinationCurrency) {
+    const sourceDebit = sourceAmount + (feeSide === "source" ? fee : 0);
+    const destinationNet = moneyValue(form, "destination_amount") - (feeSide === "destination" ? fee : 0);
+    summary.textContent = `${sourceCurrency} debit ${sourceDebit.toFixed(2)} · ${destinationCurrency} net credit ${Math.max(destinationNet, 0).toFixed(2)}`;
+  }
+  syncTimezone(form);
+};
+
+const loadRateSuggestion = async (form) => {
+  const region = form?.querySelector("[data-rate-suggestion]");
+  if (!region || region.closest("[hidden]")) return;
+  const source = form.querySelector("[name='source_account_id']")?.value;
+  const destination = form.querySelector("[name='destination_account_id']")?.value;
+  if (!source || !destination || source === destination) {
+    region.replaceChildren();
+    return;
+  }
+  const params = new URLSearchParams({ source_account_id: source, destination_account_id: destination });
+  const occurred = form.querySelector("[name='occurred_at']")?.value;
+  if (occurred) params.set("occurred_at", occurred);
+  const timezoneOffset = form.querySelector("[name='timezone_offset_minutes']")?.value;
+  if (timezoneOffset) params.set("timezone_offset_minutes", timezoneOffset);
+  const response = await fetch(`/transfers/rate-suggestion?${params}`, { headers: { "HX-Request": "true" } });
+  region.innerHTML = response.ok ? await response.text() : "";
+};
+
+document.addEventListener("click", (event) => {
+  const apply = event.target.closest("[data-rate-apply]");
+  if (!apply) return;
+  const form = apply.closest("form");
+  const rate = form?.querySelector("[name='exchange_rate']");
+  if (!rate) return;
+  rate.value = apply.dataset.rateApply;
+  delete rate.dataset.derived;
+  syncTransferForm(form, "exchange_rate");
+  rate.focus();
+});
 
 const localizeTimes = (root) => {
   root.querySelectorAll?.("[data-local-time]").forEach((element) => {
@@ -133,6 +284,11 @@ const groupTransactionDays = (root) => {
 const initialize = (root) => {
   root.querySelectorAll?.("[data-currency-preset]").forEach(syncCurrencyPreset);
   root.querySelectorAll?.("[data-transaction-form]").forEach(syncTransactionForm);
+	root.querySelectorAll?.("[data-transfer-form]").forEach((form) => {
+    syncTransferForm(form);
+    loadRateSuggestion(form);
+	});
+	root.querySelectorAll?.("[data-investment-form]").forEach(syncInvestmentForm);
   localizeTimes(root);
   groupTransactionDays(root);
 };
@@ -146,7 +302,7 @@ let navigationChordTimer;
 const isEditableTarget = (target) => target instanceof Element && Boolean(target.closest("input, select, textarea, [contenteditable='true']"));
 
 document.addEventListener("keydown", (event) => {
-  const form = event.target instanceof Element ? event.target.closest("[data-transaction-form]") : null;
+  const form = event.target instanceof Element ? event.target.closest("[data-transaction-form], [data-transfer-form]") : null;
   if (form && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     form.requestSubmit();
@@ -242,7 +398,7 @@ document.addEventListener("htmx:afterSwap", (event) => {
 
 document.addEventListener("transactionChanged", () => {
   const currentPath = window.location.pathname;
-  const standaloneForm = /^\/transactions\/(?:new|[^/]+\/edit)$/.test(currentPath);
+  const standaloneForm = /^\/(?:transactions|transfers)\/(?:new|[^/]+\/edit)$/.test(currentPath);
   const destination = standaloneForm ? "/transactions" : `${currentPath}${window.location.search}`;
   const element = drawer();
   if (element?.open) element.close();
@@ -259,5 +415,5 @@ document.addEventListener("transactionChanged", () => {
 document.addEventListener("DOMContentLoaded", () => initialize(document));
 
 document.addEventListener("submit", (event) => {
-  if (event.target.matches("[data-transaction-form]")) syncTimezone(event.target);
+  if (event.target.matches("[data-transaction-form], [data-transfer-form]")) syncTimezone(event.target);
 });

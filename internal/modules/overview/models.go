@@ -30,6 +30,7 @@ type Period struct {
 
 type Transaction struct {
 	ID, AccountID              uuid.UUID
+	Kind                       string
 	Type                       string
 	AmountCents                int64
 	OccurredAt                 time.Time
@@ -37,13 +38,24 @@ type Transaction struct {
 	AccountName                string
 	CurrencyCode, CurrencyName string
 	CurrencySymbol             string
+	DestinationAccountID       uuid.UUID
+	DestinationAmountCents     int64
+	DestinationAccountName     string
+	DestinationCurrencyCode    string
+	DestinationCurrencySymbol  string
+	ExchangeRate               string
+	InvestmentPositionID       uuid.UUID
+	InvestmentRole             string
 }
 
 type Projection struct {
-	Currencies          []Currency
-	Currency            Currency
-	CurrentBalanceCents int64
-	Accounts            []Account
-	Periods             []Period
-	RecentTransactions  []Transaction
+	Currencies              []Currency
+	Currency                Currency
+	CurrentBalanceCents     int64
+	CashBalanceCents        int64
+	InvestmentValueCents    int64
+	UnpricedInvestmentCount int
+	Accounts                []Account
+	Periods                 []Period
+	RecentTransactions      []Transaction
 }

@@ -20,10 +20,79 @@ import (
 )
 
 type transactionServiceFake struct {
-	created transactions.Input
-	items   []transactions.View
-	item    transactions.View
-	err     error
+	created       transactions.Input
+	items         []transactions.View
+	item          transactions.View
+	err           error
+	transferInput transactions.TransferInput
+	transferItem  transactions.TransferView
+	suggestion    transactions.RateSuggestion
+	ledgerEvents  []transactions.LedgerEvent
+}
+
+func (f *transactionServiceFake) ListLedger(
+	context.Context,
+	uuid.UUID,
+	transactions.Filter,
+	pagination.Page,
+) (pagination.Result[transactions.LedgerEvent], error) {
+	events := f.ledgerEvents
+	if events == nil {
+		events = make([]transactions.LedgerEvent, len(f.items))
+		for i := range f.items {
+			item := f.items[i]
+			events[i] = transactions.LedgerEvent{
+				Kind: transactions.ActivityTransaction, OccurredAt: item.OccurredAt, Transaction: &item,
+			}
+		}
+	}
+	return pagination.Result[transactions.LedgerEvent]{
+		Items: events, Page: pagination.New(1, 10), Total: len(events),
+	}, f.err
+}
+
+func (f *transactionServiceFake) CreateTransfer(
+	_ context.Context,
+	_ uuid.UUID,
+	input transactions.TransferInput,
+) (uuid.UUID, error) {
+	f.transferInput = input
+	return uuid.New(), f.err
+}
+
+func (f *transactionServiceFake) UpdateTransfer(
+	_ context.Context,
+	_ uuid.UUID,
+	_ uuid.UUID,
+	input transactions.TransferInput,
+) error {
+	f.transferInput = input
+	return f.err
+}
+
+func (f *transactionServiceFake) DeleteTransfer(context.Context, uuid.UUID, uuid.UUID) error {
+	return f.err
+}
+
+func (f *transactionServiceFake) GetTransfer(
+	context.Context,
+	uuid.UUID,
+	uuid.UUID,
+) (transactions.TransferView, error) {
+	return f.transferItem, f.err
+}
+
+func (f *transactionServiceFake) LatestRate(
+	context.Context,
+	uuid.UUID,
+	uuid.UUID,
+	uuid.UUID,
+	time.Time,
+) (transactions.RateSuggestion, error) {
+	if f.suggestion.Rate == "" && f.err == nil {
+		return transactions.RateSuggestion{}, transactions.ErrTransferNotFound
+	}
+	return f.suggestion, f.err
 }
 
 func (f *transactionServiceFake) Create(
@@ -461,6 +530,126 @@ func TestEditTransactionValidationKeepsDeleteActionInDrawer(t *testing.T) {
 			response.Code,
 			response.Body.String(),
 		)
+	}
+}
+
+func TestNewTransferFormExplainsExactAmountsRateAndCommission(t *testing.T) {
+	sourceID, destinationID, categoryID := uuid.New(), uuid.New(), uuid.New()
+	mux := newTransactionsMux(
+		&transactionServiceFake{},
+		[]accounts.AccountView{
+			{UUID: sourceID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"}},
+			{UUID: destinationID, Name: "Reserve", Currency: accounts.CurrencyView{Code: "EUR"}},
+		},
+		[]categories.Category{{ID: categoryID, Name: "Bank fees", Type: categories.Expense}},
+	)
+
+	response := serveTransactionHTMX(mux, http.MethodGet, "/transfers/new", "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", response.Code, response.Body.String())
+	}
+	for _, value := range []string{
+		`data-transfer-form`, `name="source_account_id"`, `name="destination_account_id"`,
+		`name="source_amount"`, `name="destination_amount"`, `name="exchange_rate"`,
+		`name="commission_side"`, "Bank fees", `data-transfer-summary`,
+		"Enter any two values; Fin calculates the third.",
+	} {
+		if !strings.Contains(response.Body.String(), value) {
+			t.Fatalf("transfer form missing %q: %s", value, response.Body.String())
+		}
+	}
+}
+
+func TestCreateTransferParsesBrowserTimeAndCommission(t *testing.T) {
+	sourceID, destinationID, categoryID := uuid.New(), uuid.New(), uuid.New()
+	service := &transactionServiceFake{}
+	mux := newTransactionsMux(
+		service,
+		[]accounts.AccountView{
+			{UUID: sourceID, Name: "Cash", Currency: accounts.CurrencyView{Code: "USD"}},
+			{UUID: destinationID, Name: "Reserve", Currency: accounts.CurrencyView{Code: "EUR"}},
+		},
+		[]categories.Category{{ID: categoryID, Name: "Bank fees", Type: categories.Expense}},
+	)
+	form := url.Values{
+		"source_account_id": {sourceID.String()}, "destination_account_id": {destinationID.String()},
+		"source_amount": {"100.00"}, "destination_amount": {"92.35"}, "exchange_rate": {"0.9235"},
+		"commission_side": {"destination"}, "commission_amount": {"1.25"},
+		"commission_category_id": {categoryID.String()}, "occurred_at": {"2026-08-12T15:30"},
+		"timezone_offset_minutes": {"-180"}, "description": {"Reserve"},
+	}.Encode()
+
+	response := serveTransactionHTMX(mux, http.MethodPost, "/transfers", form)
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", response.Code, response.Body.String())
+	}
+	wantTime := time.Date(2026, time.August, 12, 12, 30, 0, 0, time.UTC)
+	if service.transferInput.SourceAccountID != sourceID ||
+		service.transferInput.DestinationAccountID != destinationID ||
+		service.transferInput.CommissionCategoryID != categoryID ||
+		service.transferInput.CommissionSide != "destination" ||
+		!service.transferInput.OccurredAt.Equal(wantTime) {
+		t.Fatalf("unexpected transfer input: %+v", service.transferInput)
+	}
+}
+
+func TestRateSuggestionRequiresExplicitApply(t *testing.T) {
+	sourceID, destinationID := uuid.New(), uuid.New()
+	service := &transactionServiceFake{suggestion: transactions.RateSuggestion{
+		Rate: "0.9235", OccurredAt: time.Date(2026, time.August, 10, 9, 0, 0, 0, time.UTC),
+	}}
+	mux := newTransactionsMux(service, nil, nil)
+	response := serveTransactionHTMX(
+		mux,
+		http.MethodGet,
+		"/transfers/rate-suggestion?source_account_id="+sourceID.String()+
+			"&destination_account_id="+destinationID.String(),
+		"",
+	)
+	for _, value := range []string{"Last used", "0.9235", "10 Aug 2026", `data-rate-apply="0.9235"`} {
+		if !strings.Contains(response.Body.String(), value) {
+			t.Fatalf("rate suggestion missing %q: %s", value, response.Body.String())
+		}
+	}
+}
+
+func TestLedgerRendersTransferAsOneLogicalRow(t *testing.T) {
+	transferID, sourceID, destinationID, categoryID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	item := transactions.TransferView{
+		Transfer: transactions.Transfer{
+			ID:          transferID,
+			Source:      transactions.Transaction{AccountID: sourceID, AmountCents: 10000},
+			Destination: transactions.Transaction{AccountID: destinationID, AmountCents: 9235},
+			Commission: &transactions.Transaction{
+				AccountID: destinationID, CategoryID: categoryID, AmountCents: 125,
+			},
+			CommissionSide: transactions.CommissionDestination,
+			ExchangeRate:   "0.9235", OccurredAt: time.Date(2026, time.August, 12, 10, 0, 0, 0, time.UTC),
+			Description: "Reserve",
+		},
+		SourceAccountName: "Cash", SourceCurrencyCode: "USD", SourceCurrencySymbol: "$",
+		DestinationAccountName: "Savings", DestinationCurrencyCode: "EUR", DestinationCurrencySymbol: "€",
+		CommissionCategoryName:  "Bank fees",
+		SourceBalanceAfterCents: 50000, DestinationBalanceAfterCents: 19235,
+	}
+	service := &transactionServiceFake{ledgerEvents: []transactions.LedgerEvent{{
+		Kind: transactions.ActivityTransfer, OccurredAt: item.OccurredAt, Transfer: &item,
+	}}}
+	mux := newTransactionsMux(service, nil, nil)
+	response := serveTransaction(mux, http.MethodGet, "/transactions", "")
+	body := response.Body.String()
+	for _, value := range []string{
+		"Transfer", "Reserve", "Cash", "Savings", "−$100.00 USD", "+€92.35 EUR",
+		"1 USD = 0.9235 EUR", "Fee 1.25 EUR · Bank fees · charged to Savings",
+		"/transfers/" + transferID.String() + "/edit",
+	} {
+		if !strings.Contains(body, value) {
+			t.Fatalf("logical transfer row missing %q: %s", value, body)
+		}
+	}
+	if strings.Count(body, `/transfers/`+transferID.String()+`/edit`) != 2 {
+		// DrawerLink emits href and hx-get for one logical details control.
+		t.Fatalf("expected one logical transfer action: %s", body)
 	}
 }
 

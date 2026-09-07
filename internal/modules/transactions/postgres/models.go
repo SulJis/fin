@@ -57,6 +57,220 @@ func (ns NullAccountType) Value() (driver.Value, error) {
 	return string(ns.AccountType), nil
 }
 
+type InvestmentMovementRole string
+
+const (
+	InvestmentMovementRoleFunding    InvestmentMovementRole = "funding"
+	InvestmentMovementRolePayout     InvestmentMovementRole = "payout"
+	InvestmentMovementRoleRedemption InvestmentMovementRole = "redemption"
+)
+
+func (e *InvestmentMovementRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InvestmentMovementRole(s)
+	case string:
+		*e = InvestmentMovementRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InvestmentMovementRole: %T", src)
+	}
+	return nil
+}
+
+type NullInvestmentMovementRole struct {
+	InvestmentMovementRole InvestmentMovementRole
+	Valid                  bool // Valid is true if InvestmentMovementRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInvestmentMovementRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.InvestmentMovementRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InvestmentMovementRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInvestmentMovementRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InvestmentMovementRole), nil
+}
+
+type InvestmentPaymentKind string
+
+const (
+	InvestmentPaymentKindInterest       InvestmentPaymentKind = "interest"
+	InvestmentPaymentKindCoupon         InvestmentPaymentKind = "coupon"
+	InvestmentPaymentKindCapitalization InvestmentPaymentKind = "capitalization"
+	InvestmentPaymentKindRedemption     InvestmentPaymentKind = "redemption"
+)
+
+func (e *InvestmentPaymentKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InvestmentPaymentKind(s)
+	case string:
+		*e = InvestmentPaymentKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InvestmentPaymentKind: %T", src)
+	}
+	return nil
+}
+
+type NullInvestmentPaymentKind struct {
+	InvestmentPaymentKind InvestmentPaymentKind
+	Valid                 bool // Valid is true if InvestmentPaymentKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInvestmentPaymentKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.InvestmentPaymentKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InvestmentPaymentKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInvestmentPaymentKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InvestmentPaymentKind), nil
+}
+
+type InvestmentPaymentSource string
+
+const (
+	InvestmentPaymentSourceGenerated InvestmentPaymentSource = "generated"
+	InvestmentPaymentSourceManual    InvestmentPaymentSource = "manual"
+)
+
+func (e *InvestmentPaymentSource) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InvestmentPaymentSource(s)
+	case string:
+		*e = InvestmentPaymentSource(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InvestmentPaymentSource: %T", src)
+	}
+	return nil
+}
+
+type NullInvestmentPaymentSource struct {
+	InvestmentPaymentSource InvestmentPaymentSource
+	Valid                   bool // Valid is true if InvestmentPaymentSource is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInvestmentPaymentSource) Scan(value interface{}) error {
+	if value == nil {
+		ns.InvestmentPaymentSource, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InvestmentPaymentSource.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInvestmentPaymentSource) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InvestmentPaymentSource), nil
+}
+
+type InvestmentStatus string
+
+const (
+	InvestmentStatusActive InvestmentStatus = "active"
+	InvestmentStatusClosed InvestmentStatus = "closed"
+)
+
+func (e *InvestmentStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InvestmentStatus(s)
+	case string:
+		*e = InvestmentStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InvestmentStatus: %T", src)
+	}
+	return nil
+}
+
+type NullInvestmentStatus struct {
+	InvestmentStatus InvestmentStatus
+	Valid            bool // Valid is true if InvestmentStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInvestmentStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.InvestmentStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InvestmentStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInvestmentStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InvestmentStatus), nil
+}
+
+type InvestmentType string
+
+const (
+	InvestmentTypeOvdp    InvestmentType = "ovdp"
+	InvestmentTypeDeposit InvestmentType = "deposit"
+	InvestmentTypeEtf     InvestmentType = "etf"
+)
+
+func (e *InvestmentType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InvestmentType(s)
+	case string:
+		*e = InvestmentType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InvestmentType: %T", src)
+	}
+	return nil
+}
+
+type NullInvestmentType struct {
+	InvestmentType InvestmentType
+	Valid          bool // Valid is true if InvestmentType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInvestmentType) Scan(value interface{}) error {
+	if value == nil {
+		ns.InvestmentType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InvestmentType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInvestmentType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InvestmentType), nil
+}
+
 type TransactionType string
 
 const (
@@ -97,6 +311,91 @@ func (ns NullTransactionType) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.TransactionType), nil
+}
+
+type TransferCommissionSide string
+
+const (
+	TransferCommissionSideSource      TransferCommissionSide = "source"
+	TransferCommissionSideDestination TransferCommissionSide = "destination"
+)
+
+func (e *TransferCommissionSide) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TransferCommissionSide(s)
+	case string:
+		*e = TransferCommissionSide(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TransferCommissionSide: %T", src)
+	}
+	return nil
+}
+
+type NullTransferCommissionSide struct {
+	TransferCommissionSide TransferCommissionSide
+	Valid                  bool // Valid is true if TransferCommissionSide is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTransferCommissionSide) Scan(value interface{}) error {
+	if value == nil {
+		ns.TransferCommissionSide, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TransferCommissionSide.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTransferCommissionSide) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TransferCommissionSide), nil
+}
+
+type TransferEntryRole string
+
+const (
+	TransferEntryRoleSource      TransferEntryRole = "source"
+	TransferEntryRoleDestination TransferEntryRole = "destination"
+	TransferEntryRoleCommission  TransferEntryRole = "commission"
+)
+
+func (e *TransferEntryRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TransferEntryRole(s)
+	case string:
+		*e = TransferEntryRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TransferEntryRole: %T", src)
+	}
+	return nil
+}
+
+type NullTransferEntryRole struct {
+	TransferEntryRole TransferEntryRole
+	Valid             bool // Valid is true if TransferEntryRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTransferEntryRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.TransferEntryRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TransferEntryRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTransferEntryRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TransferEntryRole), nil
 }
 
 type Account struct {
@@ -184,6 +483,58 @@ type IdentityUser struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type InvestmentPayment struct {
+	ID                  pgtype.UUID
+	UserID              pgtype.UUID
+	PositionID          pgtype.UUID
+	Kind                InvestmentPaymentKind
+	DueOn               pgtype.Date
+	ExpectedCents       int64
+	Source              InvestmentPaymentSource
+	Edited              bool
+	ReceivedAt          pgtype.Timestamptz
+	ReceivedCents       pgtype.Int8
+	ReceivingAccountID  pgtype.UUID
+	LedgerTransactionID pgtype.UUID
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+}
+
+type InvestmentPosition struct {
+	ID                     pgtype.UUID
+	UserID                 pgtype.UUID
+	CurrencyID             pgtype.UUID
+	Type                   InvestmentType
+	Status                 InvestmentStatus
+	Name                   string
+	OpenedOn               pgtype.Date
+	MaturityOn             pgtype.Date
+	PrincipalCents         pgtype.Int8
+	FaceValueCents         pgtype.Int8
+	Quantity               pgtype.Numeric
+	AnnualRate             pgtype.Numeric
+	PaymentFrequencyMonths pgtype.Int4
+	CapitalizesInterest    bool
+	Ticker                 pgtype.Text
+	MicCode                pgtype.Text
+	AcquisitionValueCents  pgtype.Int8
+	FundingAccountID       pgtype.UUID
+	ArchivedAt             pgtype.Timestamptz
+	CreatedAt              pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
+}
+
+type InvestmentQuote struct {
+	ID         pgtype.UUID
+	UserID     pgtype.UUID
+	PositionID pgtype.UUID
+	PriceCents int64
+	ValuedOn   pgtype.Date
+	Source     string
+	Manual     bool
+	CreatedAt  pgtype.Timestamptz
+}
+
 type ProfileProfile struct {
 	UserID      pgtype.UUID
 	FirstName   pgtype.Text
@@ -195,15 +546,32 @@ type ProfileProfile struct {
 }
 
 type Transaction struct {
-	ID          pgtype.UUID
-	UserID      pgtype.UUID
-	AccountID   pgtype.UUID
-	CategoryID  pgtype.UUID
-	Type        TransactionType
-	AmountCents int64
-	OccurredAt  pgtype.Timestamptz
-	Description pgtype.Text
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	DeletedAt   pgtype.Timestamptz
+	ID                   pgtype.UUID
+	UserID               pgtype.UUID
+	AccountID            pgtype.UUID
+	CategoryID           pgtype.UUID
+	Type                 TransactionType
+	AmountCents          int64
+	OccurredAt           pgtype.Timestamptz
+	Description          pgtype.Text
+	CreatedAt            pgtype.Timestamptz
+	UpdatedAt            pgtype.Timestamptz
+	DeletedAt            pgtype.Timestamptz
+	TransferID           pgtype.UUID
+	TransferRole         NullTransferEntryRole
+	InvestmentPositionID pgtype.UUID
+	InvestmentPaymentID  pgtype.UUID
+	InvestmentRole       NullInvestmentMovementRole
+}
+
+type Transfer struct {
+	ID             pgtype.UUID
+	UserID         pgtype.UUID
+	ExchangeRate   pgtype.Numeric
+	CommissionSide NullTransferCommissionSide
+	OccurredAt     pgtype.Timestamptz
+	Description    pgtype.Text
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	DeletedAt      pgtype.Timestamptz
 }

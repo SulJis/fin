@@ -37,6 +37,18 @@ type Queries interface {
 		pagination.Page,
 	) (pagination.Result[transactions.View], error)
 }
+type TransferCommands interface {
+	CreateTransfer(context.Context, uuid.UUID, transactions.TransferInput) (uuid.UUID, error)
+	UpdateTransfer(context.Context, uuid.UUID, uuid.UUID, transactions.TransferInput) error
+	DeleteTransfer(context.Context, uuid.UUID, uuid.UUID) error
+}
+type TransferQueries interface {
+	GetTransfer(context.Context, uuid.UUID, uuid.UUID) (transactions.TransferView, error)
+	LatestRate(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Time) (transactions.RateSuggestion, error)
+}
+type LedgerQueries interface {
+	ListLedger(context.Context, uuid.UUID, transactions.Filter, pagination.Page) (pagination.Result[transactions.LedgerEvent], error)
+}
 type AccountQueries interface {
 	List(
 		context.Context,
@@ -54,14 +66,18 @@ type CategoryQueries interface {
 }
 
 type Handler struct {
-	commands        Commands
-	queries         Queries
-	accountQueries  AccountQueries
-	categoryQueries CategoryQueries
+	commands         Commands
+	queries          Queries
+	accountQueries   AccountQueries
+	categoryQueries  CategoryQueries
+	transferCommands TransferCommands
+	transferQueries  TransferQueries
+	ledgerQueries    LedgerQueries
 }
 
 type pageData struct {
 	Transactions                                                    []transactions.View
+	Events                                                          []transactions.LedgerEvent
 	Accounts                                                        []accounts.AccountView
 	Categories                                                      []categories.Category
 	FilterAccount, FilterCategory, FilterType, FilterFrom, FilterTo string
@@ -72,7 +88,7 @@ type pageData struct {
 
 type transactionDayGroup struct {
 	Day   time.Time
-	Items []transactions.View
+	Items []transactions.LedgerEvent
 }
 
 func transactionFiltersActive(data pageData) bool {
@@ -104,11 +120,17 @@ func NewHandler(
 	accountQueries AccountQueries,
 	categoryQueries CategoryQueries,
 ) *Handler {
+	transferCommands, _ := commands.(TransferCommands)
+	transferQueries, _ := queries.(TransferQueries)
+	ledgerQueries, _ := queries.(LedgerQueries)
 	return &Handler{
-		commands:        commands,
-		queries:         queries,
-		accountQueries:  accountQueries,
-		categoryQueries: categoryQueries,
+		commands:         commands,
+		queries:          queries,
+		accountQueries:   accountQueries,
+		categoryQueries:  categoryQueries,
+		transferCommands: transferCommands,
+		transferQueries:  transferQueries,
+		ledgerQueries:    ledgerQueries,
 	}
 }
 
@@ -119,6 +141,12 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /transactions/{uuid}/edit", h.editForm)
 	mux.HandleFunc("POST /transactions/{uuid}/update", h.update)
 	mux.HandleFunc("POST /transactions/{uuid}/delete", h.delete)
+	mux.HandleFunc("GET /transfers/new", h.newTransferForm)
+	mux.HandleFunc("POST /transfers", h.createTransfer)
+	mux.HandleFunc("GET /transfers/rate-suggestion", h.rateSuggestion)
+	mux.HandleFunc("GET /transfers/{uuid}/edit", h.editTransferForm)
+	mux.HandleFunc("POST /transfers/{uuid}/update", h.updateTransfer)
+	mux.HandleFunc("POST /transfers/{uuid}/delete", h.deleteTransfer)
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) { h.showList(w, r, http.StatusOK) }
@@ -242,11 +270,26 @@ func (h *Handler) showList(w http.ResponseWriter, r *http.Request, status int) {
 	}
 	number, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	page := pagination.New(number, pageSize)
-	transactionsResult := make(chan queryResult[pagination.Result[transactions.View]], 1)
+	transactionsResult := make(chan queryResult[pagination.Result[transactions.LedgerEvent]], 1)
 	referenceResult := make(chan queryResult[referenceData], 1)
 	go func() {
+		if h.ledgerQueries != nil {
+			value, queryErr := h.ledgerQueries.ListLedger(r.Context(), userID, filter, page)
+			transactionsResult <- queryResult[pagination.Result[transactions.LedgerEvent]]{value, queryErr}
+			return
+		}
 		value, queryErr := h.queries.List(r.Context(), userID, filter, page)
-		transactionsResult <- queryResult[pagination.Result[transactions.View]]{value, queryErr}
+		events := make([]transactions.LedgerEvent, len(value.Items))
+		for i := range value.Items {
+			item := value.Items[i]
+			events[i] = transactions.LedgerEvent{
+				Kind: transactions.ActivityTransaction, OccurredAt: item.OccurredAt, Transaction: &item,
+			}
+		}
+		transactionsResult <- queryResult[pagination.Result[transactions.LedgerEvent]]{
+			value: pagination.Result[transactions.LedgerEvent]{Items: events, Total: value.Total, Page: value.Page},
+			err:   queryErr,
+		}
 	}()
 	go func() {
 		value, queryErr := h.references(r.Context(), userID)
@@ -259,9 +302,9 @@ func (h *Handler) showList(w http.ResponseWriter, r *http.Request, status int) {
 	}
 	list := transactionQuery.value
 	data := pageData{
-		Transactions: list.Items,
-		Accounts:     references.value.Accounts,
-		Categories:   references.value.Categories,
+		Events:     list.Items,
+		Accounts:   references.value.Accounts,
+		Categories: references.value.Categories,
 		FilterAccount: r.URL.Query().
 			Get("account_id"),
 		FilterCategory: r.URL.Query().Get("category_id"),
@@ -271,8 +314,8 @@ func (h *Handler) showList(w http.ResponseWriter, r *http.Request, status int) {
 		Page:           page.Number,
 		Total:          list.Total,
 	}
-	if len(data.Transactions) > 0 {
-		data.From, data.To = page.Offset()+1, page.Offset()+len(data.Transactions)
+	if len(data.Events) > 0 {
+		data.From, data.To = page.Offset()+1, page.Offset()+len(data.Events)
 	}
 	if page.Number > 1 {
 		data.PreviousURL = pageURL(r.URL.Query(), page.Number-1)
@@ -463,15 +506,7 @@ func parseInput(form transactionFormData) (transactions.Input, error) {
 	if err != nil {
 		return transactions.Input{}, transactions.ErrInvalidInput
 	}
-	location := time.UTC
-	if form.TimezoneOffset != "" {
-		offset, parseErr := strconv.Atoi(form.TimezoneOffset)
-		if parseErr != nil || offset < -840 || offset > 840 {
-			return transactions.Input{}, transactions.ErrInvalidInput
-		}
-		location = time.FixedZone("browser", -offset*60)
-	}
-	occurredAt, err := time.ParseInLocation("2006-01-02T15:04", form.OccurredAt, location)
+	occurredAt, err := parseOccurred(form.OccurredAt, form.TimezoneOffset)
 	if err != nil {
 		return transactions.Input{}, transactions.ErrInvalidInput
 	}
@@ -480,7 +515,7 @@ func parseInput(form transactionFormData) (transactions.Input, error) {
 		CategoryID:  categoryID,
 		Type:        form.Type,
 		Amount:      form.Amount,
-		OccurredAt:  occurredAt.UTC(),
+		OccurredAt:  occurredAt,
 		Description: form.Description,
 	}, nil
 }
@@ -502,12 +537,20 @@ func parseFilter(values url.Values) (transactions.Filter, error) {
 		filter.CategoryID = &id
 	}
 	if value := values.Get("type"); value != "" {
+		if value == "transfer" {
+			filter.Kind = value
+			return parseDateFilters(filter, values)
+		}
 		t, err := transactions.ParseType(value)
 		if err != nil {
 			return filter, err
 		}
 		filter.Type = t
 	}
+	return parseDateFilters(filter, values)
+}
+
+func parseDateFilters(filter transactions.Filter, values url.Values) (transactions.Filter, error) {
 	if value := values.Get("occurred_from"); value != "" {
 		date, err := time.Parse("2006-01-02", value)
 		if err != nil {
@@ -567,7 +610,7 @@ func pageURL(values url.Values, page int) string {
 	return "/transactions?" + copyValues.Encode()
 }
 func amount(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
-func transactionDayGroups(items []transactions.View) []transactionDayGroup {
+func transactionDayGroups(items []transactions.LedgerEvent) []transactionDayGroup {
 	groups := make([]transactionDayGroup, 0, len(items))
 	for _, item := range items {
 		day := item.OccurredAt.UTC().Truncate(24 * time.Hour)
@@ -577,6 +620,22 @@ func transactionDayGroups(items []transactions.View) []transactionDayGroup {
 		groups[len(groups)-1].Items = append(groups[len(groups)-1].Items, item)
 	}
 	return groups
+}
+
+func parseOccurred(value, timezoneOffset string) (time.Time, error) {
+	location := time.UTC
+	if timezoneOffset != "" {
+		offset, err := strconv.Atoi(timezoneOffset)
+		if err != nil || offset < -840 || offset > 840 {
+			return time.Time{}, transactions.ErrInvalidInput
+		}
+		location = time.FixedZone("browser", -offset*60)
+	}
+	occurredAt, err := time.ParseInLocation("2006-01-02T15:04", value, location)
+	if err != nil {
+		return time.Time{}, transactions.ErrInvalidInput
+	}
+	return occurredAt.UTC(), nil
 }
 
 func transactionDayWeekday(value time.Time) string { return value.UTC().Format("Mon") }
@@ -598,6 +657,14 @@ func balanceDisplay(item transactions.View) string {
 	return fmt.Sprintf("%s%s%s %s", sign, item.CurrencySymbol, amount(cents), item.CurrencyCode)
 }
 
+func signedBalance(symbol string, cents int64, code string) string {
+	sign := ""
+	if cents < 0 {
+		sign, cents = "−", -cents
+	}
+	return sign + symbol + amount(cents) + " " + code
+}
+
 func transactionTone(value transactions.Type) string {
 	if value == transactions.Income {
 		return "text-positive"
@@ -610,6 +677,22 @@ func balanceTone(cents int64) string {
 		return "text-negative"
 	}
 	return "text-positive"
+}
+
+func transferSignedAmount(symbol string, cents int64, code, sign string) string {
+	return sign + symbol + amount(cents) + " " + code
+}
+
+func transferCommissionLabel(item transactions.TransferView) string {
+	if item.Commission == nil {
+		return ""
+	}
+	currency, account := item.SourceCurrencyCode, item.SourceAccountName
+	if item.CommissionSide == transactions.CommissionDestination {
+		currency, account = item.DestinationCurrencyCode, item.DestinationAccountName
+	}
+	return "Fee " + amount(item.Commission.AmountCents) + " " + currency + " · " +
+		item.CommissionCategoryName + " · charged to " + account
 }
 
 func principal(r *http.Request) (uuid.UUID, bool) {

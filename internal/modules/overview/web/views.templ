@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"github.com/google/uuid"
 
 	"github.com/suljis/fin/internal/delivery/http/webui/components"
 )
@@ -18,7 +19,7 @@ templ overviewDocumentContent(data pageData) {
 
 templ overviewContent(data pageData) {
 	<main id="overview-content" class="page overview-page" aria-label="Overview">
-		@components.PageHeading("Overview", "See what you have, how your position moved, and where it sits.", nil, nil, overviewActions())
+		@components.PageHeading("Overview", "See your net worth, how cash moved, and where value sits.", nil, nil, overviewActions())
 		if data.Currency.Code != "" {
 			@reportingContext(data)
 		}
@@ -45,7 +46,10 @@ templ overviewContent(data pageData) {
 }
 
 templ overviewActions() {
-	@components.DrawerLink("New transaction", "/transactions/new", true)
+	<div class="row-actions-group">
+		@components.DrawerLink("New transaction", "/transactions/new", true)
+		@components.DrawerLink("New transfer", "/transfers/new", false)
+	</div>
 }
 
 templ reportingContext(data pageData) {
@@ -72,12 +76,21 @@ templ currencySelect(data pageData, label string) {
 
 templ positionPanel(data pageData) {
 	<section class="panel overview-panel overview-position" aria-labelledby="overview-position-title">
-		<h2 id="overview-position-title">Position</h2>
+		<h2 id="overview-position-title">Net worth</h2>
 		<div class="overview-position-layout">
 			<div class="overview-position-total">
 				<strong class={ "overview-position-value " + moneyTone(data.CurrentBalanceCents) }>{ money(data.Currency.Symbol, data.CurrentBalanceCents) }</strong>
 				<span class={ "overview-position-change " + data.InitialPeriod.Tone } data-overview-position-change>{ data.InitialPeriod.Change }</span>
 				<p class="overview-position-conclusion" data-overview-position-conclusion>{ data.InitialPeriod.Conclusion }</p>
+				<dl class="overview-position-breakdown">
+					<div><dt><a href="/accounts">Cash accounts</a></dt><dd class="number">{ money(data.Currency.Symbol, data.CashBalanceCents) }</dd></div>
+					<div><dt><a href="/portfolio">Investments</a></dt><dd class="number">
+						{ money(data.Currency.Symbol, data.InvestmentValueCents) }
+						if data.UnpricedInvestmentCount > 0 {
+							<small class="text-warning">{ fmt.Sprintf("%d unpriced", data.UnpricedInvestmentCount) }</small>
+						}
+					</dd></div>
+				</dl>
 			</div>
 			<div class="overview-position-accounts">
 				<div class="overview-position-accounts-header"><p>Largest accounts <span>({ data.Currency.Code })</span></p><a href="/accounts">View all</a></div>
@@ -97,7 +110,7 @@ templ positionPanel(data pageData) {
 templ positionChart(data pageData) {
 	<section class="panel overview-panel overview-chart chart-panel" aria-labelledby="overview-chart-title">
 		<div class="overview-chart-header">
-			<h2 id="overview-chart-title">Position over time <span>({ data.Currency.Code })</span></h2>
+			<h2 id="overview-chart-title">Cash position over time <span>({ data.Currency.Code })</span></h2>
 			<div class="overview-period-tabs" role="group" aria-label="Chart period">
 				for _, period := range data.Periods {
 					<button type="button" aria-pressed={ fmt.Sprint(period.Key == "1m") } data-chart-period={ period.Key }>{ period.Label }</button>
@@ -118,7 +131,7 @@ templ positionChart(data pageData) {
 
 templ recentTransactions(data pageData) {
 	<section class="panel overview-panel overview-recent" aria-labelledby="overview-recent-title">
-		<div class="overview-section-heading"><h2 id="overview-recent-title">Recent transactions</h2><a href="/transactions">Open ledger</a></div>
+		<div class="overview-section-heading"><h2 id="overview-recent-title">Recent activity</h2><a href="/transactions">Open ledger</a></div>
 		if len(data.RecentTransactions) == 0 {
 			<div class="empty-state empty-state--action">
 				<div><p>No transactions have been recorded yet.</p><p>Add the first entry to start building your ledger history.</p></div>
@@ -126,7 +139,7 @@ templ recentTransactions(data pageData) {
 			</div>
 		}
 		if len(data.RecentTransactions) > 0 {
-			<div class="data-region overview-table-region" tabindex="0" role="region" aria-label="Recent transactions">
+			<div class="data-region overview-table-region" tabindex="0" role="region" aria-label="Recent activity">
 				<table class="data-table overview-table" data-transaction-ledger>
 					<thead><tr><th scope="col" class="date-column">Date</th><th scope="col">Description</th><th scope="col">Account</th><th scope="col" class="amount-column">Amount</th><th scope="col">Currency</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
 					for _, group := range data.TransactionDay {
@@ -138,11 +151,29 @@ templ recentTransactions(data pageData) {
 											<time datetime={ group.Day.Format("2006-01-02") } data-transaction-day><span class="transaction-date-weekday">{ group.Day.Format("Mon") }</span><span class="transaction-date-primary">{ group.Day.Format("02 Jan") }</span><span class="transaction-date-year">{ group.Day.Format("2006") }</span></time>
 										</th>
 									}
-									<th scope="row"><a class="row-link overview-transaction-link" href={ templ.SafeURL("/transactions/" + item.ID.String() + "/edit") } hx-get={ "/transactions/" + item.ID.String() + "/edit" } hx-target="#form-drawer-content" hx-swap="innerHTML" data-drawer-open data-drawer-title="Transaction">{ transactionLabel(item) }</a></th>
-									<td class="overview-transaction-account">{ item.AccountName }</td>
-									<td class={ "amount-column number " + transactionTone(item) }>{ transactionAmount(item) }</td>
-									<td class="number">{ item.CurrencyCode }</td>
-									<td class="row-open-cell"><a class="row-open-control" href={ templ.SafeURL("/transactions/" + item.ID.String() + "/edit") } hx-get={ "/transactions/" + item.ID.String() + "/edit" } hx-target="#form-drawer-content" hx-swap="innerHTML" data-drawer-open data-drawer-title="Transaction" aria-label={ "Open " + transactionLabel(item) }>›</a></td>
+									<th scope="row">
+										if item.InvestmentPositionID != uuid.Nil {
+											<a class="row-link overview-transaction-link" href={ templ.SafeURL(activityEditURL(item)) }>{ transactionLabel(item) }</a>
+										} else {
+											<a class="row-link overview-transaction-link" href={ templ.SafeURL(activityEditURL(item)) } hx-get={ activityEditURL(item) } hx-target="#form-drawer-content" hx-swap="innerHTML" data-drawer-open data-drawer-title={ activityDrawerTitle(item) }>{ transactionLabel(item) }</a>
+										}
+									</th>
+									<td class="overview-transaction-account">{ activityAccount(item) }</td>
+									<td class="amount-column number">
+										if item.Kind == "transfer" {
+											<span class="transfer-pair"><span class="text-negative">{ transferSourceAmount(item) }</span><span class="text-positive">{ transferDestinationAmount(item) }</span></span>
+										} else {
+											<span class={ transactionTone(item) }>{ transactionAmount(item) }</span>
+										}
+									</td>
+									<td class="number">{ activityCurrency(item) }</td>
+									<td class="row-open-cell">
+										if item.InvestmentPositionID != uuid.Nil {
+											<a class="row-open-control" href={ templ.SafeURL(activityEditURL(item)) } aria-label={ "Open " + transactionLabel(item) }>›</a>
+										} else {
+											<a class="row-open-control" href={ templ.SafeURL(activityEditURL(item)) } hx-get={ activityEditURL(item) } hx-target="#form-drawer-content" hx-swap="innerHTML" data-drawer-open data-drawer-title={ activityDrawerTitle(item) } aria-label={ "Open " + transactionLabel(item) }>›</a>
+										}
+									</td>
 								</tr>
 							}
 						</tbody>

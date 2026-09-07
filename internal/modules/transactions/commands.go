@@ -17,12 +17,13 @@ import (
 )
 
 type Commands struct {
-	repository WriteRepository
-	accounts   AccountQueries
-	categories CategoryQueries
-	txManager  transaction.Manager
-	ids        id.Generator
-	clock      clock.Source
+	repository         WriteRepository
+	transferRepository TransferWriteRepository
+	accounts           AccountQueries
+	categories         CategoryQueries
+	txManager          transaction.Manager
+	ids                id.Generator
+	clock              clock.Source
 }
 
 type AccountQueries interface {
@@ -41,8 +42,10 @@ func NewCommands(
 	ids id.Generator,
 	clock clock.Source,
 ) *Commands {
+	transferRepository, _ := repository.(TransferWriteRepository)
 	return &Commands{
-		repository: repository, accounts: accounts, categories: categories, txManager: txManager,
+		repository: repository, transferRepository: transferRepository,
+		accounts: accounts, categories: categories, txManager: txManager,
 		ids: ids, clock: clock,
 	}
 }

@@ -2,9 +2,11 @@ package web
 
 import (
 	"fmt"
+	"github.com/google/uuid"
 	"github.com/suljis/fin/internal/delivery/http/webui/components"
 	accounts "github.com/suljis/fin/internal/modules/accounts"
 	categories "github.com/suljis/fin/internal/modules/categories"
+	"github.com/suljis/fin/internal/modules/transactions"
 )
 
 templ transactionsPage(data pageData) {
@@ -23,7 +25,10 @@ templ transactionsContent(data pageData) {
 }
 
 templ transactionPageActions() {
-	@components.DrawerLink("New transaction", "/transactions/new", true)
+	<div class="row-actions-group">
+		@components.DrawerLink("New transaction", "/transactions/new", true)
+		@components.DrawerLink("New transfer", "/transfers/new", false)
+	</div>
 }
 
 templ transactionFilterState(data pageData) {
@@ -35,7 +40,7 @@ templ transactionFilterState(data pageData) {
 }
 
 templ transactionResultState(data pageData) {
-	if len(data.Transactions) == 0 {
+	if len(data.Events) == 0 {
 		<span class="record-count number">0 transactions</span>
 	} else {
 		<span class="record-count number">{ fmt.Sprintf("%d–%d of %d", data.From, data.To, data.Total) }</span>
@@ -68,7 +73,7 @@ templ transactionFilters(data pageData) {
 }
 
 templ transactionList(data pageData) {
-	if len(data.Transactions) == 0 {
+	if len(data.Events) == 0 {
 		<div class="empty-state empty-state--action">
 			<div><p>No transactions match this view.</p><p><a href="/transactions/new">Add a transaction</a> or clear the filters.</p></div>
 		</div>
@@ -76,10 +81,10 @@ templ transactionList(data pageData) {
 		<div class="data-region" tabindex="0" role="region" aria-label="Transaction ledger">
 			<table class="data-table transaction-table" data-transaction-ledger>
 				<thead><tr><th scope="col" class="date-column">Date</th><th scope="col">Transaction</th><th scope="col" class="amount-column">Amount</th><th scope="col">Account</th><th scope="col" class="amount-column">Balance</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead>
-				for _, group := range transactionDayGroups(data.Transactions) {
+				for _, group := range transactionDayGroups(data.Events) {
 					<tbody data-transaction-day-group>
-						for index, item := range group.Items {
-							<tr data-transaction-row data-transaction-occurred={ item.OccurredAt.UTC().Format("2006-01-02T15:04:05Z07:00") }>
+						for index, event := range group.Items {
+							<tr data-transaction-row data-transaction-occurred={ event.OccurredAt.UTC().Format("2006-01-02T15:04:05Z07:00") }>
 								if index == 0 {
 									<th class="transaction-date-cell" scope="rowgroup" rowspan={ fmt.Sprint(len(group.Items)) } data-transaction-date-cell>
 										<time datetime={ group.Day.Format("2006-01-02") } data-transaction-day>
@@ -89,17 +94,11 @@ templ transactionList(data pageData) {
 										</time>
 									</th>
 								}
-								<th scope="row"><span class="transaction-category">{ item.CategoryName }</span>
-									if item.Description != "" {
-										<small class="transaction-comment">{ item.Description }</small>
-									}
-								</th>
-								<td class={ "amount-column number " + transactionTone(item.Type) }>{ signedAmount(item) }</td>
-								<td><a href={ templ.SafeURL("/accounts/" + item.AccountID.String()) }>{ item.AccountName }</a><small class="table-meta number">{ item.CurrencyCode }</small></td>
-								<td class={ "amount-column number " + balanceTone(item.BalanceAfterCents) }>{ balanceDisplay(item) }</td>
-								<td class="row-actions">
-									@components.DrawerLink("Details", "/transactions/"+item.ID.String()+"/edit", false)
-								</td>
+								if event.Transaction != nil {
+									@transactionLedgerCells(*event.Transaction)
+								} else if event.Transfer != nil {
+									@transferLedgerCells(*event.Transfer)
+								}
 							</tr>
 						}
 					</tbody>
@@ -108,6 +107,56 @@ templ transactionList(data pageData) {
 		</div>
 	}
 	@components.Pagination("Transaction pages", data.PreviousURL, data.Page, data.NextURL, "#transactions-content")
+}
+
+templ transactionLedgerCells(item transactions.View) {
+	<th scope="row"><span class="transaction-category">{ item.CategoryName }</span>
+		if item.Description != "" {
+			<small class="transaction-comment">{ item.Description }</small>
+		}
+	</th>
+	<td class={ "amount-column number " + transactionTone(item.Type) }>{ signedAmount(item) }</td>
+	<td><a href={ templ.SafeURL("/accounts/" + item.AccountID.String()) }>{ item.AccountName }</a><small class="table-meta number">{ item.CurrencyCode }</small></td>
+	<td class={ "amount-column number " + balanceTone(item.BalanceAfterCents) }>{ balanceDisplay(item) }</td>
+	<td class="row-actions">
+		if item.InvestmentPositionID != uuid.Nil {
+			<a class="button button--quiet" href={ templ.SafeURL("/portfolio/"+item.InvestmentPositionID.String()) }>Position</a>
+		} else {
+			@components.DrawerLink("Details", "/transactions/"+item.ID.String()+"/edit", false)
+		}
+	</td>
+}
+
+templ transferLedgerCells(item transactions.TransferView) {
+	<th scope="row"><span class="transaction-category">Transfer</span>
+		<small class="transaction-comment">
+			if item.Description != "" {
+				{ item.Description }
+			} else {
+				Account-to-account movement
+			}
+		</small>
+		if item.Commission != nil {
+			<small class="table-meta number">{ transferCommissionLabel(item) }</small>
+		}
+	</th>
+	<td class="amount-column number transfer-pair">
+		<span class="text-negative">{ transferSignedAmount(item.SourceCurrencySymbol, item.Source.AmountCents, item.SourceCurrencyCode, "−") }</span>
+		<span class="text-positive">{ transferSignedAmount(item.DestinationCurrencySymbol, item.Destination.AmountCents, item.DestinationCurrencyCode, "+") }</span>
+	</td>
+	<td class="transfer-route">
+		<a href={ templ.SafeURL("/accounts/" + item.Source.AccountID.String()) }>{ item.SourceAccountName }</a>
+		<span aria-hidden="true">→</span>
+		<a href={ templ.SafeURL("/accounts/" + item.Destination.AccountID.String()) }>{ item.DestinationAccountName }</a>
+		if item.ExchangeRate != "" {
+			<small class="table-meta number">1 { item.SourceCurrencyCode } = { item.ExchangeRate } { item.DestinationCurrencyCode }</small>
+		}
+	</td>
+	<td class="amount-column number transfer-pair">
+		<span class={ balanceTone(item.SourceBalanceAfterCents) }>{ signedBalance(item.SourceCurrencySymbol, item.SourceBalanceAfterCents, item.SourceCurrencyCode) }</span>
+		<span class={ balanceTone(item.DestinationBalanceAfterCents) }>{ signedBalance(item.DestinationCurrencySymbol, item.DestinationBalanceAfterCents, item.DestinationCurrencyCode) }</span>
+	</td>
+	<td class="row-actions">@components.DrawerLink("Details", "/transfers/"+item.ID.String()+"/edit", false)</td>
 }
 
 templ transactionFormPage(data transactionFormData) {
@@ -120,6 +169,7 @@ templ transactionFormPageContent(data transactionFormData) {
 		<section id="transaction-form" class="panel transaction-form-panel" aria-label={ data.Title }>
 			<div class="panel-body">@transactionForm(data)</div>
 		</section>
+		@components.Drawer("Transaction")
 	</main>
 }
 
@@ -219,7 +269,83 @@ templ categoryFilter(items []categories.Category, selected string) {
 }
 
 templ filterTypeSelect(selected string) {
-	<select name="type" aria-label="Filter by type"><option value="">All types</option><option value="income" selected?={ selected == "income" }>Income</option><option value="expense" selected?={ selected == "expense" }>Expense</option></select>
+	<select name="type" aria-label="Filter by type"><option value="">All types</option><option value="income" selected?={ selected == "income" }>Income</option><option value="expense" selected?={ selected == "expense" }>Expense</option><option value="transfer" selected?={ selected == "transfer" }>Transfer</option></select>
+}
+
+templ transferFormPage(data transferFormData) {
+	@components.AppPage(data.Title+" — Fin", components.NavigationTransactions, transferFormPageContent(data))
+}
+
+templ transferFormPageContent(data transferFormData) {
+	<main class="page page--narrow">
+		@components.PageHeading(data.Title, "", []components.BreadcrumbItem{{Label: "Transactions", Href: "/transactions"}}, nil, transactionBackAction())
+		<section id="transfer-form" class="panel transaction-form-panel" aria-label={ data.Title }><div class="panel-body">@transferForm(data)</div></section>
+		@components.Drawer("Transfer")
+	</main>
+}
+
+templ transferForm(data transferFormData) {
+	@components.Alert(data.Error)
+	<p class="drawer-intro">{ data.Intro }</p>
+	if len(data.Accounts) < 2 {
+		<div class="prerequisite"><strong>Two active accounts are required.</strong><p>Add or unarchive another account before recording a transfer.</p><a class="button button--primary" href="/accounts/new">Add account</a></div>
+	} else {
+		<form class="drawer-form transfer-form" method="post" action={ templ.SafeURL(data.Action) } hx-post={ data.Action } hx-target="#form-drawer-content" hx-swap="innerHTML" data-transfer-form>
+			<input type="hidden" name="timezone_offset_minutes" value={ data.TimezoneOffset } data-timezone-offset/>
+			<fieldset class="drawer-section transfer-route-fields"><legend>Accounts and amounts</legend>
+				<div class="form-grid">
+					<label class="field">From account
+						@transferAccountSelect("source_account_id", data.Accounts, data.SourceAccountID, "Source account")
+					</label>
+					<label class="field">To account
+						@transferAccountSelect("destination_account_id", data.Accounts, data.DestinationAccountID, "Destination account")
+					</label>
+					<label class="field field--amount">Amount sent<div class="input-affix"><input name="source_amount" inputmode="decimal" value={ data.SourceAmount } placeholder="0.00" autocomplete="off" autofocus/><span data-source-currency>—</span></div></label>
+					<label class="field field--amount">Amount received<div class="input-affix"><input name="destination_amount" inputmode="decimal" value={ data.DestinationAmount } placeholder="0.00" autocomplete="off"/><span data-destination-currency>—</span></div></label>
+				</div>
+				<div class="exchange-rate-field" data-exchange-rate-field>
+					<label class="field">Exchange rate <span class="field-label-note" data-rate-direction></span><input name="exchange_rate" inputmode="decimal" value={ data.ExchangeRate } placeholder="1.0000" autocomplete="off"/></label>
+					<div id="rate-suggestion" class="rate-suggestion" aria-live="polite" data-rate-suggestion></div>
+				</div>
+				<p class="field-help" data-transfer-value-help>Enter any two values; Fin calculates the third.</p>
+				<div class="transfer-summary" aria-live="polite" data-transfer-summary>Choose two accounts and enter the amount sent.</div>
+			</fieldset>
+			<details class="transaction-details" open?={ data.CommissionAmount != "" || data.PreserveLocal }>
+				<summary>Commission</summary>
+				<div class="transaction-details-fields"><label class="field">Charged to<select name="commission_side" data-commission-side><option value="">No commission</option><option value="source" selected?={ data.CommissionSide == "source" }>Source account</option><option value="destination" selected?={ data.CommissionSide == "destination" }>Destination account</option></select></label></div>
+				<div class="transaction-details-fields form-grid" data-commission-fields hidden?={ data.CommissionSide == "" }>
+					<label class="field">Fee amount<div class="input-affix"><input name="commission_amount" inputmode="decimal" value={ data.CommissionAmount } placeholder="0.00"/><span data-commission-currency>—</span></div></label>
+					<label class="field field--wide">Expense category<select name="commission_category_id"><option value="">Select category</option>
+						for _, category := range data.ExpenseCategories {
+							<option value={ category.ID } selected?={ data.CommissionCategoryID == category.ID }>{ category.Name }</option>
+						}
+					</select></label>
+				</div>
+			</details>
+			<details class="transaction-details" open?={ data.Edit || data.Description != "" || data.PreserveLocal }>
+				<summary>More details</summary><div class="transaction-details-fields">
+					<label class="field">Description<input name="description" value={ data.Description } placeholder="Purpose or bank reference" autocomplete="off"/></label>
+					<label class="field">Date and time <span class="field-label-note" data-timezone-label>UTC</span><input type="datetime-local" name="occurred_at" value={ data.OccurredAt } required data-occurred-input data-occurred-utc={ data.OccurredUTC } data-preserve-local?={ data.PreserveLocal }/></label>
+				</div>
+			</details>
+			<div class="form-actions"><button type="submit">{ data.SubmitLabel }</button><a class="button button--quiet" href="/transactions" data-drawer-close>Cancel</a></div>
+		</form>
+		if data.Edit && data.DeleteAction != "" {
+			<section class="transaction-delete-zone" aria-labelledby="transfer-delete-heading"><div><h3 id="transfer-delete-heading">Delete transfer</h3><p>Remove both movements and the commission together.</p></div><form method="post" action={ templ.SafeURL(data.DeleteAction) } hx-post={ data.DeleteAction } hx-confirm="Delete this transfer and all of its movements?"><button class="button--danger-quiet" type="submit">Delete transfer</button></form></section>
+		}
+	}
+}
+
+templ transferAccountSelect(name string, items []accounts.AccountView, selected string, label string) {
+	<select name={ name } required aria-label={ label } data-transfer-account-select><option value="">Select account</option>
+		for _, account := range items {
+			<option value={ account.UUID.String() } selected?={ selected == account.UUID.String() } data-currency={ account.Currency.Code }>{ account.Name } — { account.Currency.Code }</option>
+		}
+	</select>
+}
+
+templ rateSuggestionFragment(item transactions.RateSuggestion) {
+	<p>Last used <strong class="number">{ item.Rate }</strong> on { rateDate(item.OccurredAt) }. <button class="button button--quiet" type="button" data-rate-apply={ item.Rate }>Apply rate</button></p>
 }
 
 templ statusPage(status int, message string) {

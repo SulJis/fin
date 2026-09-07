@@ -16,10 +16,41 @@ import (
 )
 
 type repositoryFake struct {
-	current   transactions.Transaction
-	created   transactions.Transaction
-	updated   transactions.Transaction
-	getCalled bool
+	current         transactions.Transaction
+	created         transactions.Transaction
+	updated         transactions.Transaction
+	getCalled       bool
+	transfer        transactions.Transfer
+	currentTransfer transactions.Transfer
+	transferErr     error
+}
+
+func (r *repositoryFake) CreateTransfer(_ context.Context, transfer transactions.Transfer) error {
+	r.transfer = transfer
+	return r.transferErr
+}
+
+func (r *repositoryFake) GetTransfer(
+	context.Context,
+	uuid.UUID,
+	uuid.UUID,
+) (transactions.Transfer, error) {
+	if r.transferErr != nil {
+		return transactions.Transfer{}, r.transferErr
+	}
+	if r.currentTransfer.ID == uuid.Nil {
+		return transactions.Transfer{}, transactions.ErrTransferNotFound
+	}
+	return r.currentTransfer, nil
+}
+
+func (r *repositoryFake) UpdateTransfer(_ context.Context, transfer transactions.Transfer) error {
+	r.transfer = transfer
+	return r.transferErr
+}
+
+func (r *repositoryFake) DeleteTransfer(context.Context, uuid.UUID, uuid.UUID, time.Time) error {
+	return r.transferErr
 }
 
 func (r *repositoryFake) Create(_ context.Context, tx transactions.Transaction) error {
