@@ -49,6 +49,9 @@ migrated, and tested.
 
 - Refine the account, ledger, category, currency, profile, and overview journeys while preserving
   semantic HTML and normal-form fallbacks.
+- Savings projects now support flexible budgets, priced items, and linked contributions,
+  purchases, and withdrawals. Add shared project funding after workspace membership and
+  permissions exist; partial transaction allocations and explicit FX conversion remain deferred.
 - Use HTMX for focused server-owned interactions; keep financial truth out of browser state.
 - Add critical browser tests at representative widths, themes, and keyboard paths.
 - Define an external API compatibility policy only when real consumers exist.

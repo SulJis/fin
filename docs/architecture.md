@@ -36,6 +36,34 @@ unauthorized problem rather than redirecting to the browser login page.
 
 Plain CRUD is acceptable. Domain objects and richer patterns are introduced only when they make complicated financial rules safer.
 
+## Savings projects
+
+`projects` owns long-running savings plans, priced items, and links to existing ledger transactions.
+The HTML surface at `/projects` follows the shared working-ledger components, semantic tokens,
+light/dark themes, and native forms. It exposes a list, budget create/edit, item editing, and
+paginated linked and available transaction lists. Budgets and items use exact integer cents.
+One immutable project currency avoids implicit exchange rates. Lower and upper margins are
+non-negative currency amounts around the target; the lower bound cannot be negative.
+
+Budget range comparisons are query-side guidance, never write constraints on item totals or
+spending. The project position separates contributions, purchases, withdrawals, remaining funds
+(`contributions - purchases - withdrawals`), and the funding still needed toward the target.
+Planned items are estimates; they do not create spending or reduce remaining funds. Transaction
+roles are explicit project intent, independent of the ledger's income/expense direction.
+
+Each existing transaction can be allocated in full to one project. Linking and unlinking never
+change account balances. PostgreSQL read projections reflect ledger edits and soft deletions.
+A linked transaction subsequently moved to a different currency remains inspectable with an
+exclusion warning and does not enter project totals. Deleting a project removes its items and
+links but preserves the ledger. Every operation is scoped to the interim user owner, with
+composite foreign keys enforcing matching ownership. Single-statement writes need no additional
+transaction wrapper; adapters still resolve the shared transaction context.
+
+Collaboration remains a later membership/workspace migration, including separate actor and scope
+identities and permissions for linking another member's transactions. No invitation or shared
+funding access is enabled by this feature. Partial allocations and exchange-rate conversion are
+also deferred.
+
 ## Feature modules and bounded contexts
 
 A feature slice and a bounded context are related but different:

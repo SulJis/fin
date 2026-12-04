@@ -13,6 +13,7 @@ Fin is an early-stage personal finance and investment tracker written in Go. Its
 - Password registration, browser sessions, and profile editing
 - OVDP, deposit, and ETF portfolio tracking with native-currency net worth
 - Generated fixed-income schedules and optional Twelve Data EOD ETF prices
+- Savings projects with flexible budgets, priced items, and linked funding/spending
 - Automated application and HTTP tests
 
 The web UI and authentication are early-stage. Investment trading/performance, sharing, budgeting,
@@ -98,6 +99,14 @@ docs/                    API and architecture documentation
 ```
 
 Database migrations are explicit; the API never applies them automatically.
+
+Projects are available at `/projects` after applying migration `000008` with `make migrate-up`
+and restarting the app. Each project uses one fixed currency and a target budget with optional
+lower and upper margins (currency amounts). Add planned items, then link existing transactions as
+contributions, purchases, or withdrawals. The remaining funds are contributions minus purchases
+and withdrawals; budget warnings never prevent saving. Linking allocates the full transaction to
+one project and does not move money. For savings transfers, link the destination entry once.
+Shared project funding and partial transaction allocations are future work.
 
 All paginated JSON endpoints use `{"data":{"items":[...],"pagination":{"page":1,"page_size":10,"total":0}}}`.
 

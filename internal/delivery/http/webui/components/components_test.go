@@ -22,8 +22,8 @@ func TestAppPageRendersSharedDocumentAndActiveNavigation(t *testing.T) {
 
 	for _, value := range []string{
 		"<!doctype html>",
-		`href="/assets/app.css?v=20260812.2"`,
-		`src="/assets/app.js?v=20260812.2"`,
+		`href="/assets/app.css?v=20260907.1"`,
+		`src="/assets/app.js?v=20260907.1"`,
 		`href="/accounts" aria-current="page"`,
 		`aria-label="Primary navigation"`,
 		`class="sidebar-profile"`,

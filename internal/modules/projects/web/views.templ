@@ -1,0 +1,272 @@
+package web
+
+import "github.com/suljis/fin/internal/delivery/http/webui/components"
+
+templ listPage(d pageData) {
+	@components.AppPage("Projects — Fin", components.NavigationProjects, listContent(d))
+}
+
+templ listContent(d pageData) {
+	<main class="page projects-page">
+		@components.PageHeading("Projects", "Make room for the things you’re saving for.", nil, nil, newProjectLink())
+		if len(d.Projects.Items)==0 {
+			@components.EmptyState("No projects yet. Plan a PC, a vacation, or a new home, then connect the money you put toward it.")
+		} else {
+			<div class="data-region">
+				<table class="data-table">
+					<thead><tr><th scope="col">Project</th><th scope="col" class="project-money">Target budget</th><th scope="col" class="project-money">Planned items</th><th scope="col" class="project-money">Funded</th><th scope="col" class="project-money">Remaining funds</th></tr></thead>
+					<tbody>
+						for _,p:=range d.Projects.Items {
+							<tr>
+								<th scope="row">
+									<a href={ templ.SafeURL(path(p.ID)) }>
+										{ p.Name }
+									</a>
+									if len(p.Guidance())>0 {
+										<span class="table-secondary text-warning">Review budget guidance</span>
+									}
+								</th>
+								<td class="project-money">
+									{ amount(p.BudgetCents,p.CurrencyCode) }
+								</td>
+								<td class="project-money">
+									{ amount(p.PlannedCents,p.CurrencyCode) }
+								</td>
+								<td class="project-money">
+									{ amount(p.FundedCents,p.CurrencyCode) }
+								</td>
+								<td class="project-money">
+									{ amount(p.BalanceCents(),p.CurrencyCode) }
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		@components.Pagination("Project pages", pageURL("/projects", "page", d.Projects.Page, d.Projects.Total, -1), d.Projects.Page.Number, pageURL("/projects", "page", d.Projects.Page, d.Projects.Total, 1), "")
+	</main>
+}
+
+templ newProjectLink() {
+	<a class="button button--primary" href="/projects/new">New project</a>
+}
+
+templ formPage(d pageData) {
+	@components.AppPage("Project budget — Fin", components.NavigationProjects, formContent(d))
+}
+
+templ formContent(d pageData) {
+	<main class="page page--narrow">
+		if d.Editing {
+			@components.PageHeading("Edit project", "Adjust the plan as you learn more.", []components.BreadcrumbItem{{Label: "Projects", Href: "/projects"}, {Label: d.Project.Name, Href: path(d.Project.ID)}}, nil, nil)
+		} else {
+			@components.PageHeading("New project", "Start with a budget. Add individual items and funding next.", []components.BreadcrumbItem{{Label: "Projects", Href: "/projects"}}, nil, nil)
+		}
+		@components.Panel("project-form", "Budget", nil, budgetForm(d))
+	</main>
+}
+
+templ budgetForm(d pageData) {
+	@components.Alert(d.Error)
+	<form method="post" action={ templ.SafeURL(d.Action) }>
+		<div class="form-grid">
+			<label class="field">Project name<input name="name" value={ d.Input.Name } placeholder="Build a PC" maxlength="200" required/></label>
+			<label class="field">
+				Currency
+				if d.Editing {
+					<input value={ d.Input.CurrencyCode } readonly/><input type="hidden" name="currency" value={ d.Input.CurrencyCode }/>
+				} else {
+					<select name="currency" aria-label="Currency" required>
+						<option value="">Choose currency</option>
+						for _,c:=range d.Currencies {
+							<option value={ c.Code } selected?={ c.Code==d.Input.CurrencyCode }>
+								{ c.Code+" · "+c.Name }
+							</option>
+						}
+					</select>
+				}
+			</label>
+			<label class="field">Target budget<input name="budget" inputmode="decimal" value={ d.Input.Budget } placeholder="1500.00" required/></label>
+			<label class="field">Lower margin<input name="margin_below" inputmode="decimal" value={ d.Input.MarginBelow }/><small>Amount below the target, in the project currency.</small></label>
+			<label class="field">Upper margin<input name="margin_above" inputmode="decimal" value={ d.Input.MarginAbove }/><small>Extra room above the target, in the project currency.</small></label>
+		</div>
+		<p class="page-description">Your budget is guidance. Going outside the range will never block an item or a linked transaction. Currency stays fixed after creation.</p>
+		<div class="form-actions">
+			<button type="submit">
+				if d.Editing {
+					Save project
+				} else {
+					Create project
+				}
+			</button><a class="button button--quiet" href="/projects">Cancel</a>
+		</div>
+	</form>
+}
+
+templ detailPage(d pageData) {
+	@components.AppPage(d.Project.Name+" — Fin", components.NavigationProjects, detailContent(d))
+}
+
+templ editLink(d pageData) {
+	<a class="button button--quiet" href={ templ.SafeURL(path(d.Project.ID) + "/edit") }>Edit budget</a>
+}
+
+templ detailContent(d pageData) {
+	<main class="page projects-page">
+		@components.PageHeading(d.Project.Name, "A plan you can adjust, with money you can trace.", []components.BreadcrumbItem{{Label: "Projects", Href: "/projects"}}, nil, editLink(d))
+		@components.Alert(d.Error)
+		@components.Panel("project-position", "Budget & funding", nil, position(d))
+		for _,message:=range d.Project.Guidance() {
+			<p class="alert alert--warning" role="status">
+				{ message }
+			</p>
+		}
+		@components.Panel("project-items", "Planned items", nil, items(d))
+		@components.Panel("project-activity", "Linked transactions", nil, activity(d))
+		@components.Panel("project-link", "Link a transaction", nil, candidates(d))
+		<details class="project-delete"><summary>Delete project</summary><p>This removes the plan, its items, and its links. Account transactions remain in your ledger.</p><form method="post" action={ templ.SafeURL(path(d.Project.ID) + "/delete") }><label><input type="checkbox" name="confirm" value="yes" required/> I want to delete this project</label><div class="form-actions"><button class="button--danger" type="submit">Delete project</button></div></form></details>
+	</main>
+}
+
+templ position(d pageData) {
+	<dl class="project-position">
+		<div>
+			<dt>Target budget</dt>
+			<dd>
+				{ amount(d.Project.BudgetCents,d.Project.CurrencyCode) }
+			</dd>
+			<small>
+				Range { amount(d.Project.LowerCents(),d.Project.CurrencyCode) } – { amount(d.Project.UpperCents(),d.Project.CurrencyCode) }
+			</small>
+		</div>
+		<div>
+			<dt>Funded</dt>
+			<dd>
+				{ amount(d.Project.FundedCents,d.Project.CurrencyCode) }
+			</dd><small>Contributions linked to this project</small>
+		</div>
+		<div>
+			<dt>Spent</dt>
+			<dd>
+				{ amount(d.Project.SpentCents,d.Project.CurrencyCode) }
+			</dd><small>Linked purchases</small>
+		</div>
+		<div>
+			<dt>Remaining funds</dt>
+			<dd>
+				{ amount(d.Project.BalanceCents(),d.Project.CurrencyCode) }
+			</dd><small>Funding − purchases − withdrawals</small>
+		</div>
+	</dl>
+	<p class="page-description">
+		{ amount(d.Project.StillNeededCents(),d.Project.CurrencyCode) } still to fund toward the target. Withdrawals: { amount(d.Project.WithdrawnCents,d.Project.CurrencyCode) }. These are project allocations, not a separate account balance.
+	</p>
+}
+
+templ items(d pageData) {
+	<p class="project-section-intro">
+		Parts, bookings, or work to be done. Planned total: 
+		<strong class="project-money">
+			{ amount(d.Project.PlannedCents,d.Project.CurrencyCode) }
+		</strong>.
+	</p>
+	if len(d.Items.Items)==0 {
+		@components.EmptyState("No items yet. Break the project into the things you expect to pay for.")
+	}
+	<ul class="project-item-list">
+		for _,i:=range d.Items.Items {
+			<li>
+				<form class="project-item-form" method="post" action={ templ.SafeURL(itemAction(d,i.ID.String())) }>
+					<input type="hidden" name="item_id" value={ i.ID.String() }/>
+					<label class="field">Item<input name="item_name" value={ itemValue(d, i, "item_name", i.Name) } maxlength="200" required/></label>
+					<label class="field">Price ({ d.Project.CurrencyCode })<input name="price" inputmode="decimal" value={ itemValue(d, i, "price", decimal(i.PriceCents)) } required/></label>
+					<button class="button--quiet" type="submit" aria-label={ "Save " + i.Name }>Save</button>
+				</form>
+				<form method="post" action={ templ.SafeURL(path(d.Project.ID) + "/items/" + i.ID.String() + "/delete") }><button class="button--quiet" type="submit" aria-label={ "Remove " + i.Name }>Remove</button></form>
+			</li>
+		}
+	</ul>
+	@components.Pagination("Item pages", pageURL(path(d.Project.ID), "items_page", d.Items.Page, d.Items.Total, -1), d.Items.Page.Number, pageURL(path(d.Project.ID), "items_page", d.Items.Page, d.Items.Total, 1), "")
+	<form class="project-item-form" method="post" action={ templ.SafeURL(path(d.Project.ID) + "/items") }>
+		<label class="field">New item<input name="item_name" value={ newItemValue(d, "item_name") } placeholder="Graphics card" maxlength="200" required/></label>
+		<label class="field">Price ({ d.Project.CurrencyCode })<input name="price" inputmode="decimal" value={ newItemValue(d, "price") } placeholder="0.00" required/></label>
+		<button type="submit">Add item</button>
+	</form>
+}
+
+templ activity(d pageData) {
+	<p class="project-section-intro">The role describes how money supports this project. Unlinking leaves the original transaction intact.</p>
+	if len(d.Activity.Items)==0 {
+		@components.EmptyState("No transactions linked. Connect contributions or purchases below to see your progress.")
+	} else {
+		<div class="data-region">
+			<table class="data-table">
+				<thead><tr><th scope="col">Transaction</th><th scope="col">Role</th><th scope="col" class="project-money">Amount</th><th scope="col">Action</th></tr></thead>
+				<tbody>
+					for _,a:=range d.Activity.Items {
+						<tr>
+							<td>
+								{ a.OccurredAt.Format("02 Jan 2006") }
+								<strong class="table-secondary">
+									{ a.AccountName }
+								</strong>
+								<span class="table-secondary">
+									{ a.Description }
+								</span>
+							</td>
+							<td>
+								{ roleLabel(a.Role) }
+								if a.CurrencyCode != d.Project.CurrencyCode {
+									<span class="table-secondary text-warning">Excluded: different currency</span>
+								}
+							</td>
+							<td class="project-money">
+								{ amount(a.AmountCents,a.CurrencyCode) }
+							</td>
+							<td><form method="post" action={ templ.SafeURL(path(d.Project.ID) + "/links/" + a.TransactionID.String() + "/delete") }><button class="button--quiet" type="submit" aria-label={ "Unlink " + a.Description + " " + decimal(a.AmountCents) }>Unlink</button></form></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+	@components.Pagination("Linked transaction pages", pageURL(path(d.Project.ID), "activity_page", d.Activity.Page, d.Activity.Total, -1), d.Activity.Page.Number, pageURL(path(d.Project.ID), "activity_page", d.Activity.Page, d.Activity.Total, 1), "")
+}
+
+templ candidates(d pageData) {
+	<p class="project-section-intro">Choose an existing { d.Project.CurrencyCode } transaction. Link a savings transfer once, using its destination entry. Purchases count as spending; contributions count as funding.</p>
+	if len(d.Candidates.Items)==0 {
+		@components.EmptyState("No available transactions in this currency. Record one in Transactions, then return here.")
+	} else {
+		<form method="post" action={ templ.SafeURL(path(d.Project.ID) + "/links") }>
+			<div class="form-grid">
+				<label class="field">
+					Transaction
+					<select name="transaction" aria-label="Transaction" required>
+						<option value="">Choose transaction</option>
+						for _,a:=range d.Candidates.Items {
+							<option value={ a.TransactionID.String() } selected?={ d.Form.Get("transaction")==a.TransactionID.String() }>
+								{ a.OccurredAt.Format("02 Jan 2006")+" · "+a.AccountName+" · "+amount(a.AmountCents,d.Project.CurrencyCode)+" · "+a.Description }
+							</option>
+						}
+					</select>
+				</label>
+				<label class="field">Project role<select name="role" aria-label="Project role" required><option value="contribution" selected?={ d.Form.Get("role")=="contribution" }>Contribution — adds funding</option><option value="purchase" selected?={ d.Form.Get("role")=="purchase" }>Purchase — spends project funds</option><option value="withdrawal" selected?={ d.Form.Get("role")=="withdrawal" }>Withdrawal — takes funding back</option></select></label>
+			</div>
+			<div class="form-actions"><button type="submit">Link transaction</button><a href="/transactions">Open transactions</a></div>
+		</form>
+	}
+	@components.Pagination("Available transaction pages", pageURL(path(d.Project.ID), "candidates_page", d.Candidates.Page, d.Candidates.Total, -1), d.Candidates.Page.Number, pageURL(path(d.Project.ID), "candidates_page", d.Candidates.Page, d.Candidates.Total, 1), "")
+}
+
+templ errorPage(message string) {
+	@components.AppPage("Projects — Fin", components.NavigationProjects, errorContent(message))
+}
+
+templ errorContent(message string) {
+	<main class="page">
+		@components.PageHeading("Unable to open project", message, nil, nil, nil)
+		<a href="/projects">Back to projects</a>
+	</main>
+}

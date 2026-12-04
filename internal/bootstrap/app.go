@@ -35,6 +35,9 @@ import (
 	profile "github.com/suljis/fin/internal/modules/profile"
 	profilepostgres "github.com/suljis/fin/internal/modules/profile/postgres"
 	profileweb "github.com/suljis/fin/internal/modules/profile/web"
+	"github.com/suljis/fin/internal/modules/projects"
+	projectspostgres "github.com/suljis/fin/internal/modules/projects/postgres"
+	projectsweb "github.com/suljis/fin/internal/modules/projects/web"
 	transactions "github.com/suljis/fin/internal/modules/transactions"
 	transactionshttp "github.com/suljis/fin/internal/modules/transactions/http"
 	transactionspostgres "github.com/suljis/fin/internal/modules/transactions/postgres"
@@ -121,10 +124,14 @@ func BuildHTTPDependencies(
 	profileRepository := profilepostgres.NewRepository(pool)
 	profileCommands := profile.NewCommands(profileRepository)
 	profileQueries := profile.NewQueries(profileRepository)
+	projectRepository := projectspostgres.NewRepository(pool)
+	projectCommands := projects.NewCommands(projectRepository, currencyQueries, ids, systemClock)
+	projectQueries := projects.NewQueries(projectRepository)
 	dependencies := finhttp.NewDependencies(
 		identityHandler,
 		overviewweb.NewHandler(overviewQueries),
 		profileweb.NewHandler(profileCommands, profileQueries, identityCommands),
+		projectsweb.NewHandler(projectCommands, projectQueries, currencyQueries),
 		accountshttp.NewHandler(accountCommands, accountQueries),
 		accountsweb.NewHandler(accountCommands, accountQueries, transactionQueries, currencyQueries),
 		investmentsweb.NewHandler(

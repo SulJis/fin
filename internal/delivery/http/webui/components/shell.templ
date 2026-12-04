@@ -8,6 +8,7 @@ const (
 	NavigationAccounts     Navigation = "accounts"
 	NavigationTransactions Navigation = "transactions"
 	NavigationPortfolio    Navigation = "portfolio"
+	NavigationProjects     Navigation = "projects"
 	NavigationCategories   Navigation = "categories"
 	NavigationCurrencies   Navigation = "currencies"
 	NavigationProfile      Navigation = "profile"
@@ -22,6 +23,7 @@ templ AppShell(active Navigation, content templ.Component) {
 				@NavLink("accounts", "Accounts", "/accounts", NavigationAccounts, active)
 				@NavLink("transactions", "Transactions", "/transactions", NavigationTransactions, active)
 				@NavLink("portfolio", "Portfolio", "/portfolio", NavigationPortfolio, active)
+				@NavLink("projects", "Projects", "/projects", NavigationProjects, active)
 				@NavLink("categories", "Categories", "/categories", NavigationCategories, active)
 				@NavLink("currencies", "Currencies", "/currencies", NavigationCurrencies, active)
 			</nav>
@@ -42,6 +44,7 @@ templ AppShell(active Navigation, content templ.Component) {
 			@MobileNavLink("Accounts", "/accounts", NavigationAccounts, active)
 			@MobileNavLink("Transactions", "/transactions", NavigationTransactions, active)
 			@MobileNavLink("Portfolio", "/portfolio", NavigationPortfolio, active)
+			@MobileNavLink("Projects", "/projects", NavigationProjects, active)
 			@MobileNavLink("Profile", "/profile", NavigationProfile, active)
 		</nav>
 		<footer class="shortcut-rail" aria-label="Keyboard shortcuts">
@@ -110,6 +113,9 @@ templ NavIcon(icon string) {
 		}
 		if icon == "portfolio" {
 			<path d="M4 8h16v11H4Zm4 0V5h8v3m-4 3v5m-3-2h6"></path>
+		}
+		if icon == "projects" {
+			<path d="M3 7h7l2 2h9v11H3Zm0 0V4h7l2 3h7v2"></path>
 		}
 	</svg>
 }

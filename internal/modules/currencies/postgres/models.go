@@ -545,6 +545,53 @@ type ProfileProfile struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type Project struct {
+	ID               pgtype.UUID
+	UserID           pgtype.UUID
+	Name             string
+	CurrencyCode     string
+	BudgetCents      int64
+	MarginBelowCents int64
+	MarginAboveCents int64
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+}
+
+type ProjectItem struct {
+	ID         pgtype.UUID
+	UserID     pgtype.UUID
+	ProjectID  pgtype.UUID
+	Name       string
+	PriceCents int64
+	CreatedAt  pgtype.Timestamptz
+}
+
+type ProjectSummary struct {
+	ID               pgtype.UUID
+	UserID           pgtype.UUID
+	Name             string
+	CurrencyCode     string
+	BudgetCents      int64
+	MarginBelowCents int64
+	MarginAboveCents int64
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+	PlannedCents     int64
+	ItemCount        int64
+	FundedCents      int64
+	SpentCents       int64
+	WithdrawnCents   int64
+	ExcludedCount    int64
+}
+
+type ProjectTransaction struct {
+	UserID        pgtype.UUID
+	ProjectID     pgtype.UUID
+	TransactionID pgtype.UUID
+	Role          string
+	LinkedAt      pgtype.Timestamptz
+}
+
 type Transaction struct {
 	ID                   pgtype.UUID
 	UserID               pgtype.UUID
